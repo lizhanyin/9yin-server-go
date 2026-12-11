@@ -659,7 +659,8 @@ func TestTaskCollectFromKill(t *testing.T) {
 	}
 }
 
-// 前置任务闸：前置没全完成不出接取行、不受理接取；完成后放行。
+// 前置任务闸：前置没完成不出接取行、不受理接取——对话接取与服务端自动接取
+// （链式 / 链根 / 脚本）过同一道闸；完成后放行。
 func TestTaskPreTaskGate(t *testing.T) {
 	s := newNpcTestServer(t)
 	taskTestNoTimers(t)
@@ -694,12 +695,18 @@ func TestTaskPreTaskGate(t *testing.T) {
 	if pl.roleState.TaskTrackOf(9102) != nil || pl.taskAcceptedContains(9102) {
 		t.Fatal("被拒的接取不该留进度行 / 已接行")
 	}
-	// 服务端自动接取（链式 / 链根）不设闸。
+	// 服务端自动接取走同一个接取入口（npcTaskAcceptFrames）：前置未完成同样拦下。
+	if s.acceptNPCTask(pl, 9102, "链式") {
+		t.Fatal("服务端自动接取也该被前置任务闸挡住")
+	}
+	if pl.roleState.TaskTrackOf(9102) != nil || pl.taskAcceptedContains(9102) {
+		t.Fatal("被闸下的自动接取不该留进度行 / 已接行")
+	}
+	pl.roleState.TaskCompleted = append(pl.roleState.TaskCompleted, 9101)
 	if !s.acceptNPCTask(pl, 9102, "链式") {
-		t.Fatal("服务端自动接取不该被前置任务闸挡住")
+		t.Fatal("前置完成后服务端自动接取应放行")
 	}
 	pl.roleState.TaskAccepted, pl.roleState.TaskTracks = nil, nil
-	pl.roleState.TaskCompleted = append(pl.roleState.TaskCompleted, 9101)
 	if lines := s.npcTaskLines(s.npcTaskCatalogOf(), pl, "WorldNpc00009", 8); len(lines) != 1 || lines[0].TaskID != 9102 {
 		t.Fatalf("前置完成后的任务行 = %+v, want 只剩 9102 的接取行（9101 已交）", lines)
 	}

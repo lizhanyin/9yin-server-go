@@ -14,6 +14,25 @@
 // 经脉域另有一套（internal/jingmaidata/condition.go，多了经脉容器的条件类型）；这里
 // 不动它，两边公式语法相同。
 //
+// 任务接取门槛（主表 AcceptLimit）的闭包里另有三种记录类行是大头，同样能求——
+// 但要取值面另行实现 Records（已接 / 已交任务、声望）；没实现的取值面上它们
+// 同求不了的条件：Satisfied 恒假、Blocked 放行、Known 不认。
+//
+//	Type 4  Task_Accepted   记录行存在：Para2＝任务号；max=-1 是「不存在」的写法
+//	                       （真表 1006 行里 938 行这么写——「拜入师门」41 要求其余
+//	                       七派的拜入任务 42..48 都未接）
+//	Type 5  Task_Accepted   状态格在 [min,max]：Para1＝列号（6＝accept_rec_status，
+//	                       0 进行中 / 2 可提交）
+//	        Repute_Record   声望数值 ≥ min：Para1＝列号（只认 1 数值；2 等级格
+//	                       本服存的是行标志、不是等级，不求），Para2＝声望名；
+//	                       没有该行按 0（客户端 show_reputation_limit 同口径）
+//	Type 8  Task_Completed  Para1＝任务号。min=1＝已交；min=0＝未交（互斥 / 一次性
+//	                       的写法，不是「已交」的同义）：接取条件闭包里 min=0 的 2072
+//	                       处引用有 1805 处反向也是 min=0（「海捕引导」1570~1573 /
+//	                       1770~1774、「暑期狂欢」298↔299、八派校本任务 43882~43889
+//	                       逐一互斥）、自引 83 处、没有一处当「前置已交」用；min=1
+//	                       的 15601 处互指与自引皆 0。max=-1 不改这个意思
+//
 // 恒真条件：Load 的 allow 参数登记的条件（通常是本服没有的玩法开关，如倚天剑词条
 // 的华山论剑开关）不论类型一律按满足算——Satisfied 真、Known 可求、Blocked 不拦；
 // 按叶子对待，它的公式不展开；公式里引用它的那一支跟着成立，同一支里的其它条件照常求值。
@@ -35,9 +54,20 @@ type View interface {
 	Prop(name string) (string, bool)
 }
 
+// Records 记录类条件的取值面（View 另行实现才求得了，见包注释）。
+type Records interface {
+	// Repute 声望行的数值（Repute_Record 列 1）；没有该行按 0。
+	Repute(name string) int64
+	// TaskStatus 已接任务的状态（Task_Accepted 列 6：0 进行中 / 2 可提交）；
+	// 不在已接表 ok=false。
+	TaskStatus(taskID int) (status int64, ok bool)
+	// TaskCompleted 任务是否已交。
+	TaskCompleted(taskID int) bool
+}
+
 // Stats 装载统计。
 type Stats struct {
-	Conditions       int            // 闭包内能求值的条件数（含公式）
+	Conditions       int            // 闭包内能求值的条件数（含公式；记录类叶子算能求——要取值面实现 Records）
 	Unsupported      int            // 闭包内求不了的条件数
 	UnsupportedByKey map[string]int // 求不了的基础条件按「类型/名称」计数
 }
@@ -75,6 +105,9 @@ type node struct {
 	kids []*node
 	// unknown 含求不了的叶子（整支可建但那一支恒假）——求值照旧，Known 不认它可求。
 	unknown bool
+	// records 含记录类叶子——要取值面实现 Records 才求得了；Known 不带取值面，
+	// 同样不认它可求。
+	records bool
 	// always 恒真叶子（登记为恒真的条件）：不看 leaf，求值恒真、不拦。
 	always bool
 }
@@ -194,8 +227,8 @@ func (e *Evaluator) compile(id string, stack map[string]bool) *node {
 		if n != nil {
 			n.id = id
 		}
-	} else if r := e.rows[id]; r != nil && r.typ == "1" {
-		n = &node{id: id, leaf: r}
+	} else if r := e.rows[id]; r != nil && r.supported() {
+		n = &node{id: id, leaf: r, records: r.typ != "1"}
 	}
 	if n == nil {
 		e.unsupported(id)
@@ -203,6 +236,24 @@ func (e *Evaluator) compile(id string, stack map[string]bool) *node {
 	}
 	e.nodes[id] = n
 	return n
+}
+
+// supported 能求值的基础条件：Type 1 玩家属性比较，与任务接取门槛里的三种
+// 记录类行（Type 4 Task_Accepted / Type 5 Task_Accepted、Repute_Record /
+// Type 8 Task_Completed——见包注释；同名其它 Type 不认，仍按求不了）。
+func (r *row) supported() bool {
+	if r.typ == "1" { // Name 是属性名
+		return true
+	}
+	switch r.typ + "/" + r.name {
+	case "4/Task_Accepted", "8/Task_Completed":
+		return true
+	case "5/Task_Accepted":
+		return r.para == "6" // 只认状态格
+	case "5/Repute_Record":
+		return r.para == "1" // 只认数值格
+	}
+	return false
 }
 
 func (e *Evaluator) unsupported(id string) {
@@ -239,6 +290,7 @@ func (e *Evaluator) Satisfied(view View, id string) bool {
 // Known 条件是否能求值（整支可建且不含求不了的叶子；空条件与占位 "0" 恒真）。
 // 调用方要把「求不了」当「不拦」而不是「不满足」时先问这里——如 NPC 对话行上的
 // 活动函数门（Type 19）：求值时它恒假，不能拿 Satisfied 的结果当「不满足」。
+// 记录类叶子要取值面实现 Records 才求得了，这里不带取值面，不认它可求。
 func (e *Evaluator) Known(id string) bool {
 	if e == nil {
 		return false
@@ -248,7 +300,7 @@ func (e *Evaluator) Known(id string) bool {
 		return true
 	}
 	n := e.compile(id, map[string]bool{})
-	return n != nil && !n.unknown
+	return n != nil && !n.unknown && !n.records
 }
 
 // Desc 条件的说明文案键（condition.ini 的 Desc 列）：拦下时随拒收提示下发
@@ -283,7 +335,7 @@ func (e *Evaluator) Props(id string) []string {
 			return
 		}
 		if n.op == 0 {
-			if n.leaf != nil && n.leaf.name != "" {
+			if n.leaf != nil && n.leaf.typ == "1" && n.leaf.name != "" { // 记录类叶子的 Name 是表名，不是属性
 				set[n.leaf.name] = true
 			}
 			return
@@ -328,10 +380,7 @@ func (e *Evaluator) Blocked(view View, id string) bool {
 func (n *node) blocked(view View) bool {
 	switch n.op {
 	case 0:
-		if n.unknown || n.leaf == nil {
-			return false
-		}
-		if _, has := view.Prop(n.leaf.name); !has {
+		if n.unknown || n.leaf == nil || !n.leaf.known(view) {
 			return false
 		}
 		return !n.leaf.eval(view)
@@ -373,36 +422,98 @@ func (n *node) eval(view View) bool {
 	return false
 }
 
-// eval Type 1：玩家属性比较。属性取不到＝不满足（Not=1 时再取反）。
+// eval 基础条件。Type 1 玩家属性比较：属性取不到＝不满足。记录类：取值面没实现
+// Records＝不满足。Not=1 时再取反。
 func (r *row) eval(view View) bool {
-	cur, has := view.Prop(r.name)
-	if !has {
-		return r.not == "1"
-	}
 	var ok bool
-	switch r.para {
-	case "==":
-		ok = sameValue(cur, r.min)
-	case "!=":
-		ok = !sameValue(cur, r.min)
-	case "<>": // 区间：min ≤ 属性值 ≤ max，缺的一侧不设界
-		v, err := strconv.ParseFloat(strings.TrimSpace(cur), 64)
-		ok = err == nil
-		if ok && r.hasMin {
-			if lo, e := strconv.ParseFloat(r.min, 64); e != nil || v < lo {
-				ok = false
-			}
+	if r.typ == "1" {
+		if cur, has := view.Prop(r.name); has {
+			ok = r.compare(cur)
 		}
-		if ok && r.hasMax {
-			if hi, e := strconv.ParseFloat(r.max, 64); e != nil || v > hi {
-				ok = false
-			}
-		}
+	} else {
+		ok = r.evalRecord(view)
 	}
 	if r.not == "1" {
 		return !ok
 	}
 	return ok
+}
+
+// known 在这个取值面上求不求得了：属性比较看属性取不取得到，记录类看取值面
+// 有没有实现 Records。
+func (r *row) known(view View) bool {
+	if r.typ == "1" {
+		_, has := view.Prop(r.name)
+		return has
+	}
+	_, has := view.(Records)
+	return has
+}
+
+// compare Type 1 的三种比较。
+func (r *row) compare(cur string) bool {
+	switch r.para {
+	case "==":
+		return sameValue(cur, r.min)
+	case "!=":
+		return !sameValue(cur, r.min)
+	case "<>": // 区间：min ≤ 属性值 ≤ max，缺的一侧不设界
+		v, err := strconv.ParseFloat(strings.TrimSpace(cur), 64)
+		return err == nil && r.bounded(v)
+	}
+	return false
+}
+
+// bounded 数值落在 [min, max]：缺的一侧不设界；给了却不是数字的那侧不成立。
+func (r *row) bounded(v float64) bool {
+	if r.hasMin {
+		if lo, err := strconv.ParseFloat(r.min, 64); err != nil || v < lo {
+			return false
+		}
+	}
+	if r.hasMax {
+		if hi, err := strconv.ParseFloat(r.max, 64); err != nil || v > hi {
+			return false
+		}
+	}
+	return true
+}
+
+// evalRecord 记录类条件（行形态见包注释）。
+func (r *row) evalRecord(view View) bool {
+	rec, ok := view.(Records)
+	if !ok {
+		return false
+	}
+	switch r.name {
+	case "Task_Completed":
+		done := rec.TaskCompleted(condInt(r.para))
+		if r.min == "0" { // 未交的写法（见包注释）；当成已交的话互斥的几个变体互相等对方交，整族接不到
+			return !done
+		}
+		return done
+	case "Task_Accepted":
+		status, accepted := rec.TaskStatus(condInt(r.para2))
+		if r.typ == "4" { // 行存在；max=-1 是「行不存在」的写法
+			if r.max == "-1" {
+				return !accepted
+			}
+			return accepted
+		}
+		return accepted && r.bounded(float64(status))
+	case "Repute_Record":
+		return r.bounded(float64(rec.Repute(r.para2)))
+	}
+	return false
+}
+
+// condInt 条件行的任务号列；非数字按 0（查不到任何任务）。
+func condInt(value string) int {
+	n, err := strconv.Atoi(strings.TrimSpace(value))
+	if err != nil {
+		return 0
+	}
+	return n
 }
 
 // sameValue 玩家属性与比较值相等：两边都是数值按数值比，否则按串比。
@@ -445,13 +556,13 @@ func (p *parser) parseOr() *node {
 		}
 		p.pos++
 		if right := p.parseAnd(); right != nil {
-			unknown := left.unknown || right.unknown
+			unknown, records := left.unknown || right.unknown, left.records || right.records
 			if left.op == '|' {
 				left.kids = append(left.kids, right)
 			} else {
 				left = &node{op: '|', kids: []*node{left, right}}
 			}
-			left.unknown = unknown
+			left.unknown, left.records = unknown, records
 		} else {
 			return nil
 		}
@@ -468,13 +579,13 @@ func (p *parser) parseAnd() *node {
 		}
 		p.pos++
 		if right := p.parseAtom(); right != nil {
-			unknown := left.unknown || right.unknown
+			unknown, records := left.unknown || right.unknown, left.records || right.records
 			if left.op == '&' {
 				left.kids = append(left.kids, right)
 			} else {
 				left = &node{op: '&', kids: []*node{left, right}}
 			}
-			left.unknown = unknown
+			left.unknown, left.records = unknown, records
 		} else {
 			return nil
 		}

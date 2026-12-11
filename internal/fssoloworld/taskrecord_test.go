@@ -966,7 +966,7 @@ func TestTaskMarksFollowProgress(t *testing.T) {
 		pl.npcVisible[spawn.ObjectID] = true
 	}
 	pl.npcMu.Unlock()
-	state := func(configID string) uint32 { return npcTaskMarkOf(catalog, pl, configID) }
+	state := func(configID string) uint32 { return s.npcTaskMarkOf(catalog, pl, configID) }
 	if got := state("funnpcborn003031"); got != npcTaskMarkAccept {
 		t.Fatalf("接取前引导 NPC 标记 = %d, want %d（可接）", got, npcTaskMarkAccept)
 	}

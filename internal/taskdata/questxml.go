@@ -130,12 +130,13 @@ func questDomainRows(root, dir string, source sharedata.Source, server string) (
 func buildCatalog(dir string, rows, storyRows, subRows []map[string]string, tables stepTables) (*Catalog, error) {
 	tasks := make(map[int]Task)
 	var bindings []Binding
-	// 链式接取目标集：被某任务 AutoAcceptID 指向的任务只随前序任务完成
-	// 接取（如 27509 随 1648），不算链根。
-	chainDriven := make(map[int]bool)
+	// 链式关系：AutoAcceptID 目标 → 前序任务号。是某任务链式目标的不算链根
+	// （如 27509 随 1648），前序提交是它的隐式前置（ChainFrom）。
+	chainFrom := make(map[int][]int)
 	for _, row := range rows {
-		if next := iniInt(row["AutoAcceptID"]); next > 0 {
-			chainDriven[next] = true
+		id, err := strconv.Atoi(strings.TrimSpace(row["ID"]))
+		if next := iniInt(row["AutoAcceptID"]); err == nil && id > 0 && next > 0 {
+			chainFrom[next] = append(chainFrom[next], id)
 		}
 	}
 	steps := buildSteps(subRows, tables)
@@ -171,10 +172,15 @@ func buildCatalog(dir string, rows, storyRows, subRows []map[string]string, tabl
 			AcceptMovie:    iniInt(row["AcceptMovie"]),
 			IsGuide:        strings.TrimSpace(row["SearchID"]) == GuideSearchID,
 			AcceptMenuKey:  strings.TrimSpace(row["CanAcceptMenu"]),
-			ChainRoot:      strings.TrimSpace(row["PreTaskLimit"]) == "" && !chainDriven[id],
+			ChainRoot:      strings.TrimSpace(row["PreTaskLimit"]) == "" && chainFrom[id] == nil,
+			ChainDriven:    chainFrom[id] != nil,
+			ChainFrom:      chainFrom[id],
 			AutoAcceptID:   iniInt(row["AutoAcceptID"]),
 			AutoSubmit:     strings.TrimSpace(row["AutoSubmit"]) == "1",
 			PreTasks:       parseIDList(row["PreTaskLimit"]),
+			AcceptLimits:   parseTextList(row["AcceptLimit"]),
+			ReputeLimits:   parseReputeLimits(row["AcceptReputationLimit"]),
+			NeedVip:        strings.TrimSpace(row["NeedVip"]) == "1",
 		}
 		for _, side := range []struct{ npc, scene, source string }{
 			{row["AcceptNpc"], row["AcceptSceneID"], "quest-accept"},

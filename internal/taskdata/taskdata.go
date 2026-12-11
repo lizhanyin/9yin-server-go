@@ -94,6 +94,12 @@ type Task struct {
 	// AutoAcceptID 目标——服务端自动接取（官服引导链首环 1340 在进场
 	// 约 15 秒后自动接取、车夫的 1648 进城即接；本服另保留首谈即接）。
 	ChainRoot bool
+	// ChainDriven 链式目标：是某任务 AutoAcceptID 的任务（前序提交后自动接取）；
+	// ChainFrom 是这些前序任务号。前序提交是它的隐式前置——真表 1894 条链式
+	// 目标里 214 条没写 PreTaskLimit，其中 86 条带接取文案（「武林大会（二）」
+	// 「偷懒的工人（二）」这类续篇），不认链的话对谁都直接可接。
+	ChainDriven bool
+	ChainFrom   []int
 	// AutoAcceptID 本任务提交后服务端自动接取的任务。
 	AutoAcceptID int
 	// AutoSubmit 目标达成即自动提交（剧情任务＝剧情走完）。
@@ -101,10 +107,33 @@ type Task struct {
 
 	// PreTasks 前置任务（主表 PreTaskLimit，分号分隔）：列了多个的是任一完成即可接
 	// （分支写法——各分支的 NextTaskLimit 指回同一个任务；真表 88 个多前置任务无不
-	// 如此；官服抓包实证：大号做完 821 时前置 820 / 827 只做了 820。判定在
-	// fssoloworld/npctask.go npcTaskPreTasksDone；接取 / 交付 / 声望等
-	// 其余限制不判）。
+	// 如此；官服抓包实证：大号做完 821 时前置 820 / 827 只做了 820）。
 	PreTasks []int
+
+	// AcceptLimits 接取条件（主表 AcceptLimit，分号分隔）：rule/condition.ini 的
+	// 条件号（公式号按 condition_formula.ini 展开），全部满足才可接——客户端
+	// form_task_main task_limit_info 对 accept_rec_accept_limit 逐条
+	// CanSatisfyCondition，一条不满足即不可接。真表七成半的任务带它（江湖声望、
+	// 实力分档、门派 / 性别、已交任务…），是比前置任务更宽的一道闸。
+	AcceptLimits []string
+	// ReputeLimits 声望门槛（主表 AcceptReputationLimit："声望名|数值;…"）：
+	// Repute_Record 该声望的数值 ≥ 数值（接取窗声望条显示的就是它）。
+	ReputeLimits []ReputeLimit
+	// NeedVip 主表 NeedVip＝1：江湖名俊才可接（accept_rec_vip，客户端
+	// VipStatus 为 0 即不可接）。
+	NeedVip bool
+}
+
+// ReputeLimit 一条声望门槛（主表 AcceptReputationLimit 的一项）。
+type ReputeLimit struct {
+	Name  string // 声望名（Repute_Record 行名，如 repute_jianghu）
+	Count int64  // 需要的数值
+}
+
+// Gated 是否带接取门槛（前置任务 / 链式前序 / 接取条件 / 声望 / 名俊）——
+// 没有的任务不过求值器。
+func (t Task) Gated() bool {
+	return len(t.PreTasks) > 0 || len(t.ChainFrom) > 0 || len(t.AcceptLimits) > 0 || len(t.ReputeLimits) > 0 || t.NeedVip
 }
 
 // Binding 记录一条 NPC↔任务关联。Source 标记数据来源：主表的接取/提交
@@ -270,6 +299,44 @@ func (c *Catalog) ChainRootsFor(guideOnly bool) []Task {
 	}
 	sort.Slice(tasks, func(i, j int) bool { return tasks[i].ID < tasks[j].ID })
 	return tasks
+}
+
+// AcceptLimitIDs 目录里全部接取条件号（去重、升序）——规则表求值器只为
+// 它们（及其公式闭包）建树。nil 接收者安全。
+func (c *Catalog) AcceptLimitIDs() []string {
+	if c == nil {
+		return nil
+	}
+	set := make(map[string]bool)
+	for _, task := range c.tasks {
+		for _, id := range task.AcceptLimits {
+			set[id] = true
+		}
+	}
+	ids := make([]string, 0, len(set))
+	for id := range set {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	return ids
+}
+
+// EachTask 遍历目录里的全部任务（任务号升序）；fn 返回 false 即停。nil 接收者
+// 安全。
+func (c *Catalog) EachTask(fn func(Task) bool) {
+	if c == nil {
+		return
+	}
+	ids := make([]int, 0, len(c.tasks))
+	for id := range c.tasks {
+		ids = append(ids, id)
+	}
+	sort.Ints(ids)
+	for _, id := range ids {
+		if !fn(c.tasks[id]) {
+			return
+		}
+	}
 }
 
 // NPCsForTask 返回绑定到该任务的 NPC 配置 ID（保留原文大小写）。

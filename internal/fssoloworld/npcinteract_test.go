@@ -484,6 +484,17 @@ func catalogTask(catalog *taskdata.Catalog, taskID int) taskdata.Task {
 	return task
 }
 
+// completePreTasks 测试用：把任务的前置任务（PreTaskLimit 与链式前序）记已交
+// ——接取入口的前置闸（taskgate.go）要求它；直接接中段任务的用例先调它。
+func completePreTasks(s *Server, pl *Player, taskID int) {
+	task := catalogTask(s.npcTaskCatalogOf(), taskID)
+	for _, pre := range append(append([]int(nil), task.PreTasks...), task.ChainFrom...) {
+		if !pl.taskCompletedContains(uint32(pre)) {
+			pl.roleState.TaskCompleted = append(pl.roleState.TaskCompleted, uint32(pre))
+		}
+	}
+}
+
 // taskLineOf 任务行集里指定任务的行（无则 nil）。
 func taskLineOf(lines []npcTaskLine, taskID int) *npcTaskLine {
 	for i := range lines {

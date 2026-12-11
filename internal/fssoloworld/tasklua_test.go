@@ -214,8 +214,13 @@ func TestTaskLuaDefaultTemplateFallback(t *testing.T) {
 		"define.lua":    "VTYPE_INT = 2\n",
 		"task/task.lua": taskLuaBody("", 1, 1),
 	})
+	if _, ok := s.npcTaskCatalogOf().TaskByID(1597); !ok {
+		t.Skip("1597 不在目录")
+	}
+	// 引导链中段：前置任务（链式前序）记已交——接取入口的前置闸要求。
+	completePreTasks(s, pl, 1597)
 	if !s.acceptNPCTask(pl, 1597, "test") {
-		t.Skip("1597 不在目录或不可接")
+		t.Fatal("1597 接取失败")
 	}
 	lines := sink.lines(t)
 	if !hasLine(lines, `m777 "after_accept:1597"`) || !hasLine(lines, `m777 "accept_cond:1597"`) {

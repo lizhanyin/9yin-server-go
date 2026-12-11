@@ -94,13 +94,12 @@ func (w *combatWorld) TestAcceptTask(self script.Handle, taskID int) bool {
 		return false
 	}
 	catalog := w.s.npcTaskCatalogOf()
-	if catalog == nil {
+	task, ok := catalog.TaskByID(taskID)
+	if !ok {
 		return false
 	}
-	if _, ok := catalog.TaskByID(taskID); !ok {
-		return false
-	}
-	return !pl.taskAcceptedContains(uint32(taskID))
+	// 与 nx_accept_task 同一道前置闸（taskgate.go）：这里说能接的，接取必然放行。
+	return !pl.taskAcceptedContains(uint32(taskID)) && w.s.npcTaskAcceptable(pl, catalog, task)
 }
 
 func (w *combatWorld) IsDoingTask(self script.Handle, taskID int) bool {

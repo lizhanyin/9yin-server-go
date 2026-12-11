@@ -199,6 +199,38 @@ func parseIDList(value string) []int {
 	return out
 }
 
+// parseTextList 条件号列表列（主表 AcceptLimit：分号分隔；也认逗号）：去空白，
+// 只收非空项，保持原序。
+func parseTextList(value string) []string {
+	fields := strings.FieldsFunc(value, func(r rune) bool { return r == ';' || r == ',' })
+	var out []string
+	for _, field := range fields {
+		if field = strings.TrimSpace(field); field != "" {
+			out = append(out, field)
+		}
+	}
+	return out
+}
+
+// parseReputeLimits 声望门槛列（主表 AcceptReputationLimit："声望名|数值;…"）：
+// 只收名称与数值都全的项；数值非负。
+func parseReputeLimits(value string) []ReputeLimit {
+	var out []ReputeLimit
+	for _, field := range strings.Split(value, ";") {
+		name, count, ok := strings.Cut(strings.TrimSpace(field), "|")
+		name, count = strings.TrimSpace(name), strings.TrimSpace(count)
+		if !ok || name == "" {
+			continue
+		}
+		n, err := strconv.ParseInt(count, 10, 64)
+		if err != nil || n < 0 {
+			continue
+		}
+		out = append(out, ReputeLimit{Name: name, Count: n})
+	}
+	return out
+}
+
 // prizeStrings Prize 域行 → 任务号 → 奖励串（accept_rec_prize_base）。
 func prizeStrings(rows []map[string]string) map[int]string {
 	out := make(map[int]string, len(rows))

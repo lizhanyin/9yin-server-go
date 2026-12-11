@@ -241,6 +241,10 @@ func TestTaskBorninfoTableAndOff(t *testing.T) {
 		pl.npcScene = "born_single_01"
 		pl.npcMu.Unlock()
 		frames := captureFrames(t)
+		// 横幅只看本任务这一环：三环的前置任务先都记已交（接取入口的前置闸要求）。
+		for _, id := range []int{1345, 1346, 1343} {
+			completePreTasks(s, pl, id)
+		}
 		for _, id := range []int{1345, 1346, 1343} {
 			*frames = nil
 			accepted := false

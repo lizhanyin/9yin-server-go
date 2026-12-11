@@ -17,9 +17,10 @@ package fssoloworld
 //   - 已接且可提交（非自动提交）：200 提交行（CompleteMenu_<TID>）；
 //   - 已接的交互步不出主窗行：点 NPC 时在主窗之后追加「步骤确认窗」
 //     （m4/m5 <DialogID>/m6 [500×10⁶+TID, okmenu_<步骤号>]/m6 离开/m7）；
-//   - 未接：仅当任务有接取文案键（主表 CanAcceptMenu）才发 100 接取行
+//   - 未接：仅当任务有接取文案键（主表 CanAcceptMenu）且前置闸放行
+//     （taskgate.go：前置任务 / 接取条件 / 声望 / 名俊）才发 100 接取行
 //     ——客户端没有该键时发了只会显示原始键名；链根任务由服务端自动
-//     接取（进场/首谈），主窗不出接取行；
+//     接取（进场/首谈，同样过闸），主窗不出接取行；
 //   - 已交任务不出行。
 //
 // 受理：玩家点任务行回 op0x07 FuncID=任务域 mark。
@@ -142,8 +143,8 @@ func (s *Server) npcTaskStepWindow(catalog *taskdata.Catalog, pl *Player, config
 
 // npcTaskLines NPC 的主窗任务行集：绑定且在目录里的任务按 TID 升序——
 // 已接且当前步是本 NPC 的剧情步=500 行；已接且可提交（非自动提交）=200
-// 行；未接且有接取文案=100 行。已接的交互步、已交任务与无接取文案的未接
-// 任务不出行。截断至上限。
+// 行；未接、有接取文案且前置闸放行=100 行。已接的交互步、已交任务、
+// 无接取文案的未接任务与前置没齐的不出行。截断至上限。
 func (s *Server) npcTaskLines(catalog *taskdata.Catalog, pl *Player, configID string, limit int) []npcTaskLine {
 	if catalog == nil || limit < 0 || strings.TrimSpace(configID) == "" {
 		return nil
@@ -175,14 +176,14 @@ func (s *Server) npcTaskLines(catalog *taskdata.Catalog, pl *Player, configID st
 		if pl.taskCompletedContains(tid) {
 			continue
 		}
-		if task.AcceptMenuKey != "" && npcTaskPreTasksDone(pl, task) {
+		if task.AcceptMenuKey != "" && s.npcTaskAcceptable(pl, catalog, task) {
 			lines = append(lines, npcTaskLine{TaskID: task.ID, AcceptKey: task.AcceptMenuKey})
 		}
 	}
 	return lines
 }
 
-// npcTaskPreTasksDone 前置任务（主表 PreTaskLimit）是否满足。列了多个的是「任一完成」
+// npcTaskPreTasksDone 前置任务是否满足。列了多个的是「任一完成」
 // ——官服实证（2026-11 抓包 19 份的已完成任务位图，tmp/sys16/pcap/all_*.bin）：大号做完
 // 821 时前置 820 / 827 只做了 820，1313 / 1587 ← 1685 / 1432 只做了 1432，1477 ←
 // 1571 / 1772 只做了 1571；入门 2 的小号 1309 / 1588 ← 1680 / 1408 只做了 1680。数据面
@@ -190,20 +191,32 @@ func (s *Server) npcTaskLines(catalog *taskdata.Catalog, pl *Player, configID st
 // 一次列全的——1151 的三个前置（41 / 45538 / 51630，三条入少林的路线）各自的
 // NextTaskLimit 都指回 1151，2101「掌柜的女儿」的前置是八大门派的入门任务各一条。按
 // 「全部完成」判（参考服的写法），这些任务永远接不到。单个就是那一个。
+//
+// 链式前序（AutoAcceptID 指向本任务的任务，ChainFrom）同样算前置，与 PreTaskLimit
+// 并在一起任一完成：续篇任务多只靠 AutoAcceptID 串链、不写 PreTaskLimit；两边都写
+// 而集合不同的 40 条（「掌柜的女儿」前置列了 14 条、链式前序只占 6 条）里前置表是
+// 链式前序的超集——并集不会放宽前置表。
 func npcTaskPreTasksDone(pl *Player, task taskdata.Task) bool {
 	for _, pre := range task.PreTasks {
 		if pl.taskCompletedContains(uint32(pre)) {
 			return true
 		}
 	}
-	return len(task.PreTasks) == 0
+	for _, pre := range task.ChainFrom {
+		if pl.taskCompletedContains(uint32(pre)) {
+			return true
+		}
+	}
+	return len(task.PreTasks) == 0 && len(task.ChainFrom) == 0
 }
 
-// autoAcceptChainStarts 链根任务的「首谈即接」：绑定到该 NPC、无接取文案、
-// 未接未交的链根任务由服务端直接接取（车夫抓包：1648@Transcity05D 首次
-// 点击即发进行中行；引导链首环 1340 官服是进场自动接取，本服两种触发
-// 都有，见 npcAcceptSceneGuideRoots）。返回本次新接的任务号。调用方持
-// taskMu。
+// autoAcceptChainStarts 链上任务的「首谈即接」：绑定到该 NPC、无接取文案、
+// 未接未交的链上任务（链根，或某任务 AutoAcceptID 指向的链式目标）前置闸
+// 放行即由服务端直接接取（车夫抓包：1648@Transcity05D 首次点击即发进行中
+// 行；引导链首环 1340 官服是进场自动接取，本服两种触发都有，见
+// npcAcceptSceneGuideRoots）。链式目标平时随前序提交接入（npcTaskAcceptChain），
+// 走到这里的是那一刻被前置闸拦下、后来条件才齐的。返回本次新接的任务号。
+// 调用方持 taskMu。
 func (s *Server) autoAcceptChainStarts(catalog *taskdata.Catalog, pl *Player, configID string) []int {
 	if catalog == nil || strings.TrimSpace(configID) == "" {
 		return nil
@@ -211,7 +224,10 @@ func (s *Server) autoAcceptChainStarts(catalog *taskdata.Catalog, pl *Player, co
 	var added []int
 	for _, task := range catalog.TasksForNPC(configID) {
 		tid := uint32(task.ID)
-		if !task.ChainRoot || task.AcceptMenuKey != "" || pl.taskAcceptedContains(tid) || pl.taskCompletedContains(tid) {
+		if task.AcceptMenuKey != "" || !(task.ChainRoot || task.ChainDriven) || pl.taskAcceptedContains(tid) || pl.taskCompletedContains(tid) {
+			continue
+		}
+		if !s.npcTaskAcceptable(pl, catalog, task) {
 			continue
 		}
 		if s.npcTaskAccept(pl, task.ID, "链根首谈") {
@@ -327,18 +343,10 @@ func (s *Server) handleNPCTaskMark(pl *Player, menu *npcActiveMenu, mark int32) 
 	switch {
 	case flag == npcTaskFlagAccept:
 		if menu != nil && menu.pendingTask == taskID && !pl.taskAcceptedContains(uint32(taskID)) {
-			menu.pendingTask = 0 // 二次确认：真接取
-			s.npcTaskLocked(pl, func() {
-				// 前置任务闸只管这一条玩家自己点的接取路径：链式 / 链根的服务端
-				// 自动接取不设闸（没有东西会在前置完成后重新触发它）。
-				if task, inCatalog := catalog.TaskByID(taskID); inCatalog && !npcTaskPreTasksDone(pl, task) {
-					s.trace("npc task: 接取 %d 被拒（前置任务 %v 一个都没完成）client=%d", taskID, task.PreTasks, pl.Conn1)
-					return
-				}
-				if s.npcTaskAccept(pl, taskID, "对话接取") {
-					s.refreshNPCTalkMenu(pl, menu)
-				}
-			})
+			menu.pendingTask = 0 // 二次确认：真接取（前置闸在 npcTaskAcceptFrames，拦下即留痕）
+			if s.acceptNPCTask(pl, taskID, "对话接取") {
+				s.refreshNPCTalkMenu(pl, menu)
+			}
 			return true
 		}
 		if pl.taskAcceptedContains(uint32(taskID)) {

@@ -225,8 +225,9 @@ func (s *Server) npcTaskLocked(pl *Player, fn func()) {
 
 // ---- NPC 任务标记 ----
 
-// npcTaskMarkOf NPC 的任务标记（位义见 npcTaskMark* 常量）。
-func npcTaskMarkOf(catalog *taskdata.Catalog, pl *Player, configID string) uint32 {
+// npcTaskMarkOf NPC 的任务标记（位义见 npcTaskMark* 常量）。可接位只认此刻
+// 真会放出的任务（npcTaskOfferable：前置闸放行）。
+func (s *Server) npcTaskMarkOf(catalog *taskdata.Catalog, pl *Player, configID string) uint32 {
 	configID = strings.TrimSpace(configID)
 	if catalog == nil || configID == "" {
 		return 0
@@ -269,8 +270,9 @@ func npcTaskMarkOf(catalog *taskdata.Catalog, pl *Player, configID string) uint3
 		if pl.taskAcceptedContains(tid) || pl.taskCompletedContains(tid) {
 			continue
 		}
-		if task.ChainRoot || task.AcceptMenuKey != "" {
+		if s.npcTaskOfferable(pl, catalog, task) {
 			state |= npcTaskMarkAccept
+			break // 这一段只置可接位：置上了，后面的任务不用再判
 		}
 	}
 	return state
@@ -293,7 +295,7 @@ func (s *Server) npcTaskMarkFrames(pl *Player, out *taskFrames) {
 		if !visible[spawn.ObjectID] {
 			continue
 		}
-		state := npcTaskMarkOf(catalog, pl, spawn.ConfigID)
+		state := s.npcTaskMarkOf(catalog, pl, spawn.ConfigID)
 		pl.npcMu.Lock()
 		last, known := pl.taskMarks[spawn.ObjectID]
 		if known && last == state {
@@ -337,6 +339,12 @@ func (s *Server) npcTaskAcceptFrames(pl *Player, out *taskFrames, taskID int) bo
 		return false
 	}
 	if pl.roleState.TaskTrackOf(tid) != nil {
+		return false
+	}
+	// 前置闸（taskgate.go）：所有接取路径都从这里过——对话接取、链根首谈 /
+	// 进场自动接取、链式接取、脚本 nx_accept_task、触发器 task accept。
+	if why := s.npcTaskGate(pl, catalog, task); why != "" {
+		s.trace("npc task: 接取 %d 被前置闸拦下（%s）client=%d", taskID, why, pl.Conn1)
 		return false
 	}
 	if !s.taskLuaAcceptCondition(pl, taskID) {

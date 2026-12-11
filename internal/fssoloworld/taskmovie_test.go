@@ -217,6 +217,8 @@ func TestTaskMovieDefersAutoSteps(t *testing.T) {
 	pl := newTaskTestPlayer(t, 34)
 	blankTasks(pl)
 	taskTestNoTimers(t)
+	// 1341 的前置（引导链上一环 1347）记已交：接取入口的前置闸要求它。
+	completePreTasks(s, pl, 1341)
 	s.npcTaskLocked(pl, func() { s.npcTaskStartMovie(pl, movieTask1340()) })
 	s.acceptNPCTask(pl, 1341, "测试")
 	track := pl.roleState.TaskTrackOf(1341)
