@@ -20,6 +20,7 @@ import (
 	"github.com/lizhanyin/9yin-server-go/internal/entergen"
 	"github.com/lizhanyin/9yin-server-go/internal/itemdata"
 	"github.com/lizhanyin/9yin-server-go/internal/jingmai"
+	"github.com/lizhanyin/9yin-server-go/internal/mpq/res"
 	"github.com/lizhanyin/9yin-server-go/internal/rolestate"
 )
 
@@ -85,12 +86,13 @@ func danItem(t *testing.T, s *Server, configID string) (page int, propName strin
 	return page, pack.PropName, pack.PropValue
 }
 
-// writeDanLuaRoot 临时脚本根：define ＋ 仓内三份属性修改包脚本原样。
+// writeDanLuaRoot 临时脚本根：define ＋ 仓内三份属性修改包脚本原样。经 res 读——
+// 三份脚本并进了资源层（b006.rep），宿主路径上没有散文件。
 func writeDanLuaRoot(t *testing.T) string {
 	t.Helper()
 	files := map[string]string{"define": "TYPE_PLAYER = 2\nTIPSTYPE_SYSTEMNO = 1\n"}
 	for _, name := range []string{"faculty", "curfillvalue", "addzhenqi"} {
-		body, err := os.ReadFile(filepath.Join("..", "..", "testdata", "lua", "item", "propmodify", name+".lua"))
+		body, err := res.ReadFile(filepath.Join("..", "..", "testdata", "lua", "item", "propmodify", name+".lua"))
 		if err != nil {
 			t.Fatal(err)
 		}
