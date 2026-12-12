@@ -38,7 +38,7 @@ const vals = (line, c = full) => {
 };
 
 /* ---- 1. 命令表 ---- */
-assert.equal(G.COMMANDS.length, 58, "命令条数（world gmcmd.go 的 case + ratio / loot / items / taolu / ngbooks 五个无目标分流；world 加命令时前端命令表一起改）");
+assert.equal(G.COMMANDS.length, 61, "命令条数（world gmcmd.go 的 case + ratio / loot / items / taolu / ngbooks 五个无目标分流；world 加命令时前端命令表一起改）");
 assert.equal(new Set(G.COMMANDS.map((c) => c.name)).size, G.COMMANDS.length, "命令名不重复");
 assert.equal(G.COMMANDS[0].name, "ratio", "补全列表按表的语义序（ratio / 读状态 / 改属性打头），不按字典序");
 for (const c of G.COMMANDS) {
@@ -57,7 +57,7 @@ assert.equal(res("hello").open, false);
 assert.equal(res("gm ").open, true, "命令列表");
 eq(vals("gm "), G.COMMANDS.map((c) => c.name), "裸 gm：列全部命令");
 eq(vals("gm st"), ["state"], "命令名前缀过滤");
-eq(vals("gm s"), ["state", "set", "skill", "shop", "scene", "save"], "s 前缀：按表序");
+eq(vals("gm s"), ["state", "set", "skill", "shop", "scene", "switch", "school", "save"], "s 前缀：按表序");
 assert.ok(res("gm state ").items.length === 3 && res("gm state ").items.every((i) => i.desc === undefined), "who 位列 3 人（去重），不带命令说明");
 assert.equal(vals("gm zzz").length, 0, "没有这个前缀的命令：候选为空（弹层只剩用法行）");
 
@@ -78,6 +78,11 @@ eq(vals("gm view 叶孤鸿 "), ["40", "41", "43", "46"]);
 eq(vals("gm view 叶孤鸿 武"), ["40"], "按说明文字过滤（武学）");
 eq(vals("gm view 叶孤鸿 普"), ["41"], "按说明文字过滤（普攻）");
 eq(vals("gm guide 叶孤鸿 "), ["start", "skip"]);
+eq(vals("gm origin 叶孤鸿 "), ["list", "prize", "get", "show", "why", "refresh"], "origin 子动作含条件读数与全量重判");
+eq(vals("gm task 叶孤鸿 "), ["why", "npc", "offerable", "accept", "done", "reset"], "task 子动作");
+eq(vals("gm switch "), ["list", "open", "close"], "switch 无目标：子动作紧跟命令");
+eq(vals("gm school 叶孤鸿 "), ["join", "leave", "guide", "mark", "rule"], "school 子动作（可省略＝读数）");
+eq(vals("gm school 叶孤鸿 leave "), ["1", "2", "3"], "leave 的方式枚举");
 eq(vals("gm ratio "), ["act", "livepoint", "faculty", "zhenqi", "respawn", "drop"], "ratio 全服键含 drop");
 eq(vals("gm loot "), ["normal", "always", "off", "reset"], "loot 策略枚举");
 

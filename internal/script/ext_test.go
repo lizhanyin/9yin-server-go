@@ -295,10 +295,10 @@ func TestExplicitStubsTracedOnce(t *testing.T) {
 		t.Logf(format, args...)
 	}})
 	defer vm.Close()
-	if err := vm.DoStringForTest(`nx_is_riding(nil); nx_is_riding(nil); nx_join_school(nil, 1)`); err != nil {
+	if err := vm.DoStringForTest(`nx_is_riding(nil); nx_is_riding(nil); nx_break_qiecuo(nil)`); err != nil {
 		t.Fatal(err)
 	}
-	if !vm.once["stub:nx_is_riding"] || !vm.once["stub:nx_join_school"] {
+	if !vm.once["stub:nx_is_riding"] || !vm.once["stub:nx_break_qiecuo"] {
 		t.Fatal("桩没留痕")
 	}
 }

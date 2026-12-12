@@ -359,8 +359,14 @@ var skillCatalogCache struct {
 // skillDataRoots 技能产物数据根候选：数据根（npcfeed.ResolveRoot：
 // NINEYIN_DATA_ROOT / 部署 Res / 仓库 testdata）之后再补仓内相对候选。
 func skillDataRoots() []string {
+	return skillDataRootsOf(npcfeed.ResolveRoot())
+}
+
+// skillDataRootsOf 同上，数据根由调用方给——手里已有的不必再探（取值面：
+// condview.go，一个取值面只解析一次数据根）。
+func skillDataRootsOf(root string) []string {
 	var roots []string
-	if root := npcfeed.ResolveRoot(); root != "" {
+	if root != "" {
 		roots = append(roots, root)
 	}
 	return append(roots, "testdata", "../testdata", "../../testdata")

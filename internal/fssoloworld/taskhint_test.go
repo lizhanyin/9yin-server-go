@@ -5,10 +5,12 @@ package fssoloworld
 
 import (
 	"bytes"
+	"encoding/binary"
 	"strconv"
 	"strings"
 	"testing"
 
+	"github.com/lizhanyin/9yin-server-go/internal/clientdata"
 	"github.com/lizhanyin/9yin-server-go/internal/entergen"
 	"github.com/lizhanyin/9yin-server-go/internal/rolestate"
 	"github.com/lizhanyin/9yin-server-go/internal/taskdata"
@@ -158,25 +160,36 @@ func TestTaskHintsFollowOfficialGuideScript(t *testing.T) {
 		`m371 "anqi_help_jq02_3" "hw_fb_rw_01003"`, // 官服 #5516
 	}, "1342 步骤 570/139 发书提示")
 
-	// 1342 提交 → 1343 接取：完成簇（碎银/声望/历练…）之后，提示是接取簇
-	// 的第一帧，早于全部记录行与接取通知（官服 #5601 op=29 批 → #5602
-	// m371 → … → #5618 m209 9 1343 → #5620 m1 9628）。
+	// 1342 提交 → 1343 接取（限时 10 分钟）：完成簇（碎银/声望/历练…）之后先加
+	// 时限行（官服 pcapevents S2C #4435：[1343, 1, 0, 0, 接起, 接起＋600]），
+	// 提示紧跟时限行、早于全部目标行与接取通知（#4441 m371 → … → #4457
+	// m209 9 1343 → #4459 m1 9628；m371 定版文档的 #5602 即这一帧）；开倒计时
+	// 窗的 m143 在接取簇尾（#4465，m8 后 38ms）。
 	complete(1342)
-	completeAt, hintAt, acceptAt := -1, -1, -1
+	timeLimit := clientdata.MustRecordIndexByName("TaskTimeLimitRec")
+	completeAt, rowAt, hintAt, acceptAt, showAt := -1, -1, -1, -1, -1
 	for i, frame := range *frames {
 		switch {
 		case bytes.Contains(frame, []byte("title_1342")) && completeAt < 0:
 			completeAt = i
+		case frame[0] == 0x11 && binary.LittleEndian.Uint16(frame[10:]) == timeLimit && rowAt < 0:
+			rowAt = i
 		case bytes.Contains(frame, []byte("anqi_help_jq01_4")) && hintAt < 0:
 			hintAt = i
 		case bytes.Contains(frame, []byte("title_1343")) && acceptAt < 0:
 			acceptAt = i
+		case frame[0] == 0x1E && strings.HasPrefix(taskMessageLine(t, frame), "m143 ") && showAt < 0:
+			showAt = i
 		}
 	}
-	// 官服在完成簇与接取簇之间还有一个 op=29 记录批（本服不发）：提示紧邻
-	// 完成通知，早于接取簇的其余全部帧。
-	if completeAt < 0 || hintAt != completeAt+1 || acceptAt <= hintAt {
-		t.Fatalf("1343 接取提示位次不对（完成通知 → m371 → 接取簇）: complete=%d hint=%d accept=%d", completeAt, hintAt, acceptAt)
+	// 官服在完成簇与接取簇之间还有一个 op=29 记录批（本服不发）：时限行紧邻
+	// 完成通知，提示紧邻时限行，早于接取簇的其余全部帧。
+	if completeAt < 0 || rowAt != completeAt+1 || hintAt != rowAt+1 || acceptAt <= hintAt {
+		t.Fatalf("1343 接取提示位次不对（完成通知 → 时限行 → m371 → 接取簇）: complete=%d row=%d hint=%d accept=%d",
+			completeAt, rowAt, hintAt, acceptAt)
+	}
+	if showAt <= acceptAt {
+		t.Fatalf("1343 开倒计时窗的 m143 应在接取簇尾（接取通知之后）: accept=%d show=%d", acceptAt, showAt)
 	}
 	if !pl.taskAcceptedContains(1343) {
 		t.Fatalf("1342 完成后应链推 1343: %+v", pl.roleState.TaskAccepted)

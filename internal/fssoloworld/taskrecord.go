@@ -24,6 +24,8 @@ package fssoloworld
 //	完成 T       完成位图（缺行先 0x11 加行，再 0x13 写格）→ 0x12 Record
 //	            row=start × n → 0x12 Accepted row=a → m209 [8,T] → m1 "9631"
 //	            → NPC 标记 → 后继任务接取簇 → m24 "task_complete" → m18 → m8
+//	放弃 T       0x12 Record row=start × n → 0x12 Accepted row=a → NPC 标记
+//	            （tasklife.go；帧序没有抓包依据，复用完成簇的两种删行帧）
 //	追踪列表    客户端 m327 [6,"id,…"] → 列表内的已接行 0x13 track=0 →
 //	            track=1；不在列表里的追踪行 0x13 track=0
 //
@@ -247,7 +249,9 @@ func (s *Server) npcTaskMarkOf(catalog *taskdata.Catalog, pl *Player, configID s
 		}
 		home := same(task.SubmitNpc)
 		if entergen.TaskSubmittable(track, task.Steps) {
-			if home && !task.AutoSubmit {
+			// 可提交的标记跟着主窗的提交行走：NotShowMenu 带位 2 的任务不出提交行
+			// （字典「2 不显示交任务菜单」），头顶也不出。
+			if home && !task.AutoSubmit && !task.HidesSubmitMenu() {
 				state |= npcTaskMarkSubmit
 			}
 			continue
@@ -267,7 +271,7 @@ func (s *Server) npcTaskMarkOf(catalog *taskdata.Catalog, pl *Player, configID s
 	}
 	for _, task := range catalog.TasksForNPC(configID) {
 		tid := uint32(task.ID)
-		if pl.taskAcceptedContains(tid) || pl.taskCompletedContains(tid) {
+		if pl.taskAcceptedContains(tid) || s.npcTaskDone(pl, task) {
 			continue
 		}
 		if s.npcTaskOfferable(pl, catalog, task) {
@@ -280,6 +284,12 @@ func (s *Server) npcTaskMarkOf(catalog *taskdata.Catalog, pl *Player, configID s
 
 // npcTaskMarkFrames 玩家可见 NPC 的任务标记：只发与上次下发不同的 NPC。
 func (s *Server) npcTaskMarkFrames(pl *Player, out *taskFrames) {
+	s.npcTaskMarkFramesIf(pl, out, nil)
+}
+
+// npcTaskMarkFramesIf 同上；affected 非 nil 时是条件变更刷新（condchanged.go）——
+// 只重判「有任务的接取门槛用到受影响条件」的 NPC，别的 NPC 的标记不会变，不重算。
+func (s *Server) npcTaskMarkFramesIf(pl *Player, out *taskFrames, affected map[string]bool) {
 	catalog := s.npcTaskCatalogOf()
 	pl.npcMu.Lock()
 	scene, visible := pl.npcScene, pl.npcVisible
@@ -292,7 +302,7 @@ func (s *Server) npcTaskMarkFrames(pl *Player, out *taskFrames) {
 	}
 	var updates []update
 	for _, spawn := range s.sceneNPCCatalog(scene).spawns {
-		if !visible[spawn.ObjectID] {
+		if !visible[spawn.ObjectID] || affected != nil && !npcTouchedNPC(catalog, spawn.ConfigID, affected) {
 			continue
 		}
 		state := s.npcTaskMarkOf(catalog, pl, spawn.ConfigID)
@@ -347,8 +357,15 @@ func (s *Server) npcTaskAcceptFrames(pl *Player, out *taskFrames, taskID int) bo
 		s.trace("npc task: 接取 %d 被前置闸拦下（%s）client=%d", taskID, why, pl.Conn1)
 		return false
 	}
-	if !s.taskLuaAcceptCondition(pl, taskID) {
+	if !s.taskLuaAcceptCondition(pl, task) {
 		return false // 脚本 Task_Accept_Condition 拒接（tasklua.go）
+	}
+	// 已交的可重复任务：这一轮到了、今日次数没满才再接（taskrepeat.go；总开关关着
+	// 一律不再接）。不可重复的已交任务照旧能接（链式后继的建号种子功能门行本来就是
+	// 重新接的）。
+	if pl.taskCompletedContains(tid) && task.Repeatable() && !s.npcTaskRepeatOpen(pl, task, combatNow()) {
+		s.trace("npc task: 接取 %d 被拦——已交，这一轮还没到 / 今日次数已满 client=%d", taskID, pl.Conn1)
+		return false
 	}
 	present := pl.taskAcceptedContains(tid)
 	track := pl.roleState.EnsureTaskTrack(tid, time.Now().Unix())
@@ -358,10 +375,26 @@ func (s *Server) npcTaskAcceptFrames(pl *Player, out *taskFrames, taskID int) bo
 	}
 
 	id := pl.entergenIdentity()
+	// 再接的任务记一轮；完成位缺省留着（官服完成位图只增不减，见 taskrepeat.go），
+	// 开了 NINEYIN_TASK_REPEAT_CLEARBIT 才清（与置位同一种逐格写帧）。
+	if task.Repeatable() && taskRepeatEnabled() {
+		if taskRepeatClearBit() && s.taskCompletedClear(pl, tid) {
+			out.add(entergen.TaskCompletedClearFrame(id.ObjectID, id.OwnerID, tid, pl.roleState.TaskCompleted))
+		}
+		npcTaskRoundStart(pl, task, combatNow())
+	}
+	// 限时任务记到期时刻，时限行加在簇首——早于接取提示与全部目标行（官服 1343
+	// #4435 / 1346 #8389：TaskTimeLimitRec 加行 → 目标行 → m371 …）。开倒计时窗的
+	// m143 在簇尾（函数末尾）。
+	timed := false
+	if track.Deadline = npcTaskDeadline(task, combatNow()); track.Deadline > 0 {
+		out.add(npcTaskTimeLimitRowFrame(pl, id.ObjectID, id.OwnerID, tid))
+		timed = true
+	}
 	start, _, _ := npcTaskRecordRows(pl, catalog, tid)
 	stamp := time.Now().UnixNano()
-	// 引导链任务的接取提示在簇首，早于全部记录行（官服 1343 接取：
-	// m371 anqi_help_jq01_4 → …，完整引导-女 #5602；taskhint.go）。
+	// 引导链任务的接取提示早于全部目标行（官服 1343 接取：m371 anqi_help_jq01_4 → …，
+	// 完整引导-女 #5602；taskhint.go）；限时任务的时限行排在它前面（见上）。
 	if task.IsGuide && taskHintsEnabled() {
 		s.npcTaskHintEmit(pl, out, hintOf(taskHintAccept[taskID], ""), "接取")
 		s.npcTaskAcceptAnim(pl, out, task)
@@ -394,6 +427,7 @@ func (s *Server) npcTaskAcceptFrames(pl *Player, out *taskFrames, taskID int) bo
 		out.add(entergen.TaskAcceptedGridFrame(id.ObjectID, id.OwnerID, rowA, entergen.GridInt(entergen.TaskColStatus, entergen.TaskStatusCanSubmit)))
 	}
 	s.npcTaskMarkFrames(pl, out)
+	s.condChanged(pl, condSrcRec("Task_Accepted")) // 身份线里看「任务 X 在做」的条件
 	out.addAll(entergen.TaskAcceptNoticeFrames(id, taskID))
 	// 接取簇尾直写追踪列 track=0 → track=1（女号完整引导抓包 #1655-#1656，
 	// m1 9628 之后、m8/影像之前）：追踪栏窗体只认 0x13 列写，不读挂载批的
@@ -404,6 +438,12 @@ func (s *Server) npcTaskAcceptFrames(pl *Player, out *taskFrames, taskID int) bo
 	out.add(entergen.TaskTrackRefreshFrame())
 	out.add(entergen.TaskAcceptedGridFrame(id.ObjectID, id.OwnerID, rowA, entergen.GridInt(entergen.TaskColTrack, 0)))
 	out.add(entergen.TaskAcceptedGridFrame(id.ObjectID, id.OwnerID, rowA, entergen.GridInt(entergen.TaskColTrack, 1)))
+	if timed {
+		// 开倒计时窗：官服在接取簇收尾之后单独一帧（1343 #4465，m8 之后 38ms；1346
+		// #8416）。客户端 time_limit_show 关掉旧窗重开、按表里的行重列，参数是服务器
+		// 时间（unix 秒），窗内每秒自己走。
+		out.add(entergen.TaskTimeLimitShowFrame(combatNow().Unix()))
+	}
 	return true
 }
 
@@ -426,11 +466,11 @@ func (s *Server) npcTaskAccept(pl *Player, taskID int, how string) bool {
 		return false
 	}
 	s.sendTaskFrames(pl, out)
-	s.taskLuaAfterAccept(pl, entergen.Identity{}, taskID) // 脚本 Task_After_Accept（tasklua.go）
+	task, _ := s.npcTaskCatalogOf().TaskByID(taskID)
+	s.taskLuaAfterAccept(pl, entergen.Identity{}, task) // 脚本 Task_After_Accept（tasklua.go）
 	// 收集步按背包件数对账：背包里早就有的（买好的、上回多拾的）接了就算数；脚本
 	// 刚发的物品走的是脏标，一并在这里补上（taskobjective.go）。
 	s.taskCollectRecountLocked(pl)
-	task, _ := s.npcTaskCatalogOf().TaskByID(taskID)
 	s.trace("npc task: 接取 %d（%s，%d 步）client=%d（已接 %d）", taskID, how, len(task.Steps), pl.Conn1, len(pl.roleState.TaskAccepted))
 	s.sendRoleSave(pl)
 	s.npcTaskAutoSteps(pl, uint32(taskID))
@@ -513,6 +553,10 @@ func (s *Server) npcTaskProgressTo(pl *Player, taskID uint32, tail npcTaskStepTa
 	if !ok || npcTaskStepDone(track, step) {
 		return false // 当前步已记满（末步翻可提交后步序仍指向它）：重复点击不重复记账
 	}
+	if why := s.npcTaskProgressBlocked(pl, task); why != "" {
+		s.trace("npc task: 步进 %d 被进度声望门槛拦下（%s）client=%d", taskID, why, pl.Conn1)
+		return false // 主表 ReputationLimit：接了之后声望跌到线下不记进度（taskgate.go）
+	}
 	k := track.Step - 1
 	for len(track.Cur) <= k {
 		track.Cur = append(track.Cur, 0)
@@ -542,7 +586,7 @@ func (s *Server) npcTaskProgressTo(pl *Player, taskID uint32, tail npcTaskStepTa
 	if k == len(task.Steps)-1 && task.AutoSubmit {
 		s.npcTaskStepHint(pl, out, task.ID, step, granted)
 		s.sendTaskFrames(pl, out)
-		s.taskLuaCompleteStep(pl, tail.npc, task.ID, step.Index, step.Subtype, step.Order)
+		s.taskLuaCompleteStep(pl, tail.npc, task, step.Index, step.Subtype, step.Order)
 		return s.npcTaskCompleteFrames(pl, taskID, npcTaskCompleteTail{closeTalk: tail.closeTalk})
 	}
 	last := k == len(task.Steps)-1
@@ -577,7 +621,7 @@ func (s *Server) npcTaskProgressTo(pl *Player, taskID uint32, tail npcTaskStepTa
 		out.add(entergen.TalkCloseFrame())
 	}
 	s.sendTaskFrames(pl, out)
-	s.taskLuaCompleteStep(pl, tail.npc, task.ID, step.Index, step.Subtype, step.Order)
+	s.taskLuaCompleteStep(pl, tail.npc, task, step.Index, step.Subtype, step.Order)
 	s.trace("npc task: 步进 %d step=%d/%d（%s）client=%d", taskID, k+1, len(task.Steps), step.TrackInfo, pl.Conn1)
 	s.sendRoleSave(pl)
 	return true
@@ -618,7 +662,7 @@ func (s *Server) completeNPCTask(pl *Player, taskID int, tail npcTaskCompleteTai
 			s.trace("npc task: 提交 %d 被拒（未接取或目标未完成）client=%d", taskID, pl.Conn1)
 			return
 		}
-		if !s.taskLuaCompleteCondition(pl, tail.npc, taskID) {
+		if !s.taskLuaCompleteCondition(pl, tail.npc, task) {
 			s.trace("npc task: 提交 %d 被脚本拒绝 client=%d", taskID, pl.Conn1)
 			return
 		}
@@ -627,9 +671,25 @@ func (s *Server) completeNPCTask(pl *Player, taskID int, tail npcTaskCompleteTai
 	return done
 }
 
-// npcTaskCompleteFrames 完成簇（改状态、下发、存档）。任务不在已接表
-// 返回 false。
+// npcTaskCompleteFrames 提交闸 + 完成簇（改状态、下发、存档）：显式提交与自动
+// 提交都从这里过。被提交闸拦下 / 任务不在已接表返回 false。
 func (s *Server) npcTaskCompleteFrames(pl *Player, taskID uint32, tail npcTaskCompleteTail) bool {
+	if !pl.haveRoleState {
+		return false
+	}
+	catalog := s.npcTaskCatalogOf()
+	if task, inCatalog := catalog.TaskByID(int(taskID)); inCatalog {
+		if why := s.npcTaskSubmitGate(pl, catalog, task); why != "" {
+			s.npcTaskSubmitBlocked(pl, catalog, task, why, tail)
+			return false // 提交闸（taskgate.go）
+		}
+	}
+	return s.npcTaskCompleteBody(pl, taskID, tail)
+}
+
+// npcTaskCompleteBody 完成簇本体，不过提交闸（调用方已经过过，或本来就不该过——
+// GM 的 gm task done）。任务不在已接表返回 false。
+func (s *Server) npcTaskCompleteBody(pl *Player, taskID uint32, tail npcTaskCompleteTail) bool {
 	if !pl.haveRoleState {
 		return false
 	}
@@ -638,6 +698,7 @@ func (s *Server) npcTaskCompleteFrames(pl *Player, taskID uint32, tail npcTaskCo
 	if !accepted {
 		return false
 	}
+	timeRow := npcTaskTimeLimitRow(pl, taskID) // 目标行删掉之前先取时限表的行号
 	task, _ := catalog.TaskByID(int(taskID))
 	start, count, _ := npcTaskRecordRows(pl, catalog, taskID)
 	id := pl.entergenIdentity()
@@ -653,10 +714,17 @@ func (s *Server) npcTaskCompleteFrames(pl *Player, taskID uint32, tail npcTaskCo
 	// 完成奖励（Prize 域奖励串：物品、碎银、声望、历练）在完成位图之前发放
 	// （官服完成簇开头）。
 	s.npcTaskCompleteReward(pl, out, task)
+	if timeRow >= 0 {
+		out.add(entergen.TaskTimeLimitDeleteFrame(id.ObjectID, id.OwnerID, uint16(timeRow)), nil) // 官服：奖励之后、完成位之前
+	}
 	out.addAll(entergen.TaskCompletedSetFrames(id.ObjectID, id.OwnerID, taskID, completedBefore))
 	out.extend(entergen.TaskRecordDeleteFrames(id.ObjectID, id.OwnerID, start, count))
 	out.add(entergen.TaskAcceptedDeleteFrame(id.ObjectID, id.OwnerID, rowA), nil)
 	out.addAll(entergen.TaskCompleteNoticeFrames(int(taskID)))
+	// 门派（school.go）：进门派任务完成即入门、离开指引链的链尾完成即离开——排在
+	// 标记刷新与链式后继接取之前（后继的接取条件常看门派：拜入师门 41 的后继 1151
+	// 要 School＝本门）。
+	s.npcTaskSchoolOnComplete(pl, task, out)
 	s.npcTaskMarkFrames(pl, out)
 	next := s.npcTaskAcceptChain(pl, out, task)
 	out.add(entergen.TaskCompleteActionFrame(id))
@@ -669,9 +737,11 @@ func (s *Server) npcTaskCompleteFrames(pl *Player, taskID uint32, tail npcTaskCo
 	s.sendTaskFrames(pl, out)
 	// 脚本钩子（tasklua.go）：完成簇之后 Task_After_Complete，链式接上的后继再发
 	// Task_After_Accept。
-	s.taskLuaAfterComplete(pl, tail.npc, int(taskID))
+	s.taskLuaAfterComplete(pl, tail.npc, task)
 	if next != 0 {
-		s.taskLuaAfterAccept(pl, tail.npc, next)
+		if nextTask, ok := catalog.TaskByID(next); ok {
+			s.taskLuaAfterAccept(pl, tail.npc, nextTask)
+		}
 	}
 	if next != 0 {
 		s.trace("npc task: 完成 %d → 链推进接取 %d client=%d（余 %d）", taskID, next, pl.Conn1, len(pl.roleState.TaskAccepted))
@@ -679,6 +749,7 @@ func (s *Server) npcTaskCompleteFrames(pl *Player, taskID uint32, tail npcTaskCo
 		s.trace("npc task: 完成 %d client=%d（余 %d）", taskID, pl.Conn1, len(pl.roleState.TaskAccepted))
 	}
 	s.sendRoleSave(pl)
+	s.condChanged(pl, condSrcRec("Task_Completed"), condSrcRec("Task_Accepted")) // 身份线 / 剧情段 / 待交的自动提交
 	if next != 0 {
 		s.npcTaskAutoSteps(pl, uint32(next))
 		if nextTask, ok := catalog.TaskByID(next); ok {
@@ -686,6 +757,67 @@ func (s *Server) npcTaskCompleteFrames(pl *Player, taskID uint32, tail npcTaskCo
 		}
 	}
 	return true
+}
+
+// npcTaskSubmitBlocked 提交被提交闸拦下（taskgate.go）：显式提交（提交窗确认
+// 201，tail 带 NPC）把没满足的那条条件说给玩家，窗不替客户端关——它的限制栏本来
+// 就逐条列着；自动提交的任务停在「目标已满、等条件」，条件齐了由
+// npcTaskSubmitRetry 补交。调用方持 taskMu。
+func (s *Server) npcTaskSubmitBlocked(pl *Player, catalog *taskdata.Catalog, task taskdata.Task, cond string, tail npcTaskCompleteTail) {
+	s.trace("npc task: 提交 %d 被提交闸拦下（条件 %s）client=%d", task.ID, cond, pl.Conn1)
+	if tail.npc.ObjectID == 0 {
+		return
+	}
+	frame, err := entergen.TaskConditionNoticeFrame(s.taskGateEvaluator(catalog).Desc(cond))
+	if err != nil {
+		s.trace("npc task: 提交条件提示编码失败 %d: %v", task.ID, err)
+		return
+	}
+	if frame != nil {
+		s.sendToClient(pl, frame)
+	}
+}
+
+// npcTaskSubmitRetry 被提交闸拦下的自动提交任务补交：目标已满、此刻提交条件
+// 不再拦的，走完成簇。条件变更（condchanged.go）与任务生命周期扫（P5 taskLifeTick）
+// 调用；affected 非 nil 时只看提交条件落在受影响条件里的任务（条件号索引）。
+// 返回是否有任务补交了。调用方持 taskMu。
+func (s *Server) npcTaskSubmitRetry(pl *Player, catalog *taskdata.Catalog, affected map[string]bool) bool {
+	if len(pl.roleState.TaskAccepted) == 0 {
+		return false
+	}
+	evaluator := s.taskGateEvaluator(catalog)
+	view := s.condViewOf(pl, catalog)
+	done := false
+	for _, id := range append([]uint32(nil), pl.roleState.TaskAccepted...) {
+		task, inCatalog := catalog.TaskByID(int(id))
+		track := pl.roleState.TaskTrackOf(id)
+		if !inCatalog || track == nil || !task.AutoSubmit || len(task.SubmitLimits) == 0 {
+			continue
+		}
+		// 没有步骤数据的自动提交任务接了即可交；其余要各步记满。
+		if len(task.Steps) > 0 && !entergen.TaskSubmittable(track, task.Steps) {
+			continue
+		}
+		if affected != nil && !condListTouches(task.SubmitLimits, affected) {
+			continue
+		}
+		blocked := false
+		for _, cond := range task.SubmitLimits {
+			if evaluator.Blocked(view, cond) {
+				blocked = true
+				break
+			}
+		}
+		if blocked {
+			continue
+		}
+		if s.npcTaskCompleteFrames(pl, id, npcTaskCompleteTail{}) {
+			done = true
+		}
+		view = s.condViewOf(pl, catalog) // 完成簇改了状态（奖励、后继接取）：取值面重取
+	}
+	return done
 }
 
 // npcTaskAcceptChain 任务的 AutoAcceptID 后继接取簇（追加到 out）。后继已在

@@ -105,7 +105,7 @@ func (s *Server) itemUseGate(pl *Player, def *itemdata.Definition) (bool, string
 		return true, ""
 	}
 	id := strconv.Itoa(cond)
-	if !condEvalCached.Blocked(playerCondView{s: s, state: pl.roleState}, id) {
+	if !condEvalCached.Blocked(s.condViewOf(pl, nil), id) {
 		return true, ""
 	}
 	s.trace("item use: %s 使用条件 %d 未满足 client=%d", def.ID(), cond, pl.Conn1)
@@ -132,6 +132,7 @@ func (s *Server) vipActiveOf(st *rolestate.RoleState, vipType int32) bool {
 // vipChangeFrames 一型的变更帧：vip_info_rec 改格（到期秒 → 累计秒 → 在期标志）＋玩家
 // 属性位（VipStatus / SuperVipStatus 0/1）。
 func (s *Server) vipChangeFrames(pl *Player, vipType int32) [][]byte {
+	s.condChanged(pl, condSrcVip) // 开通 / 关闭 / 到期都走这里：看名俊的门槛重判
 	id := pl.entergenIdentity()
 	now := combatNow().Unix()
 	frames, err := entergen.VipInfoChangeFrames(id.ObjectID, id.OwnerID, &pl.roleState, vipType, now)

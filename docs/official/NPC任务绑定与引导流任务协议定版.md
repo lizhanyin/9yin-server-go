@@ -1,11 +1,18 @@
 # NPC 任务绑定与引导流任务协议定版
 
+> 2026-12-12 更新：任务系统统一建模落地（§八–§十二）——条件取值面并成一份
+> （`fssoloworld/condview.go`，读法表 `condrule/forms.go`）并按条件号索引做变更刷新；
+> 任务生命周期补齐（脚本绑定、提交闸、已接行限制列、放弃、NotShowMenu、重复任务、
+> 任务时限，§九·§十）；身份改为按条件激活与领取（§十一）；门派建模（§十二）。
+> 带接取文案的 12758 条任务里，此前永远出不来的 4839 条降到 440 条（另有 357 条只等
+> 活动开关、2851 条只等门派 / 新门派 / 势力身份）。未提交未部署，待真机验证。
+>
 > 2026-12-11 更新：任务前置闸落地（§二·前置闸，`fssoloworld/taskgate.go`）——
 > 此前只判前置任务，且只管玩家自己点的接取：链式 / 链根自动接取与 NPC 头顶
 > 「可接」标记不设闸，真表一万五千多条任务对新号几乎全量放出（带接取文案的
 > 12758 条里六千多条可接）。现在前置任务 / 链式前序 / 接取条件（主表
 > `AcceptLimit` → `rule/condition.ini`）/ 声望 / 名俊四道闸，对话接取与全部服务端
-> 接取入口过同一道闸；新号可接的接取行降到 853 条。未提交未部署，待真机验证。
+> 接取入口过同一道闸；新号可接的接取行降到 853 条。已提交 6d3ab8f；未部署，待真机验证。
 > 同日审查的两处订正：`Task_Completed` 的 min=0 是「未交」（此前当成已交，
 > 互斥的几个变体会互相等对方交）；闸门逐任务跑，目录改由调用方传入（原先
 > 每个任务重新解析一次数据根，线上走目录探测）。代价也量了：这 12758 条里
@@ -99,8 +106,12 @@ JSON 链 taskdata 快照 v2 的 Binding 增剧情段字段且多段行全保留�
     （下·前置闸）才发 100 接取行——客户端没有该键时发出去只会显示原始键名
     （引导链任务全都没有）；
   - 已交（`roleState.TaskCompleted`）→ 不出行；已在已接表但没有进度行的
-    （建号种子的功能门行）→ 不出行；
+    （建号种子的功能门行）→ 不出行；已交分两种（2026-12-12，§十）：不可重复的、
+    可重复但这一轮没到 / 当日次数已满的不出行（`npcTaskDone`），一轮到了照常出
+    接取行；
   上限 `NINEYIN_NPC_TASK_LIMIT`（缺省 8——客户端菜单每页 4 行翻页；<0 关停）。
+- 主表 `NotShowMenu`（2026-12-12，§九）：位 1 不出接取行（支线专用，从别的路径
+  接），头顶也就不出可接标记；位 2 不出提交行、不贡献可提交标记。
 - 步骤确认窗（`npcTaskStepWindowFrames`，`sendNPCTalkMenu` 在主窗帧之后连发）：
   任务当前步是本 NPC、带对话的交互步时追加第二个对话窗
   `m4 / m5 "<DialogID>" / m6 [500×10⁶+TID, "okmenu_<步骤号>"] / m6 [600000000,
@@ -110,13 +121,15 @@ JSON 链 taskdata 快照 v2 的 Binding 增剧情段字段且多段行全保留�
 - 前置闸（`taskgate.go`，2026-12-11）：任务此刻能不能接，四道闸全满足才放行
   ——`PreTaskLimit` 任一已交（链式目标把链式前序并进来判：`AutoAcceptID` 指向
   它的任务任一已交——续篇多只靠串链、不写前置表）/ `AcceptLimit` 条件号全部
-  满足（`internal/condrule`，公式按 `condition_formula.ini` 展开；求得了的有
-  玩家属性比较、已交任务、已接任务及状态、声望数值）/ `AcceptReputationLimit`
+  满足（`internal/condrule`，公式按 `condition_formula.ini` 展开；2026-12-12 起
+  经统一取值面求值，读法与数据源见 §八）/ `AcceptReputationLimit`
   声望达标 / `NeedVip` 名俊在期。口径「判得了才算数」：本服求不了的条件
-  （场景函数门、容器 / buff、来历与剧情记录、未建模属性）按不满足。闸挂在
+  （帮会 / 婚姻 / 师徒 / 好友这类没有记录镜像的、未建模属性；容器 / buff、时间窗、
+  活动开关 2026-12-12 起求得了，§八）按不满足。闸挂在
   统一接取入口 `npcTaskAcceptFrames`——对话接取、链根首谈 / 进场自动接取、
   链式接取、脚本 `nx_accept_task`、触发器 task accept 全部过闸；头顶「可接」
-  标记与主窗接取行同一口径（`npcTaskOfferable`）。
+  标记与主窗接取行同一口径（`npcTaskOfferable`）。进门派任务另有一道：已有门派、
+  正在做别的进门派任务的不能再接（2026-12-12，§十二）。
   - 已交任务的两种写法（`condrule` Type 8 `Task_Completed`）：min=1 已交、
     min=0 未交。min=0 是互斥 / 一次性的写法，不是已交的同义——接取条件闭包里
     2072 处 min=0 引用有 1805 处反向也是 min=0（「海捕引导」1570~1573 /
@@ -391,10 +404,12 @@ yd_01.idres），非服务端帧差异；待确认官服上同一行是否同样
 事件簇（帧序即下发序；奖励与 NPC 标记见下）：
 
 ```
-接取 T      0x11 Record row=start+i × n（零进度行）
+接取 T      （限时任务先加时限行 0x11 TaskTimeLimitRec，§十）
+         → 0x11 Record row=start+i × n（零进度行）
          → 0x11 Accepted row=a（已接表已有该行则改逐格写 track=1、time）
          → 0x13 step=1 →（首步杀怪）0x13 Record 首行 flags=1
          → NPC 标记 → m209 [9,T] → m24 [玩家,40,"task_accept"] → m1 [1,"9628","title_T"]
+         →（限时任务）簇尾 m143 [服务器时间]：开倒计时窗（§十）
             （官服的已接行走 LZ 0x29 单行批，小行明文 0x11——等价，本服恒明文）
             （官服同时置 CantMove/CantBeAttack=1 冻结玩家；T 有 AcceptMovie 约
               半秒后 m8 + m104 [0/0, 影像号, 4]——见「接取影像」）
@@ -405,7 +420,8 @@ yd_01.idres），非服务端帧差异；待确认官服上同一行是否同样
          → NPC 标记 → m24 "task_ok" → m18 [NPC,""] →（末步非自动提交）m209 提交窗参数 → m8
             h＝杀怪步带位 1（写 33/49）；杀怪步不关对话（无 m8）
             末步且自动提交：不发 step/status/flags 写与 task_ok，curnum 后直接进完成簇
-完成 T      奖励（见「任务奖励」）→ 完成位图（客户端没有的位图行先 0x11 加零值
+完成 T      奖励（见「任务奖励」）→（限时任务先删时限行 0x12 TaskTimeLimitRec，§十）
+         → 完成位图（客户端没有的位图行先 0x11 加零值
             行，再 0x13 写格；行＝T/32、位＝T%32）→ 0x12 Record row=start × n
          → 0x12 Accepted row=a
          → m209 [8,T] → m1 [1,"9631","title_T"] → NPC 标记
@@ -413,10 +429,15 @@ yd_01.idres），非服务端帧差异；待确认官服上同一行是否同样
          → 对话中：剧情窗/交互确认窗 m8，提交窗确认 m18 → m8；杀怪无
 ```
 
+放弃 T（C2S 327 子命令 0，2026-12-12，§九）：（限时任务）0x12 TaskTimeLimitRec
+         → 0x12 Record row=start × n → 0x12 Accepted row=a
+         → NPC 标记 → on_task_giveup；完成位不动
+限时到期  同上三种删行帧 → m1 [2,"ui_renwushibai"]（§十；官服抓包无样本，推定）
+
 NPC 任务标记 `m209 [15, obj, state]`（引擎侧消费，NPC 头顶任务图标；位义按
 官服引导抓包各簇取值归纳）：1＝当前步在此 NPC、2＝可提交／任务待回此 NPC
 （当前步在别处，与 1 同现＝3）、4＝此 NPC 有可接取的任务（2026-12-11 起只认
-前置闸放行的，§二·前置闸）、8＝当前步是此 NPC
+前置闸放行的，§二·前置闸；2026-12-12 起已交且不能再接的不算，§十）、8＝当前步是此 NPC
 的剧情步（与 1 同现＝9）。只发与上次不同的 NPC（首推同官服：视口内每个 NPC
 各一帧）；采集对象的标记 100 未接。
 
@@ -625,3 +646,319 @@ gm guide），`-race` 在 GOMAXPROCS=1/2/4 下稳定；全仓 71 包通过
 2026-11-27：选择窗弹出与「再战江湖」线真机已验证（本服线路抓取：m346 → m427 → 锁输入
 → 客户端 `[972, 5.0]` → 跳过簇 → 解锁 → 切出副本），见
 `docs/verified/新手引导选择窗触发帧m427.md`；「初出茅庐」线与其余各项仍未真机。
+
+## 八、条件取值面与变更刷新（2026-12-12 定版，fssoloworld/condview.go、internal/condrule、fssoloworld/condchanged.go）
+
+`condrule` 的四个接口（`View` 属性 / `Records` 容器·记录行·位图 / `FuncView` 函数门 /
+`Clock` 时间窗）在玩家存档上只有一份实现 `condView`：穿戴条件、任务两道闸、触发器
+rule 条件、物品脚本分支、面板行级条件、身份表达式都从这里取数。此前四处各写一套
+（`playerCondView` / `taskGateView` / `triggerProp` / `condProp`），认识的属性各不相同，
+旧类型已删。求值器按「读法」归口（`condrule/forms.go`）：基础条件的 Type + Name 决定
+走哪个接口、取哪一列；不在读法表里的按「求不了」。口径分两种：
+
+- `Satisfied`（接取闸、身份激活 / 领取）是严的：求不了的条件按不满足；
+- `Blocked`（提交闸）是宽的：判得了且确实不满足才拦，求不了的放行——真表 174 条
+  带提交条件的任务里，入门任务（拜入少林 / 拜入师门 24 条）的提交条件 121669 在
+  条件表里都没有，严口径就谁也入不了门派。
+
+数据目录与数据根：内功 / 装备 / 经脉三个目录首次用到才装载，一个取值面只装载
+一次；数据根也是每个取值面只解析一次（`condView.root`；`npctask.go` 的
+`npcTaskRootOf`）。这几个装载入口每次都要探一遍数据根（没设 `NINEYIN_DATA_ROOT`
+时是一串 stat），而任务标记刷新是逐任务建取值面。任务目录是按数据根缓存的：调用方
+手里那份就是缓存里这份时，根就是缓存记的那个，不再探；设了 `NINEYIN_DATA_ROOT`
+且与它不符、或手里是别的目录（夹具）的，照常现解析。
+
+读法与数据源（行形态的语义见 forms.go 文件头，每种都有真表锚点）：
+
+| 读法 | 类型 | 数据源 |
+|---|---|---|
+| 属性比较 | 1 | 存档字段直出：实力、运行内功与五行、修炼位、性别、等级、名俊、门派七件、内功点数、经脉四件、称号、三种货币…；其余数值属性问已建好的战斗面板。认不到＝取不到 |
+| 容器元素个数 / 元素的某一列 | 2 / 3 | ToolBox＝背包件数；BufferContainer＝在效 buff（存档行＋已穿装备给的）；Skill / NeiGong＝已学武学与层数；EquipBox＝已穿；XueWei / JingMai＝经脉；QingGong＝轻功层数与上限 |
+| 记录行存在 / 某一列 | 4 / 5 | Task_Accepted（状态格）、Repute_Record（数值 / 等级；等级按 `repute_level.ini`，`internal/reputedata`——此前登录与重放写死 1）、job_rec、UseCardRec、SecondWearWuJiRec、QingGongRec、clone_success_level_rec |
+| 位图的一位 | 8 | Task_Completed 已交、Origin_Completed 已获得身份、CardRec 已收集卡片、OpenMapRec 已开图、Plot_Completed 剧情关键任务全交（`taskdata/plot.go`） |
+| 函数门 | 19 | 27 活动开关（缺省全关；环境变量 `NINEYIN_ACTIVITY_SWITCHES` 与 `gm switch`）、22 / 33 九阴志进行到第 N 章 / 第 N 章已完成、106 当前修炼武学类型 |
+| 时间窗 | 21 / 22 / 23 | 日期段 / 时刻段 / 星期段，取 `combatNow()`；年、月可以留空（每年一轮、每月一轮），结束早于起始＝跨零点 / 跨周 |
+
+仍然求不了（按不满足）：业报（Type 6/7）、帮会、婚姻、师徒、好友、剧情记录、阵法
+——这些没有记录镜像；另有几类各只有个位数行、读法拿不准的（Type 9–13、Type 18
+装备槽）不收。真表代价（部署数据根，带接取文案的 12758 条任务，对新号）：前置闸
+上线时（2026-12-11）永远出不来的 4839 条，现在剩 440 条——条件里含本服求不了的叶子
+（数据自身的关停写法，如实力 100–99，也在里面）；另有 357 条只等活动开关（函数门
+27，缺省全关）、2851 条只等门派 / 新门派 / 势力身份（§十二），其余 9110 条看玩家自身
+进度。
+
+变更刷新（`condchanged.go`）：各变更点报一句「哪些来源变了」（`condChanged`；来源键
+`prop:<属性名>` / `rec:<表或容器名>` / `func:<号>` / `time`），合并去抖后只重判用到
+这些来源的条件——按「来源键 → 条件号 → NPC」三级索引走，不做全量重算。挂了变更点
+的来源：任务接取 / 完成 / 放弃、声望、名俊、实力、内功 / 武学、身份、门派、活动
+开关。背包件数与生活职业没有挂变更点（变更太碎），靠每分钟一轮的任务生命周期扫
+（`taskLifeSweep`）和点 NPC 时的现算，最多晚一分钟。
+
+## 九、任务生命周期：脚本绑定、提交闸、限制列、放弃、菜单位（2026-12-12，tasklife.go / tasklua.go / taskgate.go）
+
+- **脚本绑定**（`tasklua.go`）：主表 `TaskScript` 列（`task.Script`，真表 246 行写了，
+  如 `task\active\task195.lua`）优先；没写的按号猜名（`task/task<号>` →
+  `task/task_<号>` → `task/task_s_<号>` → `task/task_o_<号>`）；都没有回落缺省模板
+  `task/task`。钩子七个：`Task_Accept_Condition` / `Task_After_Accept` /
+  `Task_Complete_Condition` / `Task_After_Complete` / `on_complete_step` /
+  `on_task_giveup` / `on_task_failed`（后两个这次才走到：客户端放弃、时限到期）。
+- **提交闸**（`npcTaskSubmitGate`）：主表 `SubmitLimit` / `SubmitLimitNew` 全满足才
+  受理，显式提交（提交窗确认 201）与自动提交都过；口径是 `Blocked`（§八）。显式
+  提交被拦回一句条件说明（`m1 [2,"desc_condition_<号>"]`），已接行不动；自动提交
+  被拦的停在「目标已满」，条件齐了由变更刷新补交（`npcTaskSubmitRetry`）。
+  进度声望门槛（主表 `ReputationLimit`，真表 77 行）：接了之后该项声望跌到线下，
+  目标进度不记。
+- **已接行的限制列**（`entergen.TaskAcceptedCells`）：plot、can_giveup、accept_limit、
+  submit_limit、repute_limit、vip、tiaozhan_begin / tiaozhan_time 取自主表（此前恒空 /
+  0）——客户端接取窗、提交窗与详情靠它们显示门槛（`form_task_main task_limit_info`
+  按逗号拆逐条判，所以这里用逗号接、主表是分号）。
+- **放弃**（C2S 327 子命令 0 → `giveUpNPCTask`）：主表 `CanGiveup` 0 不能、1 能
+  （与已接行第 11 列同极性；新手引导链 1340~1347、「拜入师门」41 都是 0；另有两行写
+  4，按能放弃）。不能放弃的回 `m1 [2,"9657"]`「此任务不可放弃」。放弃簇：
+  （限时任务先删时限行，§十）→ 0x12 Record row=start × n → 0x12 Accepted row=a →
+  NPC 标记 → `on_task_giveup`。完成位不动，放弃之后还能再接。
+- **NotShowMenu**（主表按位）：位 1 不出接取行（字典「（支线专用）1 不显示接任务
+  菜单」——这种任务从别的路径接：道具、活动界面…），头顶也就不出可接标记；位 2
+  不出提交行、不贡献可提交标记。隐藏的只是菜单行，闸照常。
+
+## 十、重复任务与任务时限（2026-12-12，fssoloworld/taskrepeat.go、entergen/tasktimelimit.go）
+
+真表（部署数据根，目录 14925 条）：可重复 4868 条（RepeatType 1 接起 n 天一轮 4041、
+2 接起 n 小时一轮 586、3 字典没有说明 241——按 1 处理）；每日有次数上限 4266、
+写 999 一类等于不限 595；限时 155 条（其中可重复 45；`TimeLimitClear=1` 的 10 条）；
+前置里列了可重复任务的任务 257 条，其中自己不可重复的 76 条。RepeatType≠0 而周期
+是 0 的 357 条分两类（§十三·订正 3）：写了每日次数上限的 45 条（「解救人质」每日 20 次
+这类）可重复，轮与轮之间不等、只受每日次数约束；没写的 312 条按一次性——无间隔又
+无上限的可重复任务在本服的闸口径下能无限刷，官服拿什么限没有依据
+（`taskdata.Task.Repeatable`）。
+
+**重复**：已交的可重复任务满足「上一轮已到（上次接起 n 天 / n 小时，周期 0 的不等）＋当日次数没满
+（`CountDayLimit`，05:00 翻日）」才再接；没有轮次记录的（功能上线前交的）按已到算。
+存档 `roleState.TaskRounds`（上次接起时刻、日键、当日次数）。主窗接取行、头顶标记、
+`gm task offerable` 与受理（`npcTaskAcceptFrames`）判的是同一道（`npcTaskDone` /
+`npcTaskRepeatOpen`）；一轮到了由任务生命周期扫重新放出。
+
+**完成位缺省不清**（与原计划「再接时清完成位」不同，缘由三条）：
+
+1. 官服完成位图只增不减——2026-12-12 扫过手里 32 份官服抓包的解码档：登录重放
+   1,677 行、局内逐格写 56 次、置位 325 个，清位 0 次（官服抓包里没有重复任务再接
+   的样本，这条是旁证）；
+2. 真表有 76 条一次性任务把可重复任务列在前置里（叛师链 45502「心中佛道」← 45501、
+   「忠良之后」5121 ← 5120 等）：清位会让它们在日常重做期间被前置闸关掉，身份线里
+   「已完成任务 X」的条件也跟着变；
+3. 客户端对已接任务读的是已接行状态（fxgamelogic `GetTaskStatus`：先查
+   Task_Accepted 行、取第 6 列状态，没有行才看完成位），不清位不影响在做任务的显示。
+
+要试「再接即清位」开 `NINEYIN_TASK_REPEAT_CLEARBIT=on`（清位用与置位同一种逐格写帧，
+叛师清任务完成位用的也是它）。
+
+**时限**：接取时记到期时刻（`TaskTrack.Deadline`）——`TimeLimitLength` 分钟；
+`TimeLimitClear=1` 的不按接起计时，到 `ClearDayHour` 点整（今天已过就是明天）。客户端
+表 `TaskTimeLimitRec`（官方记录表 32，6 列 int32×4＋int64×2）一行一个在做的限时任务。
+帧序照官服引导抓包（初始账号登陆-完整引导-女，`tools/pcapevents` 的 S2C 流内序号；
+m371 定版文档里的 #5602 即这里的 #4441）：
+
+```
+接取 1343（限时 10 分钟）
+  #4431  m1 [1,"9631","title_1342"]            上一环 1342 的完成通知
+  #4435  0x11 TaskTimeLimitRec add row=0 [1343, 1, 0, 0, 1795366594, 1795367194]
+  #4436.. 目标行 ×4 → #4440 op=0x29 批 → #4441 m371 接取提示 → …
+  #4457  m209 [9,1343] → m24 task_accept → #4459 m1 [1,"9628","title_1343"]
+  → m24 task_complete → m18 → #4464 m8
+  #4465  m143 [1795366594]                     m8 后 38ms：开倒计时窗，参数是服务器时间
+提交 1343
+  …奖励簇 #5612..#5621
+  #5622  0x12 TaskTimeLimitRec del row=0        时限行最先删
+  #5623  0x13 Task_Completed → #5624.. 目标行删 ×4 → #5628 已接行删
+1346（限时 15 分钟）同形：#8389 加行 [1346,1,0,0,1795366938,1795367838] → #8416 m143；
+提交 #12526 删行。
+```
+
+到期时刻＝接起＋`TimeLimitLength`×60 秒（两条样本都对上）。客户端
+`form_task_time_limit.lua` 绑这张表：行一变就按［任务号, 类型, 结束时刻］重列，一行
+没了就关窗；`time_limit_show`（m143）关旧窗重开，倒计时＝结束时刻 − 服务器时间，
+窗内每秒自己走。登录重放：挂载计划尾项追加 `TaskTimeLimitRec`（官服登录样本里没有
+在做限时任务的号，位置无据），按接起时刻升序、同刻按任务号；运行期加行按同一个序的
+行号加（客户端按下标插行），删的时候各按自己的行号——序才对得上。就绪簇的 m52
+`custom_refresh_track_info` 带的 first_flag>0 时，客户端 `on_ready` 自己调
+`refresh_time_info` 开窗，登录不用另发 m143。
+
+到点由任务生命周期扫按失败收尾（`npcTaskExpire`）：时限行、目标行、已接行删掉 →
+`m1 [2,"ui_renwushibai"]`「任务失败」→ 刷标记 → `on_task_failed`。完成位不动，之后
+还能再接。官服抓包里没有任务到期的样本——**这一段的提示与帧序是推定的**。离线
+期间到点的在登录挂点收掉（`taskExpireLoginPrepare`，进场帧生成之前）：只改档、
+不重放它的目标行与时限行（口径同过期的坐骑行），也不跑 `on_task_failed`——不这么做
+的话登录会先重放出一窗倒计时，等第一轮定时扫（最多一分钟）才收。
+
+开关：`NINEYIN_TASK_REPEAT=off`（已交的一律不能再接，回到功能上线前的口径）、
+`NINEYIN_TASK_TIMELIMIT=off`（不记时限、到点不收尾；已记的到期时刻留着不碰），
+两块缺省都开。
+
+**GM**（`gmtask.go`）：`gm task <who> why <号>`（列没满足的叶子：`condrule.Explain`）、
+`npc <号>`（它绑在哪些 NPC）、`offerable`（此刻会放出的任务）、`accept <号>`（过闸
+接取）、`done <号>`（置完成位）、`reset <号>`（删进度行 / 已接行——限时任务连时限行，
+清完成位与轮次记录，任务回到「没接过」）；`gm switch list | open <号> | close <号>`
+（活动开关，函数门 27）；`gm origin <who> why <号> | refresh`（§十一）。GM 面板前端的
+命令表同步在 `gmpanel/web/static/assets/js/gmcomplete.js`——world 的命令目录与它双向
+钉着（`TestGmCatalogMatchesWorldCommands`），补全表钉着条数与表序（`TestGmCompleteJS`）。
+
+## 十一、身份：按条件激活与领取（2026-12-12，fssoloworld/originrule.go）
+
+此前登录时 1197 个身份全部强制激活，700 / 705 照单全收，服务端一个条件也不判。
+现在激活 / 领取按主表 `ActiveConditions` / `GetConditions`（condition.ini 的条件号用
+`&` 与、`|` 或接成的表达式）走统一取值面（§八），`NINEYIN_ORIGIN_MODE=conditions`
+（缺省）；`all` 是旧口径。口径是严的（求不了按不满足）：没有数据的系统（帮会、
+婚姻、师徒、好友…）支撑的身份不激活，免得下游任务按「身份已获得」放出来。
+
+```
+登录       激活集按条件重算（只改状态，表随就绪簇整推）＋ origin_check_delete.ini 清理
+           （只删「判得了且确实不满足」的：条件里有求不了的叶子、规则表缺席都不删——
+           删了收不回来，已领奖位一起清等于奖励能重领）；
+           就绪簇之后全量重判一遍，可领取而没通知过的报给客户端
+条件变更   激活条件落在受影响条件号上的身份重判：新满足的置激活、推 Origin_Active 行；
+           可领取而没通知过的报 refresh_origin_condition [0, 身份号]
+700 激活   客户端判「可激活」后发来：服务端再按激活条件判一次
+705 领取   客户端判「可领取」后发来：服务端按「已激活＋领取条件」判一次；领到之后
+           读「它已获得」的条件都算变了（下游身份线、任务条件跟着重判）
+702 领奖   须已获得
+706        客户端的「请求通知」，不是「刷新 / 重推表」：记 OriginNotified，
+           Origin_Notify 位图由它来；回 m1 11800（参数布局与旧实现相同，对照客户端
+           custom_sysinfo 后确认不用改）
+```
+
+真表（部署数据根）：身份 1197 个，激活表达式判得了 1154、领取表达式判得了 1002
+（另 28 个没写领取条件）；判不了的叶子集中在业报 / 帮会 / 婚姻 / 好友 / 师徒类的
+属性与记录（`CharacterFlag`、`CharmLevel`、`GuildName`、`MarryStatus`、`rec_buddy`
+…）和未建模的函数门；新号可激活 2 个、可领取 0 个。
+
+## 十二、门派（2026-12-12，fssoloworld/school.go、internal/schooldata、rolestate/school.go）
+
+存档 `rolestate.SchoolState`：School / NewSchool / Force / LastSchool（代码是
+`task_school_lead.ini` 的节名：`school_shaolin`… 13 个传统门派、`newschool_*` 新门派、
+`force_*` 势力）与 LeaveSchoolType / SchoolMark / SchoolRuleValue。玩家属性 189–194、
+375；属性 School 为空就是无门派。LeaveSchoolType：0 在门 / 1 叛师 / 2 下山 / 3 易容
+（客户端 `get_school()`：School 空而类型 2 / 3 时仍按 LastSchool 算本门）。
+
+表（`internal/schooldata`，部署数据根）：
+
+| 表 | 内容 | 用途 |
+|---|---|---|
+| `task/task/task_school_lead.ini` | 13 门派：EnterTaskList / FirstTask / TaskList / PostID | 任务 → 门派；入门后接引导首任务 |
+| `rule/school_leave_guide.ini` | `[门派] <方式>=<指引任务>` | 离开指引链的链头 |
+| `task/task/betrayschooltask.ini` | 35 节（13 门派＋无门派＋8 势力＋13 新门派）：UnCompleteTask / UnCompletePlot / 5NeiTask / GiveupRound | 叛师清哪些任务完成位 |
+| `task/task/joinschooltask.ini` | 13 新门派：AcceptTask / CompleteTask | 新门派入门清理 |
+| `rule/new_school.ini` | 新门派 → 关联门派 | |
+| `task/origin/origin_delete.ini` | 53 组 `r=<身份号>` | 叛师删这个门派的身份 |
+
+- **入门**：完成带 `EnterSchool=1` 的任务（主表 39 条，与引导表 EnterTaskList
+  13 门派 × 3 条两个方向都对得上）即入门——任务 → 门派取 EnterTaskList；脚本
+  `nx_join_school(player, 门派)`（官服 `lua/task/task_baishi.lua` 的
+  `Task_After_Complete` 调的就是它；`g_menpai = {[41]="school_shaolin",…}`）走同一个
+  `joinSchool`。入门排在完成簇里标记刷新与链式接取之前（后继的接取条件常看门派：
+  拜入少林 41 的后继 1151 要 `School == school_shaolin`）。新门派写 NewSchool＋
+  SchoolMark=1，势力写 Force。重复入门、已在别的门派 / 新门派、不认的代码都不动。
+- **拜师接取闸**（`npcTaskEntryGate`）：已有门派、或正在做别的进门派任务的不能再接
+  （task_baishi.lua `Task_Accept_Condition` 同款）。
+- **叛出**：`school_leave_guide.ini [门派] 1=<指引任务>`，从指引任务顺着后续任务
+  走到链尾，链尾任务完成即离开——只对此刻还在这个门派的人生效（接了指引链之后
+  中途下山 / 易容、或被 GM 换了门派，再做完链尾不算叛师）；13 条方式 1 的链都走到链尾：`school_shaolin`
+  45501→45503、`school_wudang` 45507→45509、`school_emei` 45504→45506、
+  `school_gaibang` 45510→45512、`school_junzitang` 45522→45524、`school_tangmen`
+  45513→45515、`school_jilegu` 45516→45518、`school_jinyiwei` 45519→45521、
+  `school_mingjiao` 45575→45577、`school_tianshan` 45595→45597、`school_kunlun`
+  45625→45627、`school_wuxu` 45647→45649、`school_xingtianbao` 45636→45638）。离开写
+  LastSchool、清 School、LeaveSchoolType=1；按 betrayschooltask.ini 清任务完成位
+  （逐格写帧）；按 origin_delete.ini 删这个门派的身份（已激活 / 已获得 / 已领奖 /
+  已通知四处）。
+  再入门时 LeaveSchoolType 归 0（推断：任务 41 的接取条件带 `LeaveSchoolType != 1`）。
+- **下发**：School / NewSchool / Force / LastSchool / LeaveSchoolType / SchoolMark 改了
+  就推玩家对象的 0x10 单属性帧；登录数据与档案读存档（此前写死空串）；0x0D 与旁观者
+  建档帧只在有值时带 School / LeaveSchoolType / LastSchool；条件取值面同源，看门派
+  的条件、身份、任务标记随 `condChanged` 重判。
+- **C2S 973**（`CLIENT_CUSTOMMSG_GUIDE_ADD_SCHOOL`）子命令 2＝离开确认 `[2, 方式]`
+  → `leaveSchool`。**GM**：`gm school <who> join <代码> | leave [1|2|3] | guide [方式]
+  | mark <n> | rule <n>`。
+- 带接取文案、接取条件要某个门派 / 新门派 / 势力身份的任务（部署数据根）：13 门派
+  1610 条（`school_junzitang` 181、`school_wudang` / `school_tangmen` 各 166、
+  `school_emei` 158、`school_shaolin` 156、`school_jinyiwei` 148、`school_jilegu` 141、
+  `school_gaibang` 140、`school_mingjiao` 81、`school_xingtianbao` 77、
+  `school_tianshan` 68、`school_kunlun` 67、`school_wuxu` 61）、14 新门派 656 条
+  （`newschool_xuedao` 109 最多）、8 势力 630 条（`force_yihua` 162、`force_taohua`
+  154）——拜入门派之后这些才放出来。
+
+没接的：下山 2 / 易容 3 的指引链（表里有链，本服只有 GM 入口）；势力与新门派的入门
+（表是另一套 `forceschool/joinforce.ini`，只有 GM 入口）；叛师清武学
+（betrayschooltask.ini 的 5NeiTask / GiveupRound 只装载）；离开后的冷却（客户端按
+C2S 975 拿离开时刻算 30 天，本服不应答）；S2C 536 `on_leave_school`（开客户端的离开
+确认窗）与 C2S 975；`task_repute_reduction.ini`（`[protect_level] value=3`＋
+`[diff_level] 0=100 1=80 2=20 3=0`）——原计划当「叛师降声望」接，读下来是任务声望
+奖励按等级差的衰减表，不是叛师惩罚，**没有接**，叛师不降声望。
+
+## 十三、审查订正与非任务路径的影响（2026-12-12）
+
+统一取值面替换的是几个调用方共用的那一层，不只任务闸在用。审查时按真表量了它对
+别处的影响，并订正了三处逻辑。
+
+**非任务路径的条件开始真判**（部署数据根，新号取值面；「旧取值面认得」按被删的
+`playerCondView` 六个属性算，单位是条件的引用处数）：
+
+| 路径 | 口径 | 引用 | 旧取值面认得 | 新认得（新号满足 / 不满足） | 仍求不了 |
+|---|---|---|---|---|---|
+| 穿戴（`canWear`） | Blocked | 5267 | 0 | 3474（3452 / 22） | 1793 |
+| 学书门槛（`itembook.go`） | Blocked | 11429 | 0 | 11201（110 / 11091） | 228 |
+| 物品使用（`itemUseGate`） | Blocked | 16168 | 2440 | 11781（345 / 11436） | 1947 |
+| 属性包行条件（`PanelOf`） | Satisfied | 7076 | 323 | 3069（28 / 3041） | 3684 |
+
+- 学书新判不满足的 11091 处里：新门派 / 势力身份 8710（本服没有这两类的入门路径，
+  只有 GM `gm school <who> join newschool_*|force_*`）、传统门派身份 2353（拜师任务
+  可入）、武学 / 内功层数等 28。物品使用的 11436 处里：武学 / 内功层数、修炼位、buff、
+  经脉 6436，传统门派 4271，新门派 / 势力 729。
+- 这些门客户端本来就在判（穿戴条件那段注释记着「能收到穿戴上行的都是客户端放行
+  的」），服务端此前只拦得住六个属性的那部分；现在按数据拦，堵的是改客户端绕门派 /
+  层数限制的口子。取值口径逐类核过：修炼位比的是内修书 / 招式的配置号
+  （`ng_em_001` 这类），层数读已学武学 / 内功行的 Level，经脉读经脉行的 Level，都与
+  服务端存档同源。
+- **战斗面板没有变化**：旧取值面 / 统一取值面各算一遍，目录里 189 本内功各三层、
+  28656 件装备各单穿、带条件行的 buff（真表 0 个），面板全部位相同——属性包里带条件
+  的行不在这些来源里。
+- 函数门在 Blocked 口径下一律不拦。穿戴条件里 5215 件的 200202 其实是函数门 22
+  「九阴志第 4 章进行中」，不是活动开关（旧注释写的是 60501 家族）。
+
+**订正**：
+
+1. **身份登录清理**（`origin_check_delete.ini`）把「条件判不了」当成「不满足就删」：
+   规则表缺席时会清掉玩家的已领取、已领奖记录。改成判不了不删
+   （`TestOriginLoginDeleteUnknown`）。真表只有一组规则（116709＝新门派身份，2 个
+   身份），静态可求，线上数据不会触发原来的问题。
+2. **叛师链尾**不看玩家此刻在哪个门派：接了指引链、做完前两条后下山（或被 GM 换了
+   门派），再做完链尾会被当成叛师——清完成位、删身份。改成只对本门弟子生效
+   （`TestSchoolTailNeedsCurrentSchool`）。
+3. **周期 0 的可重复任务**（§十）：原来一律按一次性，357 条。现在写了每日上限的
+   45 条放开（`TestTaskRepeatZeroPeriod`），没写的 312 条仍按一次性——这条没有官服
+   依据，是个取舍：真表里那一类有 210 条带奖励、300 条没有每日上限（「讨人喜欢」
+   交一次给江湖声望 50）。
+4. 注释与代码对齐：主表脚本列是 `TaskScript`；放弃簇里限时行最先删（`tasklife.go`
+   文件头原来没写）；游戏内 `gm` 用法行补 `task` / `school` / `switch`。
+5. `neigonguse.go` 被 git 当作非文本文件（里头有两个孤立的 CR），不做行尾归一——
+   改它时整文件转成 CRLF 会在 diff 里多出 980 行纯行尾变化，已转回 LF。
+
+**没动、记一笔**：
+
+- 全量模式的求值器（穿戴 / 物品使用 / 学书共用的那一个）首次求值某个条件号时会往
+  共享 map 里建树，靠「条件求值都在事件循环上」保证不出数据竞争；事件循环外若有
+  路径调到 `PanelOf` 或条件判定会撞上（本机开不了竞态检测，没验）。
+- 706 带身份号时服务端不校验「可不可以领」，客户端报什么记什么（只影响通知位图，
+  没有奖励）。
+- `gm switch open/close` 改的开关不落盘，重启后回到环境变量
+  `NINEYIN_ACTIVITY_SWITCHES` 的那套。
+- 按计划装载、运行期没人读的主表列：`SubFunction`、`TaskItemList`、`ShareType`、
+  `DramaAccept`、`DramaSubmit`。
+- 上线那一刻，功能上线前交过的可重复任务都没有轮次记录，会立刻再放出一次。
+
+**审查覆盖面**：求值器三种口径与读法表、统一取值面、条件变更索引与去抖、任务数据
+解析、接取 / 完成 / 放弃 / 时限 / 重复、GM 命令、身份条件与四个入口、门派入门 /
+叛出 / C2S 973——逐文件读过。**没重读的**：`entergen/tasktimelimit.go` 的行编码
+（以官服样本那条用例为准）、`internal/schooldata` 的表解析、角色帧带门派字段的三处、
+存档序列化。
+
+**验证**（2026-12-12，审查修复后的代码）：`go build`、`go vet`（只剩既有的 `snailsharemem/windows.go` 一条）、gofmt（81 个改动的 Go 文件）干净。仓内全量 `go test ./cmd/... ./internal/... ./tools/...`：110 个包通过、52 个无测试、0 失败。部署数据根：世界包与 taskdata 包只有既有的数据版本红（机器人套路 / 真表内功书 / `TestGmSkillLearn*` / 离线职业、`TestLoadQuestSourceParity`，改动前就是红的）与对全局帧观察者敏感的 `TestSceneSwitchToTableScene`（单跑过）。未提交、未部署、未真机。

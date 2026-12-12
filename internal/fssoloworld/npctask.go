@@ -17,8 +17,9 @@ package fssoloworld
 //   - 已接且可提交（非自动提交）：200 提交行（CompleteMenu_<TID>）；
 //   - 已接的交互步不出主窗行：点 NPC 时在主窗之后追加「步骤确认窗」
 //     （m4/m5 <DialogID>/m6 [500×10⁶+TID, okmenu_<步骤号>]/m6 离开/m7）；
-//   - 未接：仅当任务有接取文案键（主表 CanAcceptMenu）且前置闸放行
-//     （taskgate.go：前置任务 / 接取条件 / 声望 / 名俊）才发 100 接取行
+//   - 未接：仅当任务有接取文案键（主表 CanAcceptMenu）、主表 NotShowMenu 不带
+//     位 1、且前置闸放行（taskgate.go：前置任务 / 接取条件 / 声望 / 名俊）才发
+//     100 接取行
 //     ——客户端没有该键时发了只会显示原始键名；链根任务由服务端自动
 //     接取（进场/首谈，同样过闸），主窗不出接取行；
 //   - 已交任务不出行。
@@ -35,6 +36,7 @@ package fssoloworld
 // 任务状态同步（已接/目标行、步进、完成、追踪）见 taskrecord.go。
 
 import (
+	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -101,6 +103,25 @@ func taskCatalogForRoot(root string) *taskdata.Catalog {
 	return npcTaskCatalog
 }
 
+// npcTaskRootOf 任务目录对应的数据根，给取值面用：函数门（九阴志 22/33）每求值
+// 一次要一次九阴志目录，而任务标记刷新是逐任务建取值面——每次都
+// npcfeed.ResolveRoot 的话，没设 NINEYIN_DATA_ROOT、走目录探测的部署上就是一串
+// stat × 任务数。任务目录是按数据根缓存的（上面）：调用方手里那份就是缓存里这份，
+// 根就是 npcTaskRootTried，不用再探。缓存里那份是空根（目录缺席）、设了
+// NINEYIN_DATA_ROOT 且与它不符（测试换根）、或手里是别的目录（夹具）的，照常现解析。
+func npcTaskRootOf(catalog *taskdata.Catalog) string {
+	npcTaskMu.Lock()
+	root := ""
+	if catalog != nil && catalog == npcTaskCatalog {
+		root = npcTaskRootTried
+	}
+	npcTaskMu.Unlock()
+	if env := strings.TrimSpace(os.Getenv("NINEYIN_DATA_ROOT")); root != "" && (env == "" || env == root) {
+		return root
+	}
+	return npcfeed.ResolveRoot()
+}
+
 // npcTaskMenuLimit NINEYIN_NPC_TASK_LIMIT 单 NPC 任务行上限（缺省 8——
 // 客户端菜单每页 4 行翻页，过多任务行淹没服务行；<0 一键关停任务行）。
 func npcTaskMenuLimit() int { return int(envFloat("NINEYIN_NPC_TASK_LIMIT", 8)) }
@@ -143,8 +164,8 @@ func (s *Server) npcTaskStepWindow(catalog *taskdata.Catalog, pl *Player, config
 
 // npcTaskLines NPC 的主窗任务行集：绑定且在目录里的任务按 TID 升序——
 // 已接且当前步是本 NPC 的剧情步=500 行；已接且可提交（非自动提交）=200
-// 行；未接、有接取文案且前置闸放行=100 行。已接的交互步、已交任务、
-// 无接取文案的未接任务与前置没齐的不出行。截断至上限。
+// 行；未接、有接取文案且前置闸放行=100 行。已接的交互步、已交且不能再接的
+// 任务、无接取文案的未接任务与前置没齐的不出行。截断至上限。
 func (s *Server) npcTaskLines(catalog *taskdata.Catalog, pl *Player, configID string, limit int) []npcTaskLine {
 	if catalog == nil || limit < 0 || strings.TrimSpace(configID) == "" {
 		return nil
@@ -163,7 +184,7 @@ func (s *Server) npcTaskLines(catalog *taskdata.Catalog, pl *Player, configID st
 			}
 			switch {
 			case entergen.TaskSubmittable(track, task.Steps):
-				if !task.AutoSubmit {
+				if !task.AutoSubmit && !task.HidesSubmitMenu() {
 					lines = append(lines, npcTaskLine{TaskID: task.ID, Submit: true})
 				}
 			default:
@@ -173,10 +194,12 @@ func (s *Server) npcTaskLines(catalog *taskdata.Catalog, pl *Player, configID st
 			}
 			continue
 		}
-		if pl.taskCompletedContains(tid) {
-			continue
+		if s.npcTaskDone(pl, task) {
+			continue // 已交；可重复任务这一轮到了照旧出接取行（taskrepeat.go）
 		}
-		if task.AcceptMenuKey != "" && s.npcTaskAcceptable(pl, catalog, task) {
+		// 主表 NotShowMenu（字典「（支线专用）1 不显示接任务菜单」）：这种任务从别的
+		// 路径接（道具、活动界面…），主窗不出接取行。
+		if task.AcceptMenuKey != "" && !task.HidesAcceptMenu() && s.npcTaskAcceptable(pl, catalog, task) {
 			lines = append(lines, npcTaskLine{TaskID: task.ID, AcceptKey: task.AcceptMenuKey})
 		}
 	}

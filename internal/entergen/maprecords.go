@@ -107,3 +107,16 @@ func overlaySceneBit(bits *[openMapRecRows]uint32, index uint32) {
 		bits[row] |= 1 << bit
 	}
 }
+
+// OpenMapOpened 某个场景全局号（scenes.ini 段号 i*32+j）在不在生效的开图位图里。
+// 口径同 EffectiveOpenMapBits（存档位优先、无档回落外服基线），不叠当前场景位。
+func OpenMapOpened(state *rolestate.RoleState, sceneIndex int64) bool {
+	if sceneIndex < 0 || sceneIndex >= openMapRecRows*32 {
+		return false
+	}
+	word, bit := int(sceneIndex/32), uint32(sceneIndex%32)
+	if len(state.OpenMaps) == openMapRecRows {
+		return state.OpenMaps[word]&(1<<bit) != 0
+	}
+	return officialOpenMapBits[word]&(1<<bit) != 0
+}

@@ -89,6 +89,7 @@ func (s *Server) applyPowerLevel(pl *Player, level int32, title string) {
 	st := &pl.roleState
 	before := jingmai.PropsOf(st).PLValue
 	st.JingMaiState.PowerLevel = level
+	s.condChanged(pl, condSrcProp("PowerLevel")) // 实力分档是接取条件里用得最多的属性
 	frames, err := entergen.PowerLevelFrames(pl.entergenIdentity(), entergen.PowerLevelInfo{Level: level, Title: title})
 	if err != nil {
 		s.trace("powerlevel: 属性帧编码失败: %v", err)

@@ -245,12 +245,34 @@
       list: { label: "列举", args: [] },
       clear: { label: "清空", args: [] },
     })] },
-    { name: "origin", usage: "gm origin <who> <list|prize|get|show> [id]", desc: "身份读数与领奖 / 领取", args: [WHO, SUB({
+    { name: "origin", usage: "gm origin <who> <list|prize|get|show|why|refresh> [id]", desc: "身份读数与领奖 / 领取；why 是激活 / 领取两条表达式的逐条件读数，refresh 立刻全量重判", args: [WHO, SUB({
       list: { label: "读数", args: [] },
       prize: { label: "领奖", args: [TEXT("id")] },
       get: { label: "领取", args: [TEXT("id")] },
       show: { label: "展示", args: [TEXT("id")] },
+      why: { label: "条件读数", args: [TEXT("身份号")] },
+      refresh: { label: "全量重判", args: [] },
     })] },
+    { name: "task", usage: "gm task <who> why <任务号> | npc <NPC> | offerable [条数] | accept <任务号> | done <任务号> | reset <任务号>", desc: "任务两道闸（接取 / 提交）的逐条件读数与测试动作", args: [WHO, SUB({
+      why: { label: "逐条件读数", args: [NUM("任务号")] },
+      npc: { label: "某个 NPC 绑定的任务", args: [TEXT("NPC 配置 ID")] },
+      offerable: { label: "此刻能接到的任务", args: [OPT(NUM("条数"))] },
+      accept: { label: "过闸接取", args: [NUM("任务号")] },
+      done: { label: "直接交掉", args: [NUM("任务号")] },
+      reset: { label: "回到没接过", args: [NUM("任务号")] },
+    })] },
+    { name: "switch", target: false, usage: "gm switch list | open <号> | close <号>", desc: "活动开关（任务条件的函数门 27；全服，无目标玩家）", args: [SUB({
+      list: { label: "读数", args: [] },
+      open: { label: "打开", args: [NUM("开关号")] },
+      close: { label: "关闭", args: [NUM("开关号")] },
+    })] },
+    { name: "school", usage: "gm school <who> [join <代码> | leave [1|2|3] | guide [方式] | mark <n> | rule <n>]", desc: "门派读数与拜师 / 离开的测试动作（不带子命令＝读数）", args: [WHO, OPT(SUB({
+      join: { label: "拜入门派", args: [TEXT("门派代码，如 school_shaolin")] },
+      leave: { label: "离开", args: [OPT(ENUM([["1", "叛师"], ["2", "下山"], ["3", "易容"]]))] },
+      guide: { label: "接离开指引链的首任务", args: [OPT(NUM("方式 1–3"))] },
+      mark: { label: "置 SchoolMark", args: [NUM("值")] },
+      rule: { label: "置 SchoolRuleValue", args: [NUM("值")] },
+    }))] },
     { name: "ngpoint", usage: "gm ngpoint <who> [configID [level]]", desc: "内功点数：角色的逐书汇总（内功等级 + 三才等级）/ 单门计算", args: [WHO, OPT(TEXT("内功 configID，如 ng_em_005")), OPT(NUM("层"))] },
     { name: "ngbooks", target: false, usage: "gm ngbooks", desc: "内功点数计算器全目录（configID|名|门派代码|门派名|分组|阴阳太极|满层|翻倍|各层点数；面板「内功点数」页的数据源）", args: [] },
     { name: "binglu", usage: "gm binglu <who> list | set <行|名> <curLevel> <fillValue> [maxLevel] | max <行|名>", desc: "兵录读数与测试设置", args: [WHO, SUB({

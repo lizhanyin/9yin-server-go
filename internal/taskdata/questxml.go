@@ -68,7 +68,7 @@ func LoadQuest(root string) (*Catalog, error) {
 	if err != nil {
 		return nil, err
 	}
-	return buildCatalog(root, rows, domain("StoryTaskList"), domain("SubFunction"), stepTables{
+	catalog, err := buildCatalog(root, rows, domain("StoryTaskList"), domain("SubFunction"), stepTables{
 		"hunter":   domain("HuntList"),
 		"collect":  domain("CollectList"),
 		"useitem":  domain("UseItemList"),
@@ -79,6 +79,14 @@ func LoadQuest(root string) (*Catalog, error) {
 		"story":    domain("StoryTaskList"),
 		"prize":    domain("Prize"),
 	})
+	if err != nil {
+		return nil, err
+	}
+	// 剧情表是增强数据：缺了只是 Plot_Completed 条件按未置位，不阻塞任务目录。
+	if plots, perr := LoadPlots(root); perr == nil {
+		catalog.SetPlots(plots)
+	}
+	return catalog, nil
 }
 
 // LoadQuestXMLDir 从服务端任务域 XML 目录（<root>/ini/Quest）构建目录
@@ -156,31 +164,53 @@ func buildCatalog(dir string, rows, storyRows, subRows []map[string]string, tabl
 		}
 		tasks[id] = Task{
 			ID: id, Title: title,
-			Line:           iniInt(row["Line"]),
-			SearchID:       strings.TrimSpace(row["SearchID"]),
-			TitleKey:       titleKey,
-			TargetKey:      strings.TrimSpace(row["TaskTargetId"]),
-			ContextKey:     strings.TrimSpace(row["ContextId"]),
-			AcceptNpc:      strings.TrimSpace(row["AcceptNpc"]),
-			SubmitNpc:      strings.TrimSpace(row["SubmitNpc"]),
-			AcceptScene:    iniInt(row["AcceptSceneID"]),
-			SubmitScene:    iniInt(row["SubmitSceneID"]),
-			SubmitNpcEx:    strings.TrimSpace(row["SubmitNpcEx"]),
-			CompleteDialog: strings.TrimSpace(row["CompleteDialogId"]),
-			Prize:          prizes[id],
-			Steps:          steps[id],
-			AcceptMovie:    iniInt(row["AcceptMovie"]),
-			IsGuide:        strings.TrimSpace(row["SearchID"]) == GuideSearchID,
-			AcceptMenuKey:  strings.TrimSpace(row["CanAcceptMenu"]),
-			ChainRoot:      strings.TrimSpace(row["PreTaskLimit"]) == "" && chainFrom[id] == nil,
-			ChainDriven:    chainFrom[id] != nil,
-			ChainFrom:      chainFrom[id],
-			AutoAcceptID:   iniInt(row["AutoAcceptID"]),
-			AutoSubmit:     strings.TrimSpace(row["AutoSubmit"]) == "1",
-			PreTasks:       parseIDList(row["PreTaskLimit"]),
-			AcceptLimits:   parseTextList(row["AcceptLimit"]),
-			ReputeLimits:   parseReputeLimits(row["AcceptReputationLimit"]),
-			NeedVip:        strings.TrimSpace(row["NeedVip"]) == "1",
+			Line:            iniInt(row["Line"]),
+			SearchID:        strings.TrimSpace(row["SearchID"]),
+			TitleKey:        titleKey,
+			TargetKey:       strings.TrimSpace(row["TaskTargetId"]),
+			ContextKey:      strings.TrimSpace(row["ContextId"]),
+			AcceptNpc:       strings.TrimSpace(row["AcceptNpc"]),
+			SubmitNpc:       strings.TrimSpace(row["SubmitNpc"]),
+			AcceptScene:     iniInt(row["AcceptSceneID"]),
+			SubmitScene:     iniInt(row["SubmitSceneID"]),
+			SubmitNpcEx:     strings.TrimSpace(row["SubmitNpcEx"]),
+			CompleteDialog:  strings.TrimSpace(row["CompleteDialogId"]),
+			Prize:           prizes[id],
+			Steps:           steps[id],
+			AcceptMovie:     iniInt(row["AcceptMovie"]),
+			IsGuide:         strings.TrimSpace(row["SearchID"]) == GuideSearchID,
+			AcceptMenuKey:   strings.TrimSpace(row["CanAcceptMenu"]),
+			ChainRoot:       strings.TrimSpace(row["PreTaskLimit"]) == "" && chainFrom[id] == nil,
+			ChainDriven:     chainFrom[id] != nil,
+			ChainFrom:       chainFrom[id],
+			AutoAcceptID:    iniInt(row["AutoAcceptID"]),
+			AutoSubmit:      strings.TrimSpace(row["AutoSubmit"]) == "1",
+			PreTasks:        parseIDList(row["PreTaskLimit"]),
+			NextTasks:       parseIDList(row["NextTaskLimit"]),
+			AcceptLimits:    parseTextList(row["AcceptLimit"]),
+			ReputeLimits:    parseReputeLimits(row["AcceptReputationLimit"]),
+			ProgressReputes: parseReputeLimits(row["ReputationLimit"]),
+			NeedVip:         strings.TrimSpace(row["NeedVip"]) == "1",
+
+			SubmitLimits:   joinLists(parseTextList(row["SubmitLimit"]), parseTextList(row["SubmitLimitNew"])),
+			Script:         strings.TrimSpace(row["TaskScript"]),
+			RepeatType:     iniInt(row["RepeatType"]),
+			RepeatPeriod:   iniFloat(row["RepeatPeriod"]),
+			DayLimit:       iniInt(row["CountDayLimit"]),
+			TimeLimit:      iniInt(row["TimeLimitLength"]),
+			TimeLimitClear: iniInt(row["TimeLimitClear"]),
+			ClearDayHour:   iniInt(row["ClearDayHour"]),
+			CanGiveup:      canGiveupOf(row["CanGiveup"]),
+			ShareType:      iniInt(row["ShareType"]),
+			Plot:           iniInt(row["Plot"]),
+			NotShowMenu:    iniInt(row["NotShowMenu"]),
+			TaskItemIDs:    parseIDList(row["TaskItemList"]),
+			EnterSchool:    strings.TrimSpace(row["EnterSchool"]) == "1",
+			DramaAccept:    strings.TrimSpace(row["DramaAccept"]),
+			DramaSubmit:    strings.TrimSpace(row["DramaSubmit"]),
+			SceneID:        iniInt(row["SceneID"]),
+			SubFunction:    strings.TrimSpace(row["SubFunction"]),
+			Tiaozhan:       iniInt(row["TiaozhanTime"]),
 		}
 		for _, side := range []struct{ npc, scene, source string }{
 			{row["AcceptNpc"], row["AcceptSceneID"], "quest-accept"},
@@ -203,6 +233,31 @@ func buildCatalog(dir string, rows, storyRows, subRows []map[string]string, tabl
 		bindings = append(bindings, storyBindings(storyRows, subRows)...)
 	}
 	return NewCatalog(tasks, bindings), nil
+}
+
+// joinLists 两个列表接起来（后一个里重复的不再收）；都空给 nil。
+func joinLists(first, rest []string) []string {
+	if len(first) == 0 && len(rest) == 0 {
+		return nil
+	}
+	seen := make(map[string]bool, len(first)+len(rest))
+	out := make([]string, 0, len(first)+len(rest))
+	for _, list := range [][]string{first, rest} {
+		for _, id := range list {
+			if !seen[id] {
+				seen[id] = true
+				out = append(out, id)
+			}
+		}
+	}
+	return out
+}
+
+// canGiveupOf 主表 CanGiveup：1 能放弃、0 不能（空也按不能）；非 0 的其它值
+// （真表两行写 4）按能放弃。
+func canGiveupOf(value string) bool {
+	value = strings.TrimSpace(value)
+	return value != "" && value != "0"
 }
 
 // iniInt 主表整数列：非数字或为空取 0。

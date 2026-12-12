@@ -66,7 +66,7 @@ func TestAllowSwitchFollowsBand(t *testing.T) {
 		}
 	}
 	// 可求性：恒真后整支算可求。恒真的 24559 按叶子对待、公式不展开，五个叶子不进闭包——
-	// 装载统计里不再有求不了的条件。
+	// 装载统计里条件数跟着少。
 	for _, id := range direct {
 		if plain.Known(id) || !allowed.Known(id) {
 			t.Errorf("Known(%s)：没登记 %t / 登记 %t，want false / true", id, plain.Known(id), allowed.Known(id))
@@ -85,11 +85,9 @@ func TestAllowSwitchFollowsBand(t *testing.T) {
 			t.Errorf("Props(24559) = %q, want 空（开关族没有玩家属性比较）", got)
 		}
 	}
-	if plain.Stats.Unsupported != 5 || allowed.Stats.Unsupported != 0 {
-		t.Errorf("Stats.Unsupported：没登记 %d / 登记 %d，want 5 / 0", plain.Stats.Unsupported, allowed.Stats.Unsupported)
-	}
-	if got := plain.Stats.UnsupportedByKey["type 19/Func"]; got != 5 {
-		t.Errorf("没登记时按类型计数 = %d, want 5", got)
+	// 函数门是读法里的一类（要取值面认函数），不算装载统计里的「求不了」。
+	if plain.Stats.Unsupported != 0 || allowed.Stats.Unsupported != 0 || plain.Stats.Conditions != 10 || allowed.Stats.Conditions != 5 {
+		t.Errorf("Stats：没登记 %+v / 登记 %+v", plain.Stats, allowed.Stats)
 	}
 }
 
@@ -201,7 +199,7 @@ func TestYitianSwordSwitchRealData(t *testing.T) {
 			}
 		}
 	}
-	if plain.Stats.UnsupportedByKey["type 19/Func"] != 5 || allowed.Stats.Unsupported != 0 {
+	if plain.Stats.Unsupported != 0 || allowed.Stats.Unsupported != 0 {
 		t.Errorf("Stats：没登记 %+v / 登记 %+v", plain.Stats, allowed.Stats)
 	}
 	// 27595 ＝ 110625 & 24559：登记开关后它仍然求不了、恒假（另一半 110625 是场景门）。

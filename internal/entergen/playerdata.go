@@ -134,11 +134,12 @@ func playerVitalBatchProps(ctx Context) []IndexedProperty {
 	// Must* 编码期报错兜底），值与 0x0D 归档同源（按运行书动态）。
 	props = append(props, ap("BufferListStr", StringValue(bufferListString(ctx))))
 
-	// ---- 门派域（建号无门派：三空串）----
+	// ---- 门派域（存档 rolestate.SchoolState：建号无门派＝三空串；拜师 / 叛出见
+	// fssoloworld school.go）----
 	props = append(props,
-		ap("School", StringValue("")),
-		ap("Force", StringValue("")),
-		ap("NewSchool", StringValue("")),
+		ap("School", StringValue(state.School.School)),
+		ap("Force", StringValue(state.School.Force)),
+		ap("NewSchool", StringValue(state.School.NewSchool)),
 	)
 
 	// ---- BufferInfo 24 槽（CSV 条；登录 buff 与 0x0D 归档同源）。

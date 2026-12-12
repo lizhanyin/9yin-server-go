@@ -21,6 +21,10 @@ type TaskTrack struct {
 	Tracked bool   `json:"tracked"`        // 追踪标志：接取即置位，客户端上报追踪列表时按列表回置
 	Step    int    `json:"step"`           // 当前步序（1 起；0＝未开始）
 	Cur     []int  `json:"cur,omitempty"`  // 各步已完成次数（步骤行序）
+	// Deadline 任务时限的到期时刻（Unix 秒；0＝不限时）。接取时按主表 TimeLimitLength
+	// 记（fssoloworld taskrepeat.go），到点由任务生命周期扫按失败收尾；客户端
+	// TaskTimeLimitRec 行的结束时刻就是它。
+	Deadline int64 `json:"deadline,omitempty"`
 }
 
 // TaskTrackOf 任务的进度行；没有返回 nil。

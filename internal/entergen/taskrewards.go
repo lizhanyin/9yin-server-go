@@ -17,12 +17,15 @@ import (
 	"strings"
 
 	"github.com/lizhanyin/9yin-server-go/internal/clientdata"
+	"github.com/lizhanyin/9yin-server-go/internal/rolestate"
 	"github.com/lizhanyin/9yin-server-go/internal/taskdata"
 )
 
 var RecordRepute = clientdata.MustRecordIndexByName("Repute_Record")
 
-// TaskReputeFlag 声望记录行的标志列（官服行恒 1）。
+// TaskReputeFlag 声望记录行第三格的缺省值（没登记声望等级函数时）。第三格是等级
+// 不是标志位——官服引导链上的新声望行恒 1，是数值都在 1 级档内；按
+// repute_level.ini 算等级见 rolestate.SetReputeLevel。
 const TaskReputeFlag int32 = 1
 
 // TaskMoneyFrame 碎银余额帧 0x10 CapitalType1=<余额>。
@@ -40,14 +43,16 @@ func TaskOfficialSilverFrame(player Identity, officialSilver int64) ([]byte, err
 	})
 }
 
-// TaskReputeRowFrame 新声望加行 0x11 Repute_Record row=<行>。
+// TaskReputeRowFrame 声望行 0x11 Repute_Record row=<行>（登录整推与运行期新加行
+// 共用）：名称、数值、等级——等级按登记的声望等级函数算，没登记按 1。
 func TaskReputeRowFrame(objectID, ownerID uint32, row uint16, name string, count int32) ([]byte, error) {
 	return RecordAddRowFrame(objectID, ownerID, RecordRepute, row, []RecordCell{
-		RecordString(name), RecordInt(uint32(count)), RecordInt(uint32(TaskReputeFlag)),
+		RecordString(name), RecordInt(uint32(count)), RecordInt(uint32(rolestate.ReputeLevel(name, count))),
 	})
 }
 
-// TaskReputeCountFrame 已有声望逐格写数值（列 1）。
+// TaskReputeCountFrame 已有声望逐格写数值（列 1）。等级跨档的第三格由
+// rolestate.ReputeAdd 的行操作一并写，这里不动。
 func TaskReputeCountFrame(objectID, ownerID uint32, row uint16, count int32) ([]byte, error) {
 	return RecordGridFrame(objectID, ownerID, RecordRepute, row, GridInt(1, uint32(count)))
 }

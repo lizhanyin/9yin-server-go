@@ -3,18 +3,21 @@ package entergen
 import (
 	"encoding/binary"
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/lizhanyin/9yin-server-go/internal/clientdata"
+	"github.com/lizhanyin/9yin-server-go/internal/rolestate"
 )
 
 // TestMountPlanShape 钉死挂载计划（golden 0x14 帧提取＋后补的 ActiveQGSkillRec /
-// NewRideRec / blend_collect_suit / 战绩两表 / job_rec / SecondWearWuJiRec）：55 项、
-// 4 全局 + 51 玩家域、顺序首尾锚、全部记录名在当前方言表可解析。clone_rec_save
-// 不挂载（官服进本全量记录不含 147，只在存档点推行——暮色抓包 §五）。
+// NewRideRec / blend_collect_suit / 战绩两表 / job_rec / SecondWearWuJiRec /
+// TaskTimeLimitRec）：56 项、4 全局 + 52 玩家域、顺序首尾锚、全部记录名在当前
+// 方言表可解析。clone_rec_save 不挂载（官服进本全量记录不含 147，只在存档点推行
+// ——暮色抓包 §五）。
 func TestMountPlanShape(t *testing.T) {
-	if len(MountPlan) != 55 {
-		t.Fatalf("挂载计划 55 项（golden 48 ＋ ActiveQGSkillRec ＋ NewRideRec ＋ blend_collect_suit ＋ 战绩 148/149 ＋ job_rec ＋ SecondWearWuJiRec），得 %d", len(MountPlan))
+	if len(MountPlan) != 56 {
+		t.Fatalf("挂载计划 56 项（golden 48 ＋ ActiveQGSkillRec ＋ NewRideRec ＋ blend_collect_suit ＋ 战绩 148/149 ＋ job_rec ＋ SecondWearWuJiRec ＋ TaskTimeLimitRec），得 %d", len(MountPlan))
 	}
 	global, player := 0, 0
 	for _, spec := range MountPlan {
@@ -28,8 +31,8 @@ func TestMountPlanShape(t *testing.T) {
 		}
 		clientdata.MustRecordIndexByName(spec.Name) // 缺名 panic
 	}
-	if global != 4 || player != 51 {
-		t.Fatalf("sub 分布 4 全局 + 51 玩家，得 %d/%d", global, player)
+	if global != 4 || player != 52 {
+		t.Fatalf("sub 分布 4 全局 + 52 玩家，得 %d/%d", global, player)
 	}
 	anchors := []struct {
 		idx  int
@@ -43,6 +46,8 @@ func TestMountPlanShape(t *testing.T) {
 		{36, "binglu_rank_rec"}, {37, "blend_collect_suit"},
 		{49, "OffLineJob_Log"}, {51, "clone_challenge_success_rec"}, {52, "clone_success_level_rec"}, {53, "job_rec"},
 		{54, "SecondWearWuJiRec"},
+		// 任务时限表按尾项追加（官服登录样本里没有在做限时任务的号，位置无据）。
+		{55, "TaskTimeLimitRec"},
 	}
 	for _, a := range anchors {
 		if MountPlan[a.idx].Name != a.name {
@@ -95,6 +100,47 @@ func TestMountSequenceFrames(t *testing.T) {
 	}
 	if bitmapRows != 1552 {
 		t.Fatalf("位图 0x11 行 1552（final-row 前全零行），得 %d", bitmapRows)
+	}
+}
+
+// TestMountTaskTimeLimitRows 任务时限表的登录重放（挂载计划尾项 TaskTimeLimitRec）：
+// 存档里记了到期时刻的在做任务一行一条，按接起时刻升序、同刻按任务号——与运行期
+// 加行同一个序（官服引导抓包 1343 接取 #4435：[任务号, 1, 0, 0, 接起, 到期]）。
+// 不限时的不出行。
+func TestMountTaskTimeLimitRows(t *testing.T) {
+	ctx := testContext(t)
+	ctx.State.TaskTracks = []rolestate.TaskTrack{
+		{TaskID: 1346, Time: 1795366938, Deadline: 1795367838},
+		{TaskID: 1343, Time: 1795366594, Deadline: 1795367194},
+		{TaskID: 100, Time: 1795366938, Deadline: 1795367838}, // 与 1346 同刻：任务号小的在前
+		{TaskID: 200, Time: 1795366500},                       // 不限时
+	}
+	frames, err := MountSequenceFrames(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	record := clientdata.MustRecordIndexByName("TaskTimeLimitRec")
+	var got []string
+	for _, f := range frames {
+		if f[0] != 0x11 || f[1] != 0 || binary.LittleEndian.Uint16(f[10:]) != record {
+			continue
+		}
+		cells := make([]any, 6)
+		cells[0] = int(int32(binary.LittleEndian.Uint32(f[16:])))
+		cells[1] = int(int32(binary.LittleEndian.Uint32(f[20:])))
+		cells[2] = int(int32(binary.LittleEndian.Uint32(f[24:])))
+		cells[3] = int(int32(binary.LittleEndian.Uint32(f[28:])))
+		cells[4] = int64(binary.LittleEndian.Uint64(f[32:]))
+		cells[5] = int64(binary.LittleEndian.Uint64(f[40:]))
+		got = append(got, fmt.Sprintf("row=%d %v", binary.LittleEndian.Uint16(f[12:]), cells))
+	}
+	want := []string{
+		"row=0 [1343 1 0 0 1795366594 1795367194]",
+		"row=1 [100 1 0 0 1795366938 1795367838]",
+		"row=2 [1346 1 0 0 1795366938 1795367838]",
+	}
+	if fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Fatalf("时限表重放 =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 }
 

@@ -4,10 +4,10 @@ package script
 // 与 __index 的静默兜底不同：这里按名字登记、留痕一次「无宿主模型」，返回
 // 失败——日志里看得出是「没做」而不是「没登记」。
 //
-// 清单（2026-12-01 语料）：小游戏 start/stop_game、入门派 join_school、切磋
-// 打断 break_qiecuo、组队长 is_team_captain、坐骑 7 个、NPC 动作 motion、配方
-// 与碎片合成 3 个、随机词条 add_ranpro、客栈绑定坐标 gotopos。这些系统在宿主
-// 侧都没有模型，补了模型再把对应名字挪进扩展面。
+// 清单（2026-12-01 语料）：小游戏 start/stop_game、切磋打断 break_qiecuo、组队长
+// is_team_captain、坐骑 7 个、NPC 动作 motion、配方与碎片合成 3 个、随机词条
+// add_ranpro、客栈绑定坐标 gotopos。这些系统在宿主侧都没有模型，补了模型再把
+// 对应名字挪进扩展面（入门派 join_school 已挪：TaskHost.JoinSchool）。
 
 import lua "github.com/yuin/gopher-lua"
 
@@ -15,7 +15,6 @@ import lua "github.com/yuin/gopher-lua"
 var nxUnimplemented = map[string]string{
 	"nx_start_game":            "小游戏",
 	"nx_stop_game":             "小游戏",
-	"nx_join_school":           "入门派",
 	"nx_break_qiecuo":          "切磋打断",
 	"nx_is_team_captain":       "组队",
 	"nx_go_ride":               "坐骑",

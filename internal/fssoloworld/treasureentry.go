@@ -334,7 +334,7 @@ func (s *Server) treasureConditionMet(pl *Player, cond string) bool {
 		if id == "" || id == "0" || condEvalCached == nil || !condEvalCached.Known(id) {
 			continue
 		}
-		if !condEvalCached.Satisfied(playerCondView{s: s, state: pl.roleState}, id) {
+		if !condEvalCached.Satisfied(s.condViewOf(pl, nil), id) {
 			return false
 		}
 	}

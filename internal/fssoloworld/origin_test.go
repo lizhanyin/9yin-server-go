@@ -1,7 +1,8 @@
 package fssoloworld
 
 // 身份（Origin）链单测：702 领奖（物品+称号一次、PrizeGranted 幂等）、
-// 705 领身份帧族、706 整表重放、784→640 乱斗门、登录补全激活、RST1 往返。
+// 705 领身份帧族、706 整表重放、784→640 乱斗门、登录补全激活、RST1 往返。帧族
+// 用例走旧口径 NINEYIN_ORIGIN_MODE=all；缺省的条件口径见 originrule_test.go。
 // 目录/领奖表走 testdata b 层 rep（b002 origin.ini/prize 表——服务端数据）。
 
 import (
@@ -41,6 +42,7 @@ func keyedRouteOf(frames [][]byte, key string) bool {
 // TestOriginGetPrizeBagFullAtomic 背包满整单不发：不置 PrizeGranted、不落
 // 称号/声望（腾位后重试全额到账——持久化口径：领奖位图只记「发齐」）。
 func TestOriginGetPrizeBagFullAtomic(t *testing.T) {
+	t.Setenv("NINEYIN_ORIGIN_MODE", "all") // 旧口径：全量激活、照单全收
 	s, pl := newCustomTestServer(t)
 	frames := captureFrames(t)
 	// 塞满 wumenpai01 实际落包的分类页（目录条目带页标；一件一行，90 格
@@ -91,6 +93,7 @@ func TestOriginGetPrizeBagFullAtomic(t *testing.T) {
 // TestOriginGetPrizeGrantsOnce 702 领奖：1401 单（wumenpai01×1 + 称号 1401）
 // 全发、PrizeGranted 置位；重复 702 只回 refresh_origin_condition，零重发。
 func TestOriginGetPrizeGrantsOnce(t *testing.T) {
+	t.Setenv("NINEYIN_ORIGIN_MODE", "all") // 旧口径：全量激活、照单全收
 	s, pl := newCustomTestServer(t)
 	frames := captureFrames(t)
 
@@ -131,6 +134,7 @@ func TestOriginGetPrizeGrantsOnce(t *testing.T) {
 // TestOriginGetCustom 705 领身份：激活+已领置位；get_origin_succeed 路由 +
 // m1 11812 + Active/Notify/Completed 三行重写；不发奖（无物品/称号/Prized）。
 func TestOriginGetCustom(t *testing.T) {
+	t.Setenv("NINEYIN_ORIGIN_MODE", "all") // 旧口径：全量激活、照单全收
 	s, pl := newCustomTestServer(t)
 	frames := captureFrames(t)
 
@@ -168,6 +172,7 @@ func TestOriginGetCustom(t *testing.T) {
 // TestOriginRequireNotifyPush 706 打开界面：四表整表（各 0x14+6 片=7 帧）
 // + m1 11800 refresh。
 func TestOriginRequireNotifyPush(t *testing.T) {
+	t.Setenv("NINEYIN_ORIGIN_MODE", "all") // 旧口径：全量激活、照单全收
 	s, pl := newCustomTestServer(t)
 	frames := captureFrames(t)
 
@@ -238,6 +243,7 @@ func TestLuanDouOpenGate(t *testing.T) {
 // TestOriginLoginPrepare 登录补全激活=目录全集（1197，服务端 origin.ini），
 // 只增不减（Gotten/Prized 不动）。
 func TestOriginLoginPrepare(t *testing.T) {
+	t.Setenv("NINEYIN_ORIGIN_MODE", "all") // 旧口径：全量激活、照单全收
 	s, pl := newCustomTestServer(t)
 	pl.roleState.OriginGotten = []int32{1401}
 	pl.roleState.OriginPrized = []int32{1401}
@@ -286,7 +292,7 @@ func TestOriginDomainRST1RoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, key := range []string{"originActivated", "originGotten", "originPrized", "originShowID"} {
+	for _, key := range []string{"originActivated", "originGotten", "originPrized", "originShowID", "originNotified"} {
 		if strings.Contains(rawFresh, key) {
 			t.Fatalf("空身份域应省略 %s: %s", key, rawFresh)
 		}

@@ -7,7 +7,9 @@ package fssoloworld
 import (
 	"os"
 	"path/filepath"
+
 	"slices"
+	"sort"
 	"strings"
 	"testing"
 
@@ -34,13 +36,61 @@ func installGateCatalog(t *testing.T, tasks map[int]taskdata.Task, bindings []ta
 	return catalog
 }
 
-// dropGateEvaluator 测试用：丢掉按目录指针缓存的接取条件求值器。夹具目录用完
-// 即丢，地址可能被下一个用例的新目录原样复用——不丢的话会拿到按别的规则树
-// 建的那个。
+// dropGateEvaluator 测试用：丢掉按目录指针缓存的接取条件求值器（连带条件号索引
+// 与门派离开指引链的链尾索引）。夹具目录用完即丢，地址可能被下一个用例的新目录
+// 原样复用——不丢的话会拿到按别的规则树建的那个。
 func dropGateEvaluator() {
 	taskGateMu.Lock()
 	taskGateCat, taskGateEval = nil, nil
 	taskGateMu.Unlock()
+	dropCondIndex()
+	dropSchoolTails()
+}
+
+// TestNpcTaskRootOf 取值面的数据根跟任务目录走（npcTaskRootOf）：手里是缓存里那份
+// 目录就不探盘——标记刷新逐任务求值，函数门每求值一次探一遍数据根是标记刷新的大头；
+// 设了 NINEYIN_DATA_ROOT 且与缓存那份不符、或手里是别的目录 / 没有目录，照常现解析。
+func TestNpcTaskRootOf(t *testing.T) {
+	catalog := taskdata.NewCatalog(nil, nil)
+	npcTaskMu.Lock()
+	savedCat, savedRoot := npcTaskCatalog, npcTaskRootTried
+	npcTaskCatalog, npcTaskRootTried = catalog, "sentinel-root"
+	npcTaskMu.Unlock()
+	t.Cleanup(func() {
+		npcTaskMu.Lock()
+		npcTaskCatalog, npcTaskRootTried = savedCat, savedRoot
+		npcTaskMu.Unlock()
+	})
+
+	t.Setenv("NINEYIN_DATA_ROOT", "") // 没设：走目录探测的部署
+	if got := npcTaskRootOf(catalog); got != "sentinel-root" {
+		t.Fatalf("缓存里那份目录：应直接给缓存记的数据根，得到 %q", got)
+	}
+	other := taskdata.NewCatalog(nil, nil)
+	for name, got := range map[string]string{
+		"别的目录": npcTaskRootOf(other),
+		"没有目录": npcTaskRootOf(nil),
+		"缓存记的是空根": func() string {
+			npcTaskMu.Lock()
+			npcTaskRootTried = ""
+			npcTaskMu.Unlock()
+			defer func() {
+				npcTaskMu.Lock()
+				npcTaskRootTried = "sentinel-root"
+				npcTaskMu.Unlock()
+			}()
+			return npcTaskRootOf(catalog)
+		}(),
+	} {
+		if got == "sentinel-root" || got != npcfeed.ResolveRoot() {
+			t.Fatalf("%s：应现解析（%q），得到 %q", name, npcfeed.ResolveRoot(), got)
+		}
+	}
+
+	t.Setenv("NINEYIN_DATA_ROOT", "env-root") // 设了且与缓存那份不符：以它为准
+	if got := npcTaskRootOf(catalog); got != "env-root" {
+		t.Fatalf("设了 NINEYIN_DATA_ROOT：应以它为准，得到 %q", got)
+	}
 }
 
 // installGateRules 测试用：接取条件的规则表换到 root（用例结束还原）。
@@ -275,5 +325,93 @@ func TestTaskGateRealData(t *testing.T) {
 	t.Logf("带接取文案任务 %d 条，前置齐了一小步的号可接 %d 条", total, open)
 	if total == 0 || open*4 >= total {
 		t.Fatalf("可接的接取行 %d / %d，应不到四分之一", open, total)
+	}
+}
+
+// TestTaskGateStaticCoverage 真表量化：带接取文案的任务里，接取条件在本服静态就
+// 满足不了的有多少条——不看玩家，条件树里有求不了的叶子就谁都满足不了，任务永远
+// 出不来；按卡住的条件归类。另数两类「求得了、但有前置系统」的：要门派身份的
+// （School / Force / NewSchool… 条件——门派建模前是死的，建模后入了门才出）、等活动
+// 开关的（函数门 Func 27，开关不开不出）。每接一类读法重跑，和文档里的基线比。
+//
+// 基线（2026-12-11，部署数据根）：接取闸落地时死 2766 + 门派 1952；统一取值面接上
+// 各类读法后死 440（剩下的几乎全是业报 NpcKarmaRec，本服没有这个系统）。
+func TestTaskGateStaticCoverage(t *testing.T) {
+	s := newNpcTestServer(t)
+	catalog := s.npcTaskCatalogOf()
+	if catalog == nil {
+		t.Skip("任务目录缺席")
+	}
+	evaluator := s.taskGateEvaluator(catalog)
+	if evaluator == nil {
+		t.Skip("接取条件求值器缺席")
+	}
+	// 活动开关全关着量（缺省口径），量完还原。
+	saved := openActivitySwitches()
+	setActivitySwitches(nil)
+	t.Cleanup(func() { setActivitySwitches(saved) })
+	schoolProps := map[string]bool{"School": true, "Force": true, "NewSchool": true, "LastSchool": true, "LeaveSchoolType": true}
+	var total, dead, school, switched int
+	byKey := map[string]int{}
+	catalog.EachTask(func(task taskdata.Task) bool {
+		if task.AcceptMenuKey == "" {
+			return true
+		}
+		total++
+		var blockers []string
+		for _, id := range task.AcceptLimits {
+			if sat, list := evaluator.Static(id); !sat {
+				blockers = append(blockers, list...)
+			}
+		}
+		if len(blockers) > 0 {
+			dead++
+			seen := map[string]bool{}
+			for _, id := range blockers {
+				if key := evaluator.Key(id); !seen[key] {
+					seen[key] = true
+					byKey[key]++
+				}
+			}
+			return true
+		}
+		for _, id := range task.AcceptLimits {
+			for _, name := range evaluator.Props(id) {
+				if schoolProps[name] {
+					school++
+					return true
+				}
+			}
+			for _, leaf := range evaluator.Leaves(id) {
+				if l, ok := evaluator.Leaf(leaf); ok && l.Type == "19" && l.Para[0] == "27" {
+					switched++
+					return true
+				}
+			}
+		}
+		return true
+	})
+	keys := make([]string, 0, len(byKey))
+	for key := range byKey {
+		keys = append(keys, key)
+	}
+	sort.Slice(keys, func(i, j int) bool {
+		if byKey[keys[i]] != byKey[keys[j]] {
+			return byKey[keys[i]] > byKey[keys[j]]
+		}
+		return keys[i] < keys[j]
+	})
+	t.Logf("带接取文案任务 %d 条：静态满足不了 %d 条，要门派身份 %d 条，等活动开关 %d 条，其余 %d 条",
+		total, dead, school, switched, total-dead-school-switched)
+	for _, key := range keys {
+		t.Logf("  %4d  %s", byKey[key], key)
+	}
+	if total == 0 || dead == 0 {
+		t.Fatalf("真表里应有静态满足不了的接取条件（%d / %d）", dead, total)
+	}
+	// 回归线：静态满足不了的不到两成（基线 2766 / 12758＝21.7%）；哪一类读法退回
+	// 「求不了」这里会红。
+	if dead*5 >= total {
+		t.Fatalf("静态满足不了的接取条件 %d / %d 条，超过了回归线（两成）", dead, total)
 	}
 }

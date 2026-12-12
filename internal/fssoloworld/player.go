@@ -89,6 +89,12 @@ type Player struct {
 	// taskMarks 已下发的 NPC 任务标记（taskrecord.go；objectID → state，
 	// npcMu 保护）：只发与上次不同的 NPC；换场景时清空。
 	taskMarks map[uint32]uint32
+	// 条件变更刷新的待处理集（condchanged.go；npcMu 保护）：condSrcs＝这一窗里变了
+	// 的取值来源，condTimer＝去抖定时器已排。到点在事件循环上合并刷一遍。
+	condSrcs  map[string]bool
+	condTimer bool
+	// taskLifeAt 上一轮任务定时扫的时刻（tasklife.go）。只在事件循环上碰。
+	taskLifeAt time.Time
 	// taskMovie 在途的任务影像（taskmovie.go；taskMu 保护）：nil＝没有影像。
 	// 影像是一场客户端剧情副本，期间位移上报不收编、自动步不推进。
 	taskMovie *taskMovieState

@@ -104,8 +104,13 @@ func (e *EchoConsole) gmCommand(nc net.Conn, fields []string) {
 		s.gmNeiGongBooksCommand(nc)
 		return
 	}
+	// gm switch 是全服的活动开关（无目标玩家；gmtask.go）：同样在长度校验之前分流。
+	if len(fields) >= 1 && fields[0] == "switch" {
+		s.gmSwitchCommand(nc, fields)
+		return
+	}
 	if len(fields) < 2 {
-		fmt.Fprint(nc, ">usage: gm <state|set|money|tp|msg|view|flush|item|bag|equiptmpl|treasure|mail|dummy|bot|scene|guide|rage|move|livepoint|faculty|holdfaculty|livespeed|actratio|five|pk|jingmai|title|origin|ngpoint|binglu|trigger|vip|relive|weather|chat|shop|body|chest|life|jyz|wuji|companion|tiguan|save> <who> [args]\r>gm ratio [key [倍率|reset]] / gm loot [normal|always|off|reset] / gm items <query> [viewID] [limit] / gm taolu <type> / gm ngbooks / gm bot taolus：无目标玩家\r>end\r")
+		fmt.Fprint(nc, ">usage: gm <state|set|money|tp|msg|view|flush|item|bag|equiptmpl|treasure|mail|dummy|bot|scene|guide|rage|move|livepoint|faculty|holdfaculty|livespeed|actratio|five|pk|jingmai|title|origin|ngpoint|binglu|trigger|vip|relive|weather|chat|shop|body|chest|life|jyz|wuji|companion|tiguan|task|school|save> <who> [args]\r>gm ratio [key [倍率|reset]] / gm loot [normal|always|off|reset] / gm items <query> [viewID] [limit] / gm taolu <type> / gm ngbooks / gm switch list|open|close <号> / gm bot taolus：无目标玩家\r>end\r")
 		return
 	}
 	sub, who := fields[0], fields[1]
@@ -464,10 +469,18 @@ func (e *EchoConsole) gmCommand(nc net.Conn, fields []string) {
 		// gm title <who> <grant|wear|unwear|remove|list|clear> [id
 		// [分钟]]：头衔授予/佩戴/卸下/删行/列举/清空（title.go）。
 		s.gmTitleCommand(nc, pl, who, fields)
+	case "task":
+		// gm task <who> why <任务号>|npc <NPC>|offerable [条数]|accept|done|reset
+		// <任务号>：任务两道闸的排查面与测试动作（gmtask.go）。
+		s.gmTaskCommand(nc, pl, who, fields)
 	case "origin":
-		// gm origin <who> <list|prize|get|show> [id]：身份读数与领奖/
+		// gm origin <who> <list|prize|get|show|why> [id]：身份读数与领奖/
 		// 领取测试动作（origin.go）。
 		s.gmOriginCommand(nc, pl, who, fields)
+	case "school":
+		// gm school <who> [join <代码>|leave [1|2|3]|guide [方式]|mark <n>|rule <n>]：
+		// 门派读数与拜师 / 离开的测试动作（school.go）。
+		s.gmSchoolCommand(nc, pl, who, fields)
 	case "ngpoint":
 		// gm ngpoint <who> [configID [level]]：内功点数计算器（逐书＋总
 		// 点数＋分阵营聚合；单门可查未学书，neigonguse.go）。

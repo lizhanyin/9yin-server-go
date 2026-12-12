@@ -115,6 +115,21 @@ func TestAvatarFrame(t *testing.T) {
 	if f47[0] != 0x28 || f47[1] != 0x47 || binary.LittleEndian.Uint32(f47[6:]) != bodyLen {
 		t.Fatalf("47 head: %x", f47[:10])
 	}
+	// 门派：上一个门派与离开方式取存档（fssoloworld school.go）。没离开过门派时
+	// LastSchool 仍是外服常量、LeaveSchoolType=0；离开过（如下山 2）换成存档的。
+	entry, _ := clientdata.PlayerProperty("LeaveSchoolType")
+	intField := func(value int32) []byte {
+		return append(binary.LittleEndian.AppendUint16(nil, uint16(entry.Index)), binary.LittleEndian.AppendUint32(nil, uint32(value))...)
+	}
+	if !bytes.Contains(frame, []byte("school_junzita\x00")) || bytes.Contains(frame, intField(2)) {
+		t.Fatal("没离开过门派：LastSchool 应是外服常量、LeaveSchoolType=0")
+	}
+	ctx.State.School.LastSchool, ctx.State.School.LeaveSchoolType = "school_shaolin", 2
+	frame, _ = AvatarFrame(ctx, false)
+	if !bytes.Contains(frame, []byte("school_shaolin\x00")) || bytes.Contains(frame, []byte("school_junzita\x00")) ||
+		!bytes.Contains(frame, intField(2)) {
+		t.Fatal("离开过门派：档案应带存档的 LastSchool 与 LeaveSchoolType")
+	}
 }
 
 // TestSequenceShape 两段编排：PreReady 含 0x0B/化身/物理流；Ready 含

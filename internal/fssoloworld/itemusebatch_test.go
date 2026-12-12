@@ -409,6 +409,7 @@ func TestUseItemBatchReadBarCooldownStopsChain(t *testing.T) {
 	f := newItemUseFixture(t)
 	writeDanLuaRoot(t)
 	s, st := f.s, &f.pl.roleState
+	allowUseCondition(t, s, "121671")
 	page, prop, value := danItem(t, s, danFillReadItem)
 	def, ok := s.itemCatalogOf().Definition(danFillReadItem)
 	category, coolDown := def.Int("CoolDownCategory"), def.Int("CoolDownTime")

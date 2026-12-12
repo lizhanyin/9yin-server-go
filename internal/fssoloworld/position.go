@@ -173,9 +173,9 @@ func (s *Server) handleMovementUpload(pl *Player, message entergen.CustomInbound
 	}
 }
 
-// handleTaskMsg C2S 327 任务消息：sub 6=客户端追踪列表 → 回置已接行的追踪
-// 标志（taskrecord.go，官服：列表内各行连写 track=0、track=1）；其余子命令
-// 仅留痕。
+// handleTaskMsg C2S 327 任务消息：sub 0=放弃任务 [0, 任务号] → 放弃簇
+// （tasklife.go）；sub 6=客户端追踪列表 → 回置已接行的追踪标志（taskrecord.go，
+// 官服：列表内各行连写 track=0、track=1）；其余子命令仅留痕。
 func (s *Server) handleTaskMsg(pl *Player, message entergen.CustomInbound) {
 	if len(message.Values) < 2 {
 		return
@@ -184,15 +184,22 @@ func (s *Server) handleTaskMsg(pl *Player, message entergen.CustomInbound) {
 	if !ok {
 		return
 	}
-	if sub != 6 {
+	switch sub {
+	case 0:
+		taskID := int32(0)
+		if len(message.Values) >= 3 {
+			taskID, _ = message.Values[2].ExactInt32()
+		}
+		s.giveUpNPCTask(pl, int(taskID))
+	case 6:
+		list := ""
+		if len(message.Values) >= 3 && message.Values[2].Type == 6 {
+			list = message.Values[2].Text
+		}
+		s.handleTaskTraceList(pl, list)
+	default:
 		s.trace("task msg sub=%d client=%d (unhandled)", sub, pl.Conn1)
-		return
 	}
-	list := ""
-	if len(message.Values) >= 3 && message.Values[2].Type == 6 {
-		list = message.Values[2].Text
-	}
-	s.handleTaskTraceList(pl, list)
 }
 
 // customFloat TVarList 数值取 float（f32/f64 双型；int 型不取——坐标域

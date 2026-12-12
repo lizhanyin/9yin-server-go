@@ -218,7 +218,9 @@ func (s *Server) stageExecuteExt(pl *Player, triggerID string, b *eventbus.Stage
 		}
 		s.sendTaskFrames(pl, out)
 		for _, id := range accepted {
-			s.taskLuaAfterAccept(pl, entergen.Identity{}, id)
+			if task, ok := s.npcTaskCatalogOf().TaskByID(id); ok {
+				s.taskLuaAfterAccept(pl, entergen.Identity{}, task)
+			}
 		}
 		return changed, nil
 	case "relive":
@@ -314,7 +316,8 @@ func (s *Server) triggerRelive(pl *Player, text string) string {
 
 // triggerReputeAdd 声望加行 / 写格（行操作驱动）+ 功能开启提示簇（官服 #1720..
 // #1727：Repute 行 → m98 177 → m1 9693 → 生活帮助解锁）。flag 缺省 2（再战
-// 江湖奖励行；任务完成奖励是 1）。返回是否改了档。
+// 江湖奖励行；任务完成奖励是 1）——只是没登记声望等级表时第三格的缺省值。
+// 返回是否改了档。
 func (s *Server) triggerReputeAdd(pl *Player, name string, count int32, flagText string) bool {
 	flag := guideSkipReputeFlag
 	if flagText != "" {
@@ -327,6 +330,7 @@ func (s *Server) triggerReputeAdd(pl *Player, name string, count int32, flagText
 		s.trace("trigger repute add failed client=%d: %v", pl.Conn1, err)
 		return false
 	}
+	s.condChanged(pl, condSrcRepute)
 	id := pl.entergenIdentity()
 	out := s.taskFrameSink(pl)
 	out.addAll(entergen.RecordOpsFrames(0, id.ObjectID, id.OwnerID, entergen.RecordRepute, ops))
@@ -431,6 +435,7 @@ func (s *Server) triggerGuideEnterWorld(pl *Player) bool {
 	id := pl.entergenIdentity()
 	if pl.roleState.JingMaiState.PowerLevel < 1 {
 		pl.roleState.JingMaiState.PowerLevel = 1
+		s.condChanged(pl, condSrcProp("PowerLevel"))
 	}
 	out := s.taskFrameSink(pl)
 	out.add(entergen.HelpStepFrame(id, step))

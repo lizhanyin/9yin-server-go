@@ -29,6 +29,7 @@ import (
 	"github.com/lizhanyin/9yin-server-go/internal/entergen"
 	"github.com/lizhanyin/9yin-server-go/internal/equipdata"
 	"github.com/lizhanyin/9yin-server-go/internal/modifypack"
+	"github.com/lizhanyin/9yin-server-go/internal/npcfeed"
 	"github.com/lizhanyin/9yin-server-go/internal/rolestate"
 )
 
@@ -67,7 +68,12 @@ var (
 // 面板回退「布衣族每件 +6」）。连带装一次招式包（modifypack/skillpack.ini）与条件
 // 求值器（全量模式，建树按需；倚天剑的华山论剑开关族登记为恒真——specialweapon.go）。
 func (s *Server) equipCatalogOf() *equipdata.Catalog {
-	roots := skillDataRoots()
+	return s.equipCatalogOfRoot(npcfeed.ResolveRoot())
+}
+
+// equipCatalogOfRoot 同上，数据根由调用方给（不必再探：condview.go）。
+func (s *Server) equipCatalogOfRoot(root string) *equipdata.Catalog {
+	roots := skillDataRootsOf(root)
 	if len(roots) == 0 {
 		return nil
 	}
@@ -157,7 +163,8 @@ func (s *Server) registerEquipPanel() {
 	})
 	evaluator := condEvalCached
 	entergen.SetCondEval(func(id string, state rolestate.RoleState) bool {
-		return evaluator != nil && evaluator.Satisfied(playerCondView{s: s, state: state}, id)
+		// 统一取值面（condview.go）只带存档的那一份：登记面给不到玩家会话。
+		return evaluator != nil && evaluator.Satisfied(s.stateCondView(&state), id)
 	})
 	// 外观：ArtPack → itemartstatic 的模型 / 动作集（按性别）；幻化件也走这里。
 	entergen.SetEquipLooks(func(configID string, sex int) (entergen.EquipLook, bool) {
@@ -175,30 +182,6 @@ func (s *Server) registerEquipPanel() {
 		}
 		return item.ArtPack, true
 	})
-}
-
-// playerCondView 条件求值器看得到的玩家属性。
-type playerCondView struct {
-	s     *Server
-	state rolestate.RoleState
-}
-
-func (v playerCondView) Prop(name string) (string, bool) {
-	switch name {
-	case "PowerLevel":
-		return strconv.Itoa(int(v.state.JingMaiState.PowerLevel)), true
-	case "CurNeiGongWuXing":
-		return strconv.Itoa(int(v.s.neiGongCatalogOf().WuXingOf(v.state.CurNeiGong))), true
-	case "Sex":
-		return strconv.Itoa(v.state.Sex), true
-	case "Level":
-		return "1", true // 建号等级（0x0D 的 Level 字节）
-	case "VipStatus":
-		return strconv.Itoa(btoi(v.s.vipActiveOf(&v.state, rolestate.VipTypeNormal))), true
-	case "SuperVipStatus":
-		return strconv.Itoa(btoi(v.state.VipActive(rolestate.VipTypeJingXiu, combatNow().Unix()))), true
-	}
-	return "", false
 }
 
 // ---- 实例 ----
@@ -236,7 +219,7 @@ func (s *Server) canWear(st *rolestate.RoleState, configID string) string {
 	if id == "" || id == "-1" || id == "0" || condEvalCached == nil {
 		return ""
 	}
-	if condEvalCached.Blocked(playerCondView{s: s, state: *st}, id) {
+	if condEvalCached.Blocked(s.stateCondView(st), id) {
 		return "穿戴条件不满足（" + id + "）"
 	}
 	return ""

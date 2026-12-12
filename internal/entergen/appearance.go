@@ -240,7 +240,7 @@ func appearanceProps(ctx Context) []IndexedProperty {
 		sexWire = 1
 	}
 
-	props := append([]IndexedProperty{
+	props := []IndexedProperty{
 		ap("Type", ByteValue(2)),
 		ap("Sex", ByteValue(sexWire)),
 		ap("Photo", StringValue(photo)),
@@ -255,7 +255,20 @@ func appearanceProps(ctx Context) []IndexedProperty {
 		ap("Orient", Float32Value(float32(state.Position[3]))),
 		ap("Hair", StringValue(hair)),
 		ap("Face", StringValue(face)),
-	}, body...)
+	}
+	// 门派三件（存档 rolestate.SchoolState）：官服建档里紧跟 Hair / Face（bystanderOrder
+	// 同位）；无门派的号不带——空槽不发。拜师 / 离开时的运行期变更另推 0x10
+	// （fssoloworld school.go）。
+	if school := state.School.School; school != "" {
+		props = append(props, ap("School", StringValue(school)))
+	}
+	if state.School.LeaveSchoolType != 0 {
+		props = append(props, ap("LeaveSchoolType", Int32Value(state.School.LeaveSchoolType)))
+	}
+	if last := state.School.LastSchool; last != "" {
+		props = append(props, ap("LastSchool", StringValue(last)))
+	}
+	props = append(props, body...)
 	// 武器三属性与外观组 / 旁观者建档同源（weaponLooks；2026-12-06 用户报「新登录武器没有显示」）：
 	// 客户端场景里的武器只认玩家对象的 Weapon，不从装备行穿——官服有武器的号 0x0D 带 Weapon＋
 	// ActionSet（大号登陆 #302：Weapon=sword_card_004 / ActionSet=2h），没武器的号两项都不带。

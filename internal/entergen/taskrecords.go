@@ -9,7 +9,8 @@ package entergen
 //	  track | step | time(int64) | plot | can_giveup(byte) | target |
 //	  context | accept_npc | accept_scene | submit_npc_ex | prize_base |
 //	  prize_ex | prize_over | accept_limit | submit_limit | repute_limit |
-//	  vip(byte) | sceneid | prize_condition | 0 | 0
+//	  vip(byte) | sceneid | prize_condition | tiaozhan_begin(int64) |
+//	  tiaozhan_time
 //	  status 0 进行中 / 2 可提交；track 1＝追踪（客户端追踪栏只显示 1 的
 //	  行）；step 当前步序（接取后由 0x13 置 1）；除场景/线号外都是键。
 //	Task_Record（目标表，15 列）
@@ -95,21 +96,51 @@ type TaskAcceptedView struct {
 
 // TaskAcceptedCells 已接行（28 列）。task 为目录里的任务行；不在目录里
 // 的任务（零值）除任务号外各列皆空。
+//
+// 限制各列取自主表（2026-12-11 接入；此前恒空 / 0）：客户端接取窗、提交窗与
+// 详情靠它们显示门槛——form_task_main task_limit_info 把 accept_limit / submit_limit
+// 按逗号拆开逐条 CanSatisfyCondition（所以这里用逗号接，主表是分号），
+// show_reputation_limit 按「声望名|数值;…」出声望条，放弃按钮看 can_giveup（0 提示
+// 9657「此任务不可放弃」），tiaozhan_begin / tiaozhan_time（26 / 27 列）都非 0 的
+// 挑战任务即使 can_giveup=0 也放行放弃。
 func TaskAcceptedCells(task taskdata.Task, view TaskAcceptedView) []RecordCell {
 	track := uint32(0)
 	if view.Tracked {
 		track = 1
 	}
+	giveup, vip := uint32(0), uint32(0)
+	if task.CanGiveup {
+		giveup = 1
+	}
+	if task.NeedVip {
+		vip = 1
+	}
+	tiaozhan := int64(0)
+	if task.Tiaozhan > 0 {
+		tiaozhan = view.Accepted
+	}
 	return []RecordCell{
 		RecordInt(uint32(task.ID)), RecordInt(uint32(task.Line)), RecordString("Server"),
 		RecordInt(uint32(task.SubmitScene)), RecordString(task.SubmitNpc), RecordString(task.TitleKey),
 		RecordInt(view.Status), RecordInt(track), RecordInt(view.Step), RecordInt64(view.Accepted),
-		RecordInt(0), RecordByte(0),
+		RecordInt(uint32(task.Plot)), RecordByte(giveup),
 		RecordString(task.TargetKey), RecordString(task.ContextKey), RecordString(task.AcceptNpc),
 		RecordInt(uint32(task.AcceptScene)), RecordString(task.SubmitNpcEx), RecordString(task.Prize),
-		RecordString(""), RecordString(""), RecordString(""), RecordString(""), RecordString(""),
-		RecordByte(0), RecordInt(0), RecordString(""), RecordInt(0), RecordInt64(0),
+		RecordString(""), RecordString(""), RecordString(strings.Join(task.AcceptLimits, ",")),
+		RecordString(strings.Join(task.SubmitLimits, ",")), RecordString(TaskReputeLimitString(task)), RecordByte(vip),
+		RecordInt(uint32(task.SceneID)), RecordString(""), RecordInt64(tiaozhan), RecordInt(uint32(task.Tiaozhan)),
 	}
+}
+
+// TaskReputeLimitString 已接行声望条的行内写法（accept_rec_repute_limit："声望名|数值;…"，
+// 同主表 ReputationLimit / AcceptReputationLimit；条目口径见 taskdata.Task.ShowReputes）。
+func TaskReputeLimitString(task taskdata.Task) string {
+	limits := task.ShowReputes()
+	parts := make([]string, 0, len(limits))
+	for _, limit := range limits {
+		parts = append(parts, fmt.Sprintf("%s|%d", limit.Name, limit.Count))
+	}
+	return strings.Join(parts, ";")
 }
 
 // TaskRecordView 一条目标行的玩家侧状态。
@@ -262,6 +293,14 @@ func TaskCompletedSetFrames(objectID, ownerID uint32, taskID uint32, completed [
 	return append(frames, write), nil
 }
 
+// TaskCompletedClearFrame 清一个完成位的增量帧（0x13 写格）：completed 是**清掉
+// 之后**的已交任务集；位图行客户端已有（登录簇整表下发过），只写格。
+func TaskCompletedClearFrame(objectID, ownerID uint32, taskID uint32, completed []uint32) ([]byte, error) {
+	rows := TaskCompletedMask(completed)
+	row, bit := TaskCompletedRow(taskID)
+	return RecordGridFrame(objectID, ownerID, recordTaskCompleted, row, GridInt(0, rows[row]&^bit))
+}
+
 // TaskAcceptNoticeFrames 接取通知：m209 [9, T] → m24 "task_accept" →
 // m1 "9628"（「接受任务」系统提示，标题键作参数）。
 func TaskAcceptNoticeFrames(player Identity, taskID int) ([][]byte, error) {
@@ -332,6 +371,18 @@ func buildFrames(builders ...func() ([]byte, error)) ([][]byte, error) {
 		frames = append(frames, frame)
 	}
 	return frames, nil
+}
+
+// TaskConditionNoticeFrame 条件说明提示 m1 [2, 文案键]：tips_type 2
+// （TIPSTYPE_TIPSINFO）居中弹一条个人提示（客户端 custom_sysinfo →
+// SystemCenterInfo，同它自己弹 9657「此任务不可放弃」的位）。提交被提交条件拦下
+// 时发条件表 Desc 列的文案键（desc_condition_<号>）；放弃不能放弃的任务发 9657。
+// key 空串给 nil。
+func TaskConditionNoticeFrame(key string) ([]byte, error) {
+	if key == "" {
+		return nil, nil
+	}
+	return CustomMessageFrame(1, CustomInt(2), CustomString(key))
 }
 
 // TaskSubmitFormFrame 提交窗参数 m209 [2, NPC, 201×10⁶+T, T, "complete_T",

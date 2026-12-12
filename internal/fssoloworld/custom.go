@@ -352,8 +352,11 @@ func (s *Server) dispatchCustom(pl *Player, message entergen.CustomInbound) {
 		// m705 领取身份（origin.go；不发奖，发奖只走 702）。
 		s.handleOriginGetCustom(pl, message)
 	case clientCustomRequireNotifyOrigin:
-		// m706 打开身份界面请求刷新（origin.go；四表整表重放）。
+		// m706 [身份号] 请求通知可领取的身份／不带号＝打开身份界面（origin.go）。
 		s.handleOriginRequireNotifyCustom(pl, message)
+	case clientCustomGuideAddSchool:
+		// m973 子命令 2＝离开门派确认窗的确认 [2, 方式] → 承接离开指引任务（school.go）。
+		s.handleGuideAddSchool(pl, message)
 	case clientCustomLuanDou:
 		// m784 乱斗门：sub=10 开身份界面 → 回数字路由 640（origin.go）。
 		s.handleLuanDouCustom(pl, message)

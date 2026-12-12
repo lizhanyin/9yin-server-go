@@ -18,6 +18,7 @@ import (
 
 	"github.com/lizhanyin/9yin-server-go/internal/entergen"
 	"github.com/lizhanyin/9yin-server-go/internal/neigongdata"
+	"github.com/lizhanyin/9yin-server-go/internal/npcfeed"
 	"github.com/lizhanyin/9yin-server-go/internal/rolestate"
 )
 
@@ -30,7 +31,12 @@ var (
 // neiGongCatalogOf 内功目录（进程级缓存，skillCatalog 同款数据根锚定；
 // 全缺返回 nil——调用方按缺目录降级：五行 0、BufferInfo4 空）。
 func (s *Server) neiGongCatalogOf() *neigongdata.Catalog {
-	roots := skillDataRoots()
+	return s.neiGongCatalogOfRoot(npcfeed.ResolveRoot())
+}
+
+// neiGongCatalogOfRoot 同上，数据根由调用方给（不必再探：condview.go）。
+func (s *Server) neiGongCatalogOfRoot(root string) *neigongdata.Catalog {
+	roots := skillDataRootsOf(root)
 	key := strings.Join(roots, "\x00")
 	neiGongCatalogMu.Lock()
 	defer neiGongCatalogMu.Unlock()

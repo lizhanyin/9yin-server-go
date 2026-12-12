@@ -109,6 +109,10 @@ type Task struct {
 	// （分支写法——各分支的 NextTaskLimit 指回同一个任务；真表 88 个多前置任务无不
 	// 如此；官服抓包实证：大号做完 821 时前置 820 / 827 只做了 820）。
 	PreTasks []int
+	// NextTasks 后续任务（主表 NextTaskLimit；只装载——后继接取另看 AutoAcceptID）。
+	// 离开门派的指引链靠它往后走：fssoloworld school.go 从指引任务顺着第一条
+	// 后继走到链尾。
+	NextTasks []int
 
 	// AcceptLimits 接取条件（主表 AcceptLimit，分号分隔）：rule/condition.ini 的
 	// 条件号（公式号按 condition_formula.ini 展开），全部满足才可接——客户端
@@ -119,9 +123,103 @@ type Task struct {
 	// ReputeLimits 声望门槛（主表 AcceptReputationLimit："声望名|数值;…"）：
 	// Repute_Record 该声望的数值 ≥ 数值（接取窗声望条显示的就是它）。
 	ReputeLimits []ReputeLimit
+	// ProgressReputes 进度声望门槛（主表 ReputationLimit："声望名|数值;…"；字段字典
+	// 「声望限制新，接任务后无法完成进度」）：接了之后声望跌到线下的，目标进度不记。
+	// 已接行第 22 列（accept_rec_repute_limit）客户端在提交窗里画的就是这一列，没写
+	// 的声望回落 ReputeLimits。真表 77 行。
+	ProgressReputes []ReputeLimit
 	// NeedVip 主表 NeedVip＝1：江湖名俊才可接（accept_rec_vip，客户端
 	// VipStatus 为 0 即不可接）。
 	NeedVip bool
+
+	// ---- 提交与生命周期列（主表；列只在 buildCatalog 一处读）----
+
+	// SubmitLimits 提交条件（SubmitLimit 与 SubmitLimitNew 两列，分号分隔的条件号）：
+	// 提交受理前过门槛口径——求得了且确实不满足的才拦，求不了的不拦（接取闸反过来，
+	// 是严口径：见 fssoloworld taskgate.go）。
+	SubmitLimits []string
+	// Script 主表 TaskScript 列（如 task\active\task195.lua）：任务的专属脚本；空＝按号
+	// 猜名（fssoloworld tasklua.go）。真表 246 行写了。
+	Script string
+	// RepeatType 重复类型（字段字典）：0 不重复 / 1 接任务起 RepeatPeriod 天一轮 /
+	// 2 接任务起 RepeatPeriod 小时一轮 / 3 字典没有说明（真表 266 行，按 1 处理）。
+	RepeatType int
+	// RepeatPeriod 重复周期（RepeatPeriod；天或小时，可以是小数——真表一行 0.25）。
+	RepeatPeriod float64
+	// DayLimit 每日接取次数上限（CountDayLimit；0 不限，999 一类等于不限）。
+	DayLimit int
+	// TimeLimit 任务时限（TimeLimitLength，分钟；0 没有）。TimeLimitClear=1 的十行
+	// 不按接起计时：到 ClearDayHour 点整清。
+	TimeLimit      int
+	TimeLimitClear int
+	ClearDayHour   int
+	// CanGiveup 能放弃（主表 CanGiveup：0 不能、1 能——与已接行第 11 列同极性：
+	// 新手引导链 1340~1347、「拜入师门」41 都是 0；客户端那格为 0 时提示 9657
+	// 「此任务不可放弃」。真表另有 2 行写 4，按能放弃）。
+	CanGiveup bool
+	// ShareType 分享类型（ShareType 列原样；分享未接）。
+	ShareType int
+	// Plot 所属剧情段号（Plot 列；0 没有）。
+	Plot int
+	// NotShowMenu 不显示的菜单（按位：1 接任务菜单、2 交任务菜单）。
+	NotShowMenu int
+	// TaskItemIDs 主表 TaskItemList（分号分隔的任务号；真表 1752 行，样例「送信·支」
+	// 75771 写的就是自己的号）：用法没有字典说明，只装载。
+	TaskItemIDs []int
+	// EnterSchool 入门任务（EnterSchool=1，真表 39 行）：完成即拜入门派——门派取
+	// task_school_lead.ini 的 EnterTaskList（fssoloworld school.go；官服
+	// lua/task/task_baishi.lua 的 Task_After_Complete 调 nx_join_school）。已有门派
+	// 的不能再接（npcTaskEntryGate）。
+	EnterSchool bool
+	// DramaAccept / DramaSubmit 接取 / 提交的剧情段键（原样；未接）。
+	DramaAccept, DramaSubmit string
+	// SceneID / SubFunction 任务场景号与步骤域指针（原样）。
+	SceneID     int
+	SubFunction string
+	// Tiaozhan 挑战时限（TiaozhanTime，秒；0 没有）：已接行第 26 / 27 列
+	// tiaozhan_begin / tiaozhan_time，客户端据此判能不能放弃。真表 19 行。
+	Tiaozhan int
+}
+
+// dayLimitUnlimited CountDayLimit 到这个数就等于不限（字段注释「999 一类等于不限」）。
+const dayLimitUnlimited = 999
+
+// Repeatable 可重复任务：RepeatType ≠ 0，且写了周期（接起 n 天 / n 小时一轮）或每日
+// 次数上限。周期 0 的轮与轮之间不等，只受每日次数约束（真表「解救人质」每日 20 次
+// 这一类，真表 45 条）。周期 0 又没有每日上限的（真表 312 条：战场战绩类的记录任务、
+// 带声望奖励的对话任务）按一次性处理——无间隔又无上限的可重复任务在本服的闸口径下能
+// 无限刷，官服拿什么限没有依据，先不放开。
+func (t Task) Repeatable() bool {
+	return t.RepeatType != 0 && (t.RepeatPeriod > 0 || t.DayLimit > 0 && t.DayLimit < dayLimitUnlimited)
+}
+
+// HidesAcceptMenu 主表 NotShowMenu 带位 1：NPC 主窗不出这个任务的接取行。
+func (t Task) HidesAcceptMenu() bool { return t.NotShowMenu&1 != 0 }
+
+// HidesSubmitMenu 主表 NotShowMenu 带位 2：NPC 主窗不出这个任务的提交行。
+func (t Task) HidesSubmitMenu() bool { return t.NotShowMenu&2 != 0 }
+
+// ShowReputes 已接行第 22 列（accept_rec_repute_limit）的条目：进度声望门槛
+// （ReputationLimit）优先，没写的声望回落接取门槛（AcceptReputationLimit），同一
+// 声望只出一条。
+func (t Task) ShowReputes() []ReputeLimit {
+	if len(t.ProgressReputes) == 0 {
+		return t.ReputeLimits
+	}
+	out := append([]ReputeLimit(nil), t.ProgressReputes...)
+	for _, limit := range t.ReputeLimits {
+		dup := false
+		for _, have := range out {
+			if have.Name == limit.Name {
+				dup = true
+				break
+			}
+		}
+		if !dup {
+			out = append(out, limit)
+		}
+	}
+	return out
 }
 
 // ReputeLimit 一条声望门槛（主表 AcceptReputationLimit 的一项）。
@@ -130,10 +228,11 @@ type ReputeLimit struct {
 	Count int64  // 需要的数值
 }
 
-// Gated 是否带接取门槛（前置任务 / 链式前序 / 接取条件 / 声望 / 名俊）——
+// Gated 是否带接取门槛（前置任务 / 链式前序 / 接取条件 / 声望 / 名俊 / 拜师）——
 // 没有的任务不过求值器。
 func (t Task) Gated() bool {
-	return len(t.PreTasks) > 0 || len(t.ChainFrom) > 0 || len(t.AcceptLimits) > 0 || len(t.ReputeLimits) > 0 || t.NeedVip
+	return len(t.PreTasks) > 0 || len(t.ChainFrom) > 0 || len(t.AcceptLimits) > 0 || len(t.ReputeLimits) > 0 ||
+		t.NeedVip || t.EnterSchool
 }
 
 // Binding 记录一条 NPC↔任务关联。Source 标记数据来源：主表的接取/提交
@@ -161,6 +260,9 @@ type Catalog struct {
 	bindings []Binding
 	byNPC    map[string][]Binding
 	byTask   map[int][]Binding
+	// plots 剧情段 → 关键任务（share/task/plot.ini；接取条件 Plot_Completed 的来源）。
+	// 没有这张表为空。
+	plots map[int][]int
 }
 
 // NewCatalog 组装目录：绑定按（规范化后的 NPC 配置 ID, 任务 ID,
@@ -301,8 +403,8 @@ func (c *Catalog) ChainRootsFor(guideOnly bool) []Task {
 	return tasks
 }
 
-// AcceptLimitIDs 目录里全部接取条件号（去重、升序）——规则表求值器只为
-// 它们（及其公式闭包）建树。nil 接收者安全。
+// AcceptLimitIDs 目录里全部接取条件号与提交条件号（去重、升序）——规则表求值器
+// 只为它们（及其公式闭包）建树。nil 接收者安全。
 func (c *Catalog) AcceptLimitIDs() []string {
 	if c == nil {
 		return nil
@@ -310,6 +412,9 @@ func (c *Catalog) AcceptLimitIDs() []string {
 	set := make(map[string]bool)
 	for _, task := range c.tasks {
 		for _, id := range task.AcceptLimits {
+			set[id] = true
+		}
+		for _, id := range task.SubmitLimits {
 			set[id] = true
 		}
 	}

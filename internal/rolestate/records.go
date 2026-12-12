@@ -10,13 +10,47 @@ package rolestate
 
 import (
 	"fmt"
+	"sync/atomic"
 
 	"github.com/lizhanyin/9yin-server-go/internal/prop"
 )
 
-// ReputeFlagTask 任务完成奖励的声望行标志列（官服行恒 1；再战江湖跳过引导
-// 的奖励行是 2，由调用方给值）。
+// ReputeFlagTask 任务完成奖励的声望行第三格的缺省值（没登记声望等级函数时用：
+// 官服行恒 1；再战江湖跳过引导的奖励行是 2，由调用方给值）。
 const ReputeFlagTask int32 = 1
+
+// reputeLevelFunc 声望等级函数（宿主按 share/rule/repute_level.ini 登记，见
+// internal/reputedata）。Repute_Record 的第三格是等级不是标志位：接取条件
+// Type 5 Para1=2「声望等级 ≥ N」读它；官服抓包里再战江湖奖励的江湖声望 700
+// 第三格是 2，正是缺省档 2 级的起点。登记后 ReputeAdd 写行按数值算等级——新加
+// 行的第三格、已有行跨级时连带改第三格。
+var reputeLevelFunc atomic.Pointer[func(name string, count int32) int32]
+
+// SetReputeLevel 登记声望等级函数（nil＝撤销：第三格按调用方给的 flag）。启动期
+// 登记一次，之后只读。
+func SetReputeLevel(fn func(name string, count int32) int32) {
+	if fn == nil {
+		reputeLevelFunc.Store(nil)
+		return
+	}
+	reputeLevelFunc.Store(&fn)
+}
+
+// ReputeLevel 声望行的等级（Repute_Record 第三格）；没登记按 1。
+func ReputeLevel(name string, count int32) int32 {
+	if p := reputeLevelFunc.Load(); p != nil {
+		return (*p)(name, count)
+	}
+	return 1
+}
+
+// reputeLevelOf 登记了的等级函数；没登记给 nil。
+func reputeLevelOf() func(name string, count int32) int32 {
+	if p := reputeLevelFunc.Load(); p != nil {
+		return *p
+	}
+	return nil
+}
 
 // BingLuWord 兵录列值钳到 u16（负值归零）。
 func BingLuWord(v int) uint16 {
@@ -73,11 +107,12 @@ func (st *RoleState) BingLuSet(row int, entry BingLuRow) ([]prop.RowOp, error) {
 	return rec.DrainOps(), nil
 }
 
-// ReputeAdd 声望累加（行操作驱动）：已有同名行写数值格（一条 OpSet，标志列
-// 不动）；没有则尾部加行（一条 OpAppend，标志列 = flag）。行同时写回
-// Reputes。返回行下标、新数值、是否新加，以及交给 entergen.RecordOpsFrames
-// 成帧的行操作。
+// ReputeAdd 声望累加（行操作驱动）：已有同名行写数值格（一条 OpSet；登记了
+// 等级函数且跨级时连同第三格一起写）；没有则尾部加行（一条 OpAppend，第三格
+// ＝等级，没登记等级函数时 = flag）。行同时写回 Reputes。返回行下标、新数值、
+// 是否新加，以及交给 entergen.RecordOpsFrames 成帧的行操作。
 func (st *RoleState) ReputeAdd(name string, count, flag int32) (row int, total int32, added bool, ops []prop.RowOp, err error) {
+	level := reputeLevelOf()
 	rows := make([][]prop.Cell, len(st.Reputes))
 	for i, r := range st.Reputes {
 		rows[i] = ReputeCells(r)
@@ -89,13 +124,23 @@ func (st *RoleState) ReputeAdd(name string, count, flag int32) (row int, total i
 				continue
 			}
 			sum := int32(*cells[1].Int) + count
-			if err := rec.Set(i, 1, int32Cell(sum)); err != nil {
+			cols, writes := []int{1}, []prop.Cell{int32Cell(sum)}
+			if level != nil {
+				if lv := level(name, sum); lv != int32(*cells[2].Int) {
+					cols, writes = append(cols, 2), append(writes, int32Cell(lv))
+				}
+			}
+			if err := rec.SetCells(i, cols, writes); err != nil {
 				return err
 			}
 			row, total, added = i, sum, false
 			return nil
 		}
-		n, err := rec.Append(ReputeCells(Repute{Name: name, Count: count, Flag: flag})...)
+		third := flag
+		if level != nil {
+			third = level(name, count)
+		}
+		n, err := rec.Append(ReputeCells(Repute{Name: name, Count: count, Flag: third})...)
 		if err != nil {
 			return err
 		}

@@ -228,9 +228,10 @@ func LiveGrooveGainFrames(player Identity, index int, amount, total int32) ([][]
 	return append(frames, property), nil
 }
 
-// ReputeRowFrameWithFlag 声望记录行 0x11 Repute_Record row=<行>（标志列
-// 取调用方给值：任务完成奖励官服恒 1，跳过引导的再战江湖奖励是 2——男号
-// #1720）。
+// ReputeRowFrameWithFlag 声望记录行 0x11 Repute_Record row=<行>，第三格取调用方
+// 给值——官服抓包的逐字节对照用：任务完成奖励第三格 1，跳过引导的再战江湖奖励
+// （江湖声望 700）第三格 2（男号 #1720）。这一格是等级（700 是 repute_level.ini
+// 缺省档 2 级的起点），运行期按数值算，见 TaskReputeRowFrame。
 func ReputeRowFrameWithFlag(objectID, ownerID uint32, row uint16, name string, count, flag int32) ([]byte, error) {
 	return RecordAddRowFrame(objectID, ownerID, RecordRepute, row, []RecordCell{
 		RecordString(name), RecordInt(uint32(count)), RecordInt(uint32(flag)),

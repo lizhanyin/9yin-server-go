@@ -134,6 +134,7 @@ func (s *Server) npcTaskCompleteReward(pl *Player, out *taskFrames, task taskdat
 			s.trace("repute %s add failed client=%d: %v", name, pl.Conn1, err)
 		} else {
 			out.addAll(entergen.RecordOpsFrames(0, id.ObjectID, id.OwnerID, entergen.RecordRepute, ops))
+			s.condChanged(pl, condSrcRepute) // 看声望的门槛 / 条件重判（condchanged.go）
 		}
 		out.add(entergen.TaskReputeNotice(name, count))
 	}

@@ -61,8 +61,10 @@ const (
 	// RelivePositon；属地复活点走 rolestate.ReliveOfScene）。
 	guideSkipRelive = "4,693.908,24.694,404.35,3.611,ui_pos_ReliveCJ100101"
 
-	// guideSkipReputeFlag 跳过奖励的声望行标志列（任务完成奖励是 1）。再战江湖
-	// 的物品 / 历练 / 声望值在 trigger_default.xml 的 guide_skip 里（triggerext.go）。
+	// guideSkipReputeFlag 跳过奖励的声望行第三格的缺省值（任务完成奖励是 1）。这一格
+	// 是等级——官服 #1720 江湖声望 700 第三格 2；登记了声望等级表后按数值算，不用
+	// 它（rolestate.SetReputeLevel）。再战江湖的物品 / 历练 / 声望值在
+	// trigger_default.xml 的 guide_skip 里（triggerext.go）。
 	guideSkipReputeFlag = int32(2)
 
 	// guideZuoWangGong 坐忘功：再战江湖学习的江湖内功（官服建号-04

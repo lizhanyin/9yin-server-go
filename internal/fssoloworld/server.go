@@ -8,6 +8,7 @@ import (
 
 	"github.com/lizhanyin/9yin-server-go/internal/eventbus"
 	"github.com/lizhanyin/9yin-server-go/internal/reactor"
+	"github.com/lizhanyin/9yin-server-go/internal/rolestate"
 	"github.com/lizhanyin/9yin-server-go/internal/tiguandata"
 )
 
@@ -186,6 +187,9 @@ func New(opt Options) *Server {
 	s.traceLogicClass()
 	s.traceItemBoxes()
 	s.traceTriggerConfig()
+	// 声望等级：Repute_Record 第三格按 repute_level.ini 算——行累加（rolestate.ReputeAdd）、
+	// 登录整推与统一取值面都走这个登记（condview.go）。
+	rolestate.SetReputeLevel(s.reputeLevel)
 	return s
 }
 
@@ -378,6 +382,9 @@ func (s *Server) timerCheck() {
 
 	// 场景天气自动轮换（weather.go：到点且有人在线的场景再掷一档）。
 	s.weatherTick(now)
+
+	// 任务生命周期（tasklife.go：每个在线玩家每分钟一轮的定时扫）。
+	s.taskLifeTick(now)
 }
 
 // checkQueue CheckQueue/CheckVipQueue：排队者放行进 Logging。

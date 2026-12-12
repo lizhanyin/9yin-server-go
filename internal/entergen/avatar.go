@@ -177,6 +177,7 @@ func AvatarFrame(ctx Context, literal47 bool) ([]byte, int) {
 			continue
 		}
 		raw := spec.raw
+		num := spec.num
 		if spec.name == "Photo" && state.Sex == 2 {
 			raw = []byte("icon\\players\\girl01.png\x00")
 		}
@@ -202,13 +203,21 @@ func AvatarFrame(ctx Context, literal47 bool) ([]byte, int) {
 			if state.RelivePositon != "" {
 				raw = append([]byte(state.RelivePositon), 0)
 			}
+		case "LastSchool":
+			// 上一个门派与离开方式取存档（fssoloworld school.go）；没离开过门派的
+			// 保持外服常量。
+			if state.School.LastSchool != "" {
+				raw = append([]byte(state.School.LastSchool), 0)
+			}
+		case "LeaveSchoolType":
+			num = uint64(uint32(state.School.LeaveSchoolType))
 		}
 		body = binary.LittleEndian.AppendUint16(body, entry.Index)
 		if raw != nil {
 			body = binary.LittleEndian.AppendUint32(body, uint32(len(raw)))
 			body = append(body, raw...)
 		} else {
-			body = appendProfileNumeric(body, entry.TypeCode, spec)
+			body = appendProfileNumeric(body, entry.TypeCode, profileProp{spec.name, num, spec.f64, raw})
 		}
 		count++
 	}

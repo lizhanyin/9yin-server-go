@@ -116,6 +116,17 @@ func (w *combatWorld) CompletedTaskTimes(self script.Handle, taskID int) int {
 	return 0
 }
 
+// JoinSchool nx_join_school(player, 门派代码)：拜入门派（school.go joinSchool）。
+// 推迟到当前钩子之后——钩子是在完成簇里、taskMu 下跑的。
+func (w *combatWorld) JoinSchool(self script.Handle, school string) bool {
+	pl := w.playerOf(self)
+	if pl == nil || school == "" {
+		return false
+	}
+	w.s.luaDefer(pl, func() { w.s.schoolJoin(pl, school, "脚本 nx_join_school") })
+	return true
+}
+
 func (w *combatWorld) RefreshTaskFlag(self script.Handle) bool {
 	pl := w.playerOf(self)
 	if pl == nil {

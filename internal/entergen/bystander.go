@@ -37,6 +37,9 @@ import (
 // 女的、动作和头都是男的、模型变形」。
 var bystanderOrder = []string{
 	"Name", "GuildKillLevel", "Mount", "CurRiderType", "Book", "Type", "Sex", "Photo", "Face", "Hair",
+	// 门派三件有门派才带（appearanceProps 同源：School / 离开方式 / 上一个门派，官服序在
+	// Hair 与 PowerLevel 之间）。
+	"School", "LeaveSchoolType", "LastSchool",
 	"PowerLevel", "ActionSpeed", "BodyType", "BodyScale", "TitleID", "InteractStatus", "DropHeightPub",
 	"Hat", "Cloth", "Pants", "Shoes", "Weapon", "ShotWeapon", "ActionSet", "ShowEquipType",
 	"Cloak", "Waist",

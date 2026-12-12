@@ -412,7 +412,7 @@ func (s *Server) triggerCond(pl *Player, c eventbus.StageCondition, event string
 		return ok && float64(triggerRoll(triggerChanceScale)) < pct*triggerChanceScale/100
 	case "rule":
 		e := s.triggerCondEvaluator()
-		return e != nil && e.Satisfied(triggerView{s: s, pl: pl}, c.Prop)
+		return e != nil && e.Satisfied(s.condViewOf(pl, nil), c.Prop)
 	}
 	return false
 }
@@ -511,44 +511,16 @@ func eventArg(event string, args eventbus.VarList, name string) (string, bool) {
 	return "", false
 }
 
-// triggerProp 玩家属性取值面（条件 prop 与 rule 的 View.Prop 同源）：
-// PhaseNeiGongLevel/points、YinLevel/yin、YangLevel/yang、TaijiLevel/taiji、
-// PowerLevel、GameStep、Sex，加 GM 白名单属性（str/dex/ing/spi/sta/parry/money/
-// official/gold）。取不到 ok=false。
+// triggerProp 玩家属性取值面（条件 prop 与 rule 的 View.Prop 同源）——统一取值面
+// condview.go 的一个入口：PhaseNeiGongLevel/points、YinLevel/yin、YangLevel/yang、
+// TaijiLevel/taiji、PowerLevel、GameStep、Sex、GM 白名单属性（str/dex/ing/spi/sta/
+// parry/money/official/gold）都在那一张表上。取不到 ok=false。
 func (s *Server) triggerProp(pl *Player, name string) (string, bool) {
-	st := &pl.roleState
-	switch name {
-	case "PhaseNeiGongLevel", "points":
-		return strconv.Itoa(int(s.ngPointsOf(st).phase)), true
-	case "YinLevel", "yin":
-		return strconv.Itoa(int(s.ngPointsOf(st).yin)), true
-	case "YangLevel", "yang":
-		return strconv.Itoa(int(s.ngPointsOf(st).yang)), true
-	case "TaijiLevel", "taiji":
-		return strconv.Itoa(int(s.ngPointsOf(st).taiji)), true
-	case "PowerLevel":
-		return strconv.Itoa(int(s.powerLevelOf(pl).Level)), true
-	case "GameStep":
-		return strconv.Itoa(st.GameStep), true
-	case "Sex":
-		return strconv.Itoa(st.Sex), true
-	}
-	if v, ok := gmPropCurrent(pl, name); ok {
-		return strconv.FormatInt(v, 10), true
-	}
-	return "", false
+	return s.condViewOf(pl, nil).Prop(name)
 }
 
-// triggerView condrule 的条件求值面（Type 1 玩家属性比较）。
-type triggerView struct {
-	s  *Server
-	pl *Player
-}
-
-func (v triggerView) Prop(name string) (string, bool) { return v.s.triggerProp(v.pl, name) }
-
-// triggerCondEvaluator rule 类条件的求值器（internal/condrule：condition.ini
-// Type 1 + condition_formula 公式树），只为登记面引用到的条件号建闭包；只建一次
+// triggerCondEvaluator rule 类条件的求值器（internal/condrule：condition.ini 各读法
+// + condition_formula 公式树），只为登记面引用到的条件号建闭包；只建一次
 // （之后 triggerRegister 的新条件号要重算得先 triggerReset）。
 func (s *Server) triggerCondEvaluator() *condrule.Evaluator {
 	s.trigger.mu.Lock()
@@ -641,7 +613,11 @@ func bookFamily(configID string) string {
 
 // gmPropCurrent GM 白名单属性的当前值（gm set 的读面对偶）。
 func gmPropCurrent(pl *Player, prop string) (int64, bool) {
-	st := &pl.roleState
+	return gmPropOf(&pl.roleState, prop)
+}
+
+// gmPropOf GM 白名单属性的当前值（存档口径；统一取值面 condview.go 也从这里取）。
+func gmPropOf(st *rolestate.RoleState, prop string) (int64, bool) {
 	switch strings.ToLower(prop) {
 	case "str":
 		return int64(st.Str), true

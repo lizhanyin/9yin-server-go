@@ -28,11 +28,31 @@ import (
 	"golang.org/x/text/encoding/simplifiedchinese"
 )
 
-// Origin 一条身份（瘦面：仅服务端要用的字段）。
+// Origin 一条身份（主表 origin.ini 的 [身份id] 节）。
 type Origin struct {
-	ID    int32   `json:"id"`
-	Group string  `json:"group,omitempty"` // Type2 分组键（school_wulin_1 等；GM 展示用）
-	Get   []int32 `json:"get,omitempty"`   // 领取条件 ID（GetConditions & 拆分；refresh_origin_condition 参数）
+	ID    int32  `json:"id"`
+	Group string `json:"group,omitempty"` // Type2 分组键（school_wulin_1 等；GM 展示用）
+	Level int32  `json:"level,omitempty"` // Level：身份线里的阶
+	Line  string `json:"line,omitempty"`  // Line（原样，分号分隔）
+	// Kind Type1、Material、OriginType：主表分类列（原样，未建模）。
+	Kind       int32   `json:"kind,omitempty"`
+	Material   int32   `json:"material,omitempty"`
+	OriginType int32   `json:"originType,omitempty"`
+	Events     []int32 `json:"events,omitempty"` // Type3、Type4 的事件条件号（原样；事件类身份未建模）
+	// Active / Get 激活 / 领取条件的表达式原文（ActiveConditions / GetConditions：
+	// condition.ini 的条件号，& 与、| 或；真表没有混用的）。求值在 fssoloworld
+	// originrule.go。
+	Active string `json:"active,omitempty"`
+	Get    string `json:"get,omitempty"`
+	// GetIDs Get 的条件号拆开（兼容旧读数；refresh_origin_condition 的参数）。
+	GetIDs []int32 `json:"getIDs,omitempty"`
+}
+
+// LoginDelete origin_check_delete.ini 的 [login_delete] 一行：登录时条件 Cond 不满足
+// 就删掉 Origins 这些身份（条件不满足则删除身份）。
+type LoginDelete struct {
+	Cond    int32
+	Origins []int32
 }
 
 // PrizeItem 一件物品奖励。
@@ -49,12 +69,13 @@ type PrizeProp struct {
 
 // Catalog 身份目录 + 领奖表（nil 安全——查询面回落空）。
 type Catalog struct {
-	origins []Origin
-	byID    map[int32]Origin
-	items   map[int32][]PrizeItem
-	titles  map[int32][]int32
-	props   map[int32][]PrizeProp
-	source  string // 装载来源（trace 用）
+	origins      []Origin
+	byID         map[int32]Origin
+	items        map[int32][]PrizeItem
+	titles       map[int32][]int32
+	props        map[int32][]PrizeProp
+	loginDeletes []LoginDelete
+	source       string // 装载来源（trace 用）
 }
 
 // Load 数据根装载：share/task/origin/ 四文件；文件缺席按空面降级
@@ -78,6 +99,7 @@ func Load(root string) *Catalog {
 	parsePrizeItems(c.items, readRoot(dir, "prize_item.ini"))
 	parsePrizeTitles(c.titles, readRoot(dir, "prize_title.ini"))
 	parsePrizeProps(c.props, readRoot(dir, "prize_prop.ini"))
+	c.loginDeletes = parseLoginDeletes(readRoot(dir, "origin_check_delete.ini"))
 	c.source = root
 	if len(c.origins) == 0 && len(c.items) == 0 && len(c.titles) == 0 {
 		c.source = "empty"
@@ -85,8 +107,9 @@ func Load(root string) *Catalog {
 	return c
 }
 
-// parseOrigins origin.ini 主表：[id] 节 GetConditions=<c>&<c>…（领取条件）
-// 与 Type2=<分组键>；其余字段（ActiveConditions/Level/Type1/3/4…）不取。
+// parseOrigins origin.ini 主表：[id] 节的 ActiveConditions / GetConditions 表达式原文
+// 与 Type1 / Type2 / Type3 / Type4 / Level / Line / Material / OriginType（原文数字）。
+// 表达式里的条件号用 &（与）、|（或）连接。
 func parseOrigins(raw string) []Origin {
 	var origins []Origin
 	var current *Origin
@@ -117,19 +140,110 @@ func parseOrigins(raw string) []Origin {
 		if !found {
 			continue
 		}
-		switch strings.TrimSpace(key) {
-		case "GetConditions":
-			for _, part := range strings.Split(value, "&") {
-				if c, err := strconv.ParseInt(strings.TrimSpace(part), 10, 32); err == nil && c > 0 {
-					current.Get = append(current.Get, int32(c))
+		value = strings.TrimSpace(value)
+		switch key = strings.ToLower(strings.TrimSpace(key)); key {
+		case "getconditions":
+			current.Get = value
+			for _, part := range SplitExpr(value) {
+				if c, err := strconv.ParseInt(part, 10, 32); err == nil && c > 0 {
+					current.GetIDs = append(current.GetIDs, int32(c))
 				}
 			}
-		case "Type2":
-			current.Group = strings.TrimSpace(value)
+		case "activeconditions":
+			current.Active = value
+		case "type2":
+			current.Group = value
+		case "type1":
+			current.Kind = int32(parseInt(value))
+		case "material":
+			current.Material = int32(parseInt(value))
+		case "origintype":
+			current.OriginType = int32(parseInt(value))
+		case "level":
+			current.Level = int32(parseInt(value))
+		case "line":
+			current.Line = value
+		case "type3", "type4":
+			for _, part := range strings.Split(value, ";") {
+				if n := parseInt(strings.TrimSpace(part)); n > 0 {
+					current.Events = append(current.Events, int32(n))
+				}
+			}
 		}
 	}
 	flush()
 	return origins
+}
+
+// SplitExpr 条件表达式拆成条件号（& / | 两侧的记号，去空白；空表达式给 nil）。
+func SplitExpr(expr string) []string {
+	var atoms []string
+	for _, part := range strings.FieldsFunc(expr, func(r rune) bool { return r == '&' || r == '|' }) {
+		if part = strings.TrimSpace(part); part != "" {
+			atoms = append(atoms, part)
+		}
+	}
+	return atoms
+}
+
+// parseInt 十进制整数列（非数字 / 空＝0）。
+func parseInt(value string) int64 {
+	n, err := strconv.ParseInt(strings.TrimSpace(value), 10, 32)
+	if err != nil {
+		return 0
+	}
+	return n
+}
+
+// parseLoginDeletes origin_check_delete.ini：[login_delete] 节下「条件号=身份号,身份号,…」。
+func parseLoginDeletes(raw string) []LoginDelete {
+	var out []LoginDelete
+	active := false
+	for line := range splitLines(raw) {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "//") || strings.HasPrefix(line, ";") || strings.HasPrefix(line, "#") {
+			continue
+		}
+		if strings.HasPrefix(line, "[") {
+			active = strings.EqualFold(strings.Trim(line, "[]"), "login_delete")
+			continue
+		}
+		condText, value, found := strings.Cut(line, "=")
+		if !active || !found {
+			continue
+		}
+		cond := parseInt(condText)
+		var origins []int32
+		for _, part := range strings.Split(value, ",") {
+			if id := parseInt(part); id > 0 && cond > 0 {
+				origins = append(origins, int32(id))
+			}
+		}
+		if len(origins) > 0 {
+			out = append(out, LoginDelete{Cond: int32(cond), Origins: origins})
+		}
+	}
+	return out
+}
+
+// Each 逐条身份（目录序；回调返回 false 停）。
+func (c *Catalog) Each(fn func(Origin) bool) {
+	if c == nil {
+		return
+	}
+	for _, o := range c.origins {
+		if !fn(o) {
+			return
+		}
+	}
+}
+
+// LoginDeletes origin_check_delete.ini 的 [login_delete] 行。
+func (c *Catalog) LoginDeletes() []LoginDelete {
+	if c == nil {
+		return nil
+	}
+	return c.loginDeletes
 }
 
 var (

@@ -10,8 +10,8 @@ import (
 	"testing"
 )
 
-// TestLoadFixture 夹具根：origin.ini（GetConditions & 拆分/Type2/非数字节）
-// + prize 表方言（空占位/多行 r/去重）。
+// TestLoadFixture 夹具根：origin.ini（Active / Get 表达式原文、Type / Level 列、
+// 非数字节）+ prize 表方言（空占位/多行 r/去重）+ origin_check_delete.ini。
 func TestLoadFixture(t *testing.T) {
 	root := t.TempDir()
 	dir := filepath.Join(root, "share", "task", "origin")
@@ -19,11 +19,12 @@ func TestLoadFixture(t *testing.T) {
 		t.Fatal(err)
 	}
 	files := map[string]string{
-		"origin.ini": "[7]\nActiveConditions=1\nGetConditions=101&102\nType1=1\nType2=school_wulin_1\n" +
-			"[注释节]\nGetConditions=1\n\n[8]\nGetConditions=103\n",
-		"prize_item.ini":  "[7]\nr=tool_x,2\nr=,1\n\n[8]\nr=tool_y\n",
-		"prize_title.ini": "[7]\nr=30021\nr=30021\n\n[8]\nr=1\n",
-		"prize_prop.ini":  "[7]\nr=repute_jianghu,10\nr=Faculty,1000\n",
+		"origin.ini": "[7]\nActiveConditions=1\nGetConditions=101&102\nType1=1\nType2=school_wulin_1\nLevel=3\nLine=1;2\nMaterial=2\nType3=12\nType4=13;712\n" +
+			"[注释节]\nGetConditions=1\n\n[8]\nActiveConditions=200|201\nGetConditions=103\n",
+		"origin_check_delete.ini": "//条件ID=身份ID，身份ID\n\n[login_delete]\n116709=2954,2955\n[other]\n1=9\n",
+		"prize_item.ini":          "[7]\nr=tool_x,2\nr=,1\n\n[8]\nr=tool_y\n",
+		"prize_title.ini":         "[7]\nr=30021\nr=30021\n\n[8]\nr=1\n",
+		"prize_prop.ini":          "[7]\nr=repute_jianghu,10\nr=Faculty,1000\n",
 	}
 	for name, content := range files {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {
@@ -37,8 +38,16 @@ func TestLoadFixture(t *testing.T) {
 	if c.Len() != 2 {
 		t.Fatalf("origins = %d, want 2（非数字节应跳过）", c.Len())
 	}
-	if o, ok := c.Lookup(7); !ok || o.Group != "school_wulin_1" || len(o.Get) != 2 || o.Get[0] != 101 || o.Get[1] != 102 {
+	if o, ok := c.Lookup(7); !ok || o.Group != "school_wulin_1" || o.Active != "1" || o.Get != "101&102" ||
+		len(o.GetIDs) != 2 || o.GetIDs[0] != 101 || o.GetIDs[1] != 102 || o.Kind != 1 || o.Level != 3 ||
+		o.Line != "1;2" || o.Material != 2 || len(o.Events) != 3 || o.Events[2] != 712 {
 		t.Fatalf("origin 7 = %+v ok=%v", o, ok)
+	}
+	if o, ok := c.Lookup(8); !ok || o.Active != "200|201" || len(o.GetIDs) != 1 || len(o.Events) != 0 {
+		t.Fatalf("origin 8 = %+v ok=%v（或表达式原样、没写事件列）", o, ok)
+	}
+	if d := c.LoginDeletes(); len(d) != 1 || d[0].Cond != 116709 || len(d[0].Origins) != 2 || d[0].Origins[1] != 2955 {
+		t.Fatalf("login_delete = %+v, want 116709 → [2954 2955]（只认 login_delete 节）", d)
 	}
 	items := c.PrizeItems(7)
 	if len(items) != 1 || items[0].ConfigID != "tool_x" || items[0].Amount != 2 {
@@ -84,8 +93,11 @@ func TestLoadTestdataRep(t *testing.T) {
 	if o, ok := c.Lookup(1401); !ok {
 		t.Fatal("origin 1401 missing")
 	} else {
-		if len(o.Get) == 0 || o.Get[0] != 19499 {
-			t.Fatalf("1401 get conds = %v, want [19499]", o.Get)
+		if len(o.GetIDs) == 0 || o.GetIDs[0] != 19499 || o.Get == "" {
+			t.Fatalf("1401 get conds = %v / %q, want [19499]", o.GetIDs, o.Get)
+		}
+		if o.Active == "" || o.Kind == 0 {
+			t.Fatalf("1401 主表列没读全：active=%q kind=%d", o.Active, o.Kind)
 		}
 		if o.Group != "school_wulin_1" {
 			t.Fatalf("1401 group = %q", o.Group)

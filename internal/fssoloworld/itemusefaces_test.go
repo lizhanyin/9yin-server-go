@@ -450,7 +450,7 @@ func TestGmVipCommand(t *testing.T) {
 	if s.vipActiveOf(st, rolestate.VipTypeJingXiu) != true || s.vipActiveOf(st, rolestate.VipTypeNormal) {
 		t.Fatalf("条件面: 名俊 %v 精修 %v", s.vipActiveOf(st, rolestate.VipTypeNormal), s.vipActiveOf(st, rolestate.VipTypeJingXiu))
 	}
-	view := playerCondView{s: s, state: *st}
+	view := s.stateCondView(st)
 	if v, _ := view.Prop("SuperVipStatus"); v != "1" {
 		t.Fatalf("SuperVipStatus = %q, want 1", v)
 	}

@@ -79,4 +79,8 @@ var MountPlan = []MountSpec{
 	// SecondWearWuJiRec 武技第二栏穿戴记录（官方 196）同为后补（2026-12-09）：官服
 	// 登录样本里没有穿过武技的号，位置无据——按尾项追加（行推次序对客户端无语义）。
 	{Name: "SecondWearWuJiRec", Sub: 0},
+	// TaskTimeLimitRec 任务时限（官方 32）同为后补（2026-12-12）：官服登录样本里没有在做
+	// 限时任务的号，位置无据——按尾项追加（行推次序对客户端无语义；倒计时窗随就绪簇
+	// 的 m52 开）。行在 entergen tasktimelimit.go。
+	{Name: "TaskTimeLimitRec", Sub: 0},
 }

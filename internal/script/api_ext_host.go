@@ -74,6 +74,21 @@ func (vm *VM) fnRefreshTaskFlag(L *lua.LState) int {
 
 // fnRecordFlag nx_test_record_flag / nx_set_record_flag(obj, recname, pos)：表当
 // 标志位用——pos 是任务号。
+// fnJoinSchool nx_join_school(player, 门派代码) → bool：拜入门派——官服
+// lua/task/task_baishi.lua 的 Task_After_Complete 调它。
+func (vm *VM) fnJoinSchool(L *lua.LState) int {
+	ok := false
+	if h, has := vm.world.(TaskHost); has {
+		if self, valid := toHandle(L, 1); valid {
+			ok = h.JoinSchool(self, strings.TrimSpace(argValue(L, 2).Text))
+		}
+	} else {
+		vm.absent("nx_join_school", "TaskHost")
+	}
+	L.Push(lua.LBool(ok))
+	return 1
+}
+
 func (vm *VM) fnRecordFlag(op string) lua.LGFunction {
 	return func(L *lua.LState) int {
 		ok := false

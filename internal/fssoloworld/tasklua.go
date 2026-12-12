@@ -7,14 +7,14 @@ package fssoloworld
 //	Task_Complete_Condition(player, npc, taskid) 提交前判定：返回 0＝拒交
 //	Task_After_Complete(player, npc, taskid)     完成簇下发完之后
 //	on_complete_step(player, task_id, subFuncId, subFuncType, subFuncOrder)  一步记满之后
-//	on_task_giveup / on_task_failed              放弃 / 失败（宿主没有放弃任务的入口，这两个
-//	                                              暂无调用点，分派面已留）
+//	on_task_giveup / on_task_failed              放弃 / 失败（tasklife.go：客户端 m327
+//	                                              子命令 0 放弃、任务时限到期失败）
 //
-// 脚本定位：任务表的 LuaScript 列写的是 task\task<id>.lua；宿主任务目录没有这一
-// 列，按号推候选名 task/task<id> → task/task_<id> → task/task_s_<id> →
-// task/task_o_<id>（语料里的三种变体），都没有回落缺省模板 task/task（官方
-// 口径：没写专属脚本的任务都跑模板）。候选按脚本清单判存在（script.VM.HasScript，
-// 不逐个读盘）。
+// 脚本定位：任务主表 TaskScript 列（目录的 Script，真表 246 行写了，如
+// task\\active\\task195.lua）优先；没写或那份脚本不在清单里，按号推候选名
+// task/task<id> → task/task_<id> → task/task_s_<id> → task/task_o_<id>（语料里的
+// 三种变体），都没有回落缺省模板 task/task（官方口径：没写专属脚本的任务都跑
+// 模板）。候选按脚本清单判存在（script.VM.HasScript，不逐个读盘）。
 //
 // 出错口径：条件钩子出错按放行（fail-open——脚本坏了不该把任务流卡死），其余
 // 钩子出错只留痕；脚本层自身的隔离（出错只禁用那一份脚本）在 script.VM。
@@ -24,9 +24,11 @@ package fssoloworld
 
 import (
 	"strconv"
+	"strings"
 
 	"github.com/lizhanyin/9yin-server-go/internal/entergen"
 	"github.com/lizhanyin/9yin-server-go/internal/script"
+	"github.com/lizhanyin/9yin-server-go/internal/taskdata"
 )
 
 // taskLuaHooks 任务钩子名。
@@ -40,20 +42,25 @@ const (
 	hookFailed          = "on_task_failed"
 )
 
-// taskScriptKeys 任务号的候选脚本键（见文件头）。
-func taskScriptKeys(taskID int) []string {
-	id := strconv.Itoa(taskID)
-	return []string{"task/task" + id, "task/task_" + id, "task/task_s_" + id, "task/task_o_" + id, "task/task"}
+// taskScriptKeys 任务的候选脚本键（见文件头）：主表 TaskScript 列优先。
+func taskScriptKeys(task taskdata.Task) []string {
+	id := strconv.Itoa(task.ID)
+	keys := make([]string, 0, 6)
+	if script := strings.TrimSpace(task.Script); script != "" {
+		keys = append(keys, script)
+	}
+	return append(keys, "task/task"+id, "task/task_"+id, "task/task_s_"+id, "task/task_o_"+id, "task/task")
 }
 
 // taskLuaHook 调任务钩子。npc 是触发它的 NPC（零值＝没有 NPC 上下文，脚本侧
 // nx_exists(npc) 为假）。返回（钩子返回的整数, 是否调到了, 错误）。
-func (s *Server) taskLuaHook(pl *Player, npc entergen.Identity, taskID int, fn string, extra ...script.Value) (int, bool, error) {
+func (s *Server) taskLuaHook(pl *Player, npc entergen.Identity, task taskdata.Task, fn string, extra ...script.Value) (int, bool, error) {
 	lua := s.combatLua()
-	if lua == nil || lua.vm == nil || pl == nil || !pl.haveRoleState {
+	if lua == nil || lua.vm == nil || pl == nil || !pl.haveRoleState || task.ID <= 0 {
 		return 0, false, nil
 	}
-	for _, key := range taskScriptKeys(taskID) {
+	taskID := task.ID
+	for _, key := range taskScriptKeys(task) {
 		if !lua.vm.HasScript(key) {
 			continue
 		}
@@ -112,41 +119,51 @@ func (s *Server) luaNpcHandle(npc entergen.Identity) (script.Handle, bool) {
 }
 
 // taskLuaAllow 条件钩子：返回 false＝拒。脚本缺席 / 出错按放行。
-func (s *Server) taskLuaAllow(pl *Player, npc entergen.Identity, taskID int, fn string) bool {
-	result, called, err := s.taskLuaHook(pl, npc, taskID, fn)
+func (s *Server) taskLuaAllow(pl *Player, npc entergen.Identity, task taskdata.Task, fn string) bool {
+	result, called, err := s.taskLuaHook(pl, npc, task, fn)
 	if err != nil {
 		return true
 	}
 	if called && result == 0 {
-		s.trace("task lua: 任务 %d 被 %s 拒绝 client=%d", taskID, fn, pl.Conn1)
+		s.trace("task lua: 任务 %d 被 %s 拒绝 client=%d", task.ID, fn, pl.Conn1)
 		return false
 	}
 	return true
 }
 
 // taskLuaAcceptCondition 接取前判定。
-func (s *Server) taskLuaAcceptCondition(pl *Player, taskID int) bool {
-	return s.taskLuaAllow(pl, entergen.Identity{}, taskID, hookAcceptCondition)
+func (s *Server) taskLuaAcceptCondition(pl *Player, task taskdata.Task) bool {
+	return s.taskLuaAllow(pl, entergen.Identity{}, task, hookAcceptCondition)
 }
 
 // taskLuaCompleteCondition 提交前判定。
-func (s *Server) taskLuaCompleteCondition(pl *Player, npc entergen.Identity, taskID int) bool {
-	return s.taskLuaAllow(pl, npc, taskID, hookCompleteCond)
+func (s *Server) taskLuaCompleteCondition(pl *Player, npc entergen.Identity, task taskdata.Task) bool {
+	return s.taskLuaAllow(pl, npc, task, hookCompleteCond)
 }
 
 // taskLuaAfterAccept 接取簇下发完之后。
-func (s *Server) taskLuaAfterAccept(pl *Player, npc entergen.Identity, taskID int) {
-	s.taskLuaHook(pl, npc, taskID, hookAfterAccept)
+func (s *Server) taskLuaAfterAccept(pl *Player, npc entergen.Identity, task taskdata.Task) {
+	s.taskLuaHook(pl, npc, task, hookAfterAccept)
 }
 
 // taskLuaAfterComplete 完成簇下发完之后。
-func (s *Server) taskLuaAfterComplete(pl *Player, npc entergen.Identity, taskID int) {
-	s.taskLuaHook(pl, npc, taskID, hookAfterComplete)
+func (s *Server) taskLuaAfterComplete(pl *Player, npc entergen.Identity, task taskdata.Task) {
+	s.taskLuaHook(pl, npc, task, hookAfterComplete)
 }
 
 // taskLuaCompleteStep 一步记满之后：(player, task_id, subFuncId, subFuncType, subFuncOrder)。
-func (s *Server) taskLuaCompleteStep(pl *Player, npc entergen.Identity, taskID int, subFuncID, subFuncType, subFuncOrder int) {
-	s.taskLuaHook(pl, npc, taskID, hookCompleteStep, script.Int(int64(subFuncID)), script.Int(int64(subFuncType)), script.Int(int64(subFuncOrder)))
+func (s *Server) taskLuaCompleteStep(pl *Player, npc entergen.Identity, task taskdata.Task, subFuncID, subFuncType, subFuncOrder int) {
+	s.taskLuaHook(pl, npc, task, hookCompleteStep, script.Int(int64(subFuncID)), script.Int(int64(subFuncType)), script.Int(int64(subFuncOrder)))
+}
+
+// taskLuaGiveUp 玩家放弃任务之后：on_task_giveup(player, task_id)。
+func (s *Server) taskLuaGiveUp(pl *Player, task taskdata.Task) {
+	s.taskLuaHook(pl, entergen.Identity{}, task, hookGiveUp)
+}
+
+// taskLuaFailed 任务时限到期、按失败收尾之后：on_task_failed(player, task_id)。
+func (s *Server) taskLuaFailed(pl *Player, task taskdata.Task) {
+	s.taskLuaHook(pl, entergen.Identity{}, task, hookFailed)
 }
 
 // ---- 宿主能力面的编译期断言（internal/script 扩展面在 combatWorld / 玩家对象上齐了） ----

@@ -133,6 +133,8 @@ type TaskHost interface {
 	// SetRecordFlag 把任务号当标志位写进记录表（nx_set_record_flag）。
 	SetRecordFlag(self Handle, record string, taskID int) bool
 	TriggerTask(self Handle, taskID int) bool
+	// JoinSchool 拜入门派（nx_join_school(player, 门派代码)）。
+	JoinSchool(self Handle, school string) bool
 }
 
 // SceneActions 场景动作（nx_switch_locate 族 / nx_create_obj / 对象号列表 /
@@ -294,7 +296,7 @@ func (vm *VM) registerExt() {
 		"nx_test_accept_task": vm.fnTaskCall("testaccept"), "nx_is_doing_task": vm.fnTaskCall("doing"),
 		"nx_get_completed_task_times": vm.fnCompletedTaskTimes, "nx_refresh_task_flag": vm.fnRefreshTaskFlag,
 		"nx_test_record_flag": vm.fnRecordFlag("test"), "nx_set_record_flag": vm.fnRecordFlag("set"),
-		"nx_trigger_task": vm.fnTaskCall("trigger"),
+		"nx_trigger_task": vm.fnTaskCall("trigger"), "nx_join_school": vm.fnJoinSchool,
 		// 容器
 		"nx_get_item": vm.fnGetItem, "nx_get_free_pos": vm.fnGetFreePos, "nx_find_item_pos": vm.fnFindItemPos,
 		"nx_container_placeitem": vm.fnContainerPlace, "nx_place": vm.fnPlaceItem,

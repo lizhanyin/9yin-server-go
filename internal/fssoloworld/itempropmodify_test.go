@@ -36,6 +36,32 @@ const (
 	danFixtureNeiGong = "ng_jh_001"                 // 曲线表 1 层 750 / 2 层 1650
 )
 
+// allowUseCondition 把几个使用条件登记为恒真（condrule.Load 的 allow），用例结束
+// 还原。夹具件的真实使用条件与用例要测的机制无关时用：「混元易筋丹【达摩派】」的
+// 使用条件 121671 要的是达摩新学派内功 72~80 层——统一取值面（condview.go）认识
+// 修炼位之后这道门开始真拦（与客户端同判），而读条 / 冷却用例要的是招式修炼位。
+func allowUseCondition(t *testing.T, s *Server, ids ...string) {
+	t.Helper()
+	s.equipCatalogOf()
+	roots := skillDataRoots()
+	if len(roots) == 0 {
+		return
+	}
+	evaluator, err := condrule.Load(roots[0], nil, append([]string{specialWeaponSwitchCond}, ids...)...)
+	if err != nil {
+		t.Fatalf("条件表装载：%v", err)
+	}
+	equipCatalogMu.Lock()
+	saved := condEvalCached
+	condEvalCached = evaluator
+	equipCatalogMu.Unlock()
+	t.Cleanup(func() {
+		equipCatalogMu.Lock()
+		condEvalCached = saved
+		equipCatalogMu.Unlock()
+	})
+}
+
 // danItem 目录里的一件丹药：分类页与属性修改包。产物缺席 / 目录里没有 / 不带包即跳过。
 func danItem(t *testing.T, s *Server, configID string) (page int, propName string, propValue int) {
 	t.Helper()
@@ -397,6 +423,7 @@ func TestPropModifyCurFillItemReadBarVoid(t *testing.T) {
 	f := newItemUseFixture(t)
 	writeDanLuaRoot(t)
 	s, st := f.s, &f.pl.roleState
+	allowUseCondition(t, s, "121671")
 	page, prop, _ := danItem(t, s, danFillReadItem)
 	if prop != "CurFillValue" {
 		t.Fatalf("%s 的 PropName = %q", danFillReadItem, prop)

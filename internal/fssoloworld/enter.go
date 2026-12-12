@@ -300,6 +300,11 @@ func (s *Server) storeLoadEnter(id1 uint32, p []byte) bool {
 			// 存档守卫（clonescene.go §6.4）：存档里的场景是副本配置
 			//（锚点机制生效前的旧档 / 手改档）→ 回落出生点并留痕。
 			s.cloneLoginGuard(&state, clientID)
+			// 离线期间到点的限时任务在进场帧生成之前收掉（taskrepeat.go）——不重放它的
+			// 目标行 / 时限行，也免得登录先出一窗倒计时。
+			if n := taskExpireLoginPrepare(&state, time.Now()); n > 0 {
+				s.trace("npc task: 进场收掉离线期间到点的限时任务 %d 条 client=%d", n, clientID)
+			}
 			pl.roleState = state
 			// 按小时计时的扩容包从本次进场起算在线时长；属性更新排期。
 			rolestate.StartBagAnchorClocks(state.BagAnchors, time.Now().Unix())
@@ -324,10 +329,13 @@ func (s *Server) storeLoadEnter(id1 uint32, p []byte) bool {
 	// 实力点数对齐推导值：0x0D 的 PowerLevel / LevelTitle 与真气配额
 	//（ZQPLValue 按存档的实力等级查表）同源（powerlevel.go）。
 	s.powerLevelLogin(pl)
+	// 声望行第三格对齐等级表（旧档存的是 1 / 2 的标志口径；整表重放与 Lua 记录镜像
+	// 都从这格读，condview.go）。
+	s.reputeLevelLogin(pl)
 	// 头衔登录核销：限时称号到期删行（title.go；静默修剪——任何行下发
 	// 之前的窗口，重放整表在 ClientReady 尾）。
 	s.titleLoginPrepare(pl)
-	// 身份登录准备：补全激活=目录全集并落档（origin.go；四表整表重放在
+	// 身份登录准备：激活集按条件重算并落档（originrule.go；四表整表重放在
 	// ClientReady 尾）。
 	s.originLoginPrepare(pl)
 	// 异宝登录自愈：存量宝物缺权威行重掷一次、战斗轨按权威行对齐（treasure.go）。
@@ -455,6 +463,9 @@ func (s *Server) clientReady(pl *Player) {
 		// 身份位图四表整表重放（origin.go；空集合也整表——客户端按行数
 		// 判状态，缺行=未激活）。
 		origins := s.pushOriginRecords(pl)
+		// 就绪簇之后全量重判一遍（去抖）：可领取而没通知过的身份报给客户端（挂「身份」
+		// 请求），任务标记也补一遍差额（condchanged.go）。
+		s.condChangedAll(pl)
 		// 风物志 / 身份装四张记录表整推 + 面具 buff（card.go；空集时只有面具 diff 零帧）。
 		cardRows := s.pushCardRecords(pl)
 		// 大轻功高阶池三帧（qinggong.go；ActiveQGSkillRec 整块在进场帧里紧跟 QingGongRec，

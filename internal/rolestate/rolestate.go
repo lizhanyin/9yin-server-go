@@ -168,6 +168,9 @@ type RoleState struct {
 	// 客户端追踪栏只显示追踪标志为 1 的已接行，目标行（Task_Record）也
 	// 只给这些任务下发（官服引导抓包方言；见 tasktrack.go）。
 	TaskTracks []TaskTrack `json:"taskTracks,omitempty"`
+	// TaskRounds 可重复任务的轮次记录（任务号 → 上次接取时刻、当日次数）；没接过可重复
+	// 任务的档没有。见 rolestate/taskround.go。
+	TaskRounds map[uint32]TaskRound `json:"taskRounds,omitempty"`
 
 	// GameStep 新手引导阶段（客户端 SwitchManager 主步：官服登录 m414
 	// ["gamestep", 主步, 5]，新手副本黑幕「初出茅庐／再战江湖」点选后 C2S
@@ -266,10 +269,11 @@ type RoleState struct {
 	// 706/784；位图四表 Origin_Active/Notify/Completed/Prized。数据面在
 	// internal/origindata）----
 
-	OriginActivated []int32 `json:"originActivated,omitempty"` // 已激活（登录补全=全集）
+	OriginActivated []int32 `json:"originActivated,omitempty"` // 已激活（激活条件满足；originrule.go）
 	OriginGotten    []int32 `json:"originGotten,omitempty"`    // 已领取身份（705）
 	OriginPrized    []int32 `json:"originPrized,omitempty"`    // 已领奖（702 去重键）
 	OriginShowID    int32   `json:"originShowID,omitempty"`    // 展示中身份（701）
+	OriginNotified  []int32 `json:"originNotified,omitempty"`  // 已通知可领取（706；Origin_Notify 位图）
 
 	// ---- 兵录域（fssoloworld/binglu.go：击杀累计 / C2S 943 扩上限；行帧 =
 	// binglu_rank_rec 三列 u16，entergen/binglurec.go 编码；规则面在
@@ -329,6 +333,10 @@ type RoleState struct {
 	// WuJi 武技面板（fssoloworld/wuji.go：解锁格 / 穿戴 / 激活；C2S 150 子令
 	// 21–28、S2C 435）。零值＝没开过面板。见 rolestate/wuji.go。
 	WuJi WuJiState `json:"wuji,omitzero"`
+	// School 门派（fssoloworld/school.go：拜师 / 叛出；表在 internal/schooldata）：玩家
+	// 属性 School / Force / NewSchool / LastSchool / LeaveSchoolType 的数据源。零值＝
+	// 无门派。见 rolestate/school.go。
+	School SchoolState `json:"school,omitzero"`
 }
 
 // BodyState 小体格存档面（share/rule/body_item.ini 的体型药改的就是它）。

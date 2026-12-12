@@ -126,11 +126,12 @@ func TestEquipmentClosureRealData(t *testing.T) {
 			}
 		}
 	}
-	// 求不了的一律不满足：Type 9 EquipBox、Type 19 场景函数。
+	// 求不了的一律不满足：Type 9 EquipBox；Type 19 场景函数是读法里的一类（要取值面
+	// 认函数，见 forms.go），这个取值面不认，同样不满足——但不算进装载统计的「求不了」。
 	if e.Satisfied(view{"PowerLevel": "50"}, "116233") || e.Satisfied(view{"PowerLevel": "50"}, "27595") {
 		t.Error("EquipBox / 场景函数条件求不了，应不满足")
 	}
-	if e.Stats.UnsupportedByKey["type 9/EquipBox"] != 1 || e.Stats.UnsupportedByKey["type 19/Func"] != 6 {
+	if e.Stats.UnsupportedByKey["type 9/EquipBox"] != 1 || e.Stats.UnsupportedByKey["type 19/Func"] != 0 {
 		t.Errorf("Stats = %+v", e.Stats)
 	}
 	if len(e.formulas) < 10000 || len(e.rows) < 10 {

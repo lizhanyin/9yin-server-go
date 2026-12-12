@@ -1,25 +1,28 @@
 package fssoloworld
 
 // origin.go 身份（Origin）系统·领取奖励链（server2 线移植，消息面/帧序按
-// 其真机口径；本仓帧构造/m1 提示族/入包/声望 helpers 全部复用既有件）：
+// 其真机口径；本仓帧构造/m1 提示族/入包/声望 helpers 全部复用既有件）。激活与领取
+// 的条件判定、条件变更后的刷新在 originrule.go（NINEYIN_ORIGIN_MODE=conditions 缺省；
+// all＝旧口径，全量激活、照单全收）：
 //
-//	C2S 700 激活身份 → m1 11800("origin_<id>") + 字符串路由 get_a_new_origin
-//	      + Origin_Active/Notify 单行重写
+//	C2S 700 激活身份（激活条件满足才受理）→ m1 11800("origin_<id>") + 字符串路由
+//	      get_a_new_origin + Origin_Active 单行重写
 //	C2S 701 设置展示身份 → 只落档（server2 同款无回帧）
-//	C2S 702 领取奖励：PrizeGranted 去重（已领仅回 refresh_origin_condition）
+//	C2S 702 领取奖励（须已获得）：PrizeGranted 去重（已领仅回 refresh_origin_condition）
 //	      → 发奖（物品→称号→声望）→ 落档 → refresh_origin_condition
 //	      → Origin_Prized 单行重写
-//	C2S 705 领取身份：置 激活+已领 → 字符串路由 get_origin_succeed
-//	      → m1 11812(称号名) + Active/Notify/Completed 单行重写
-//	C2S 706 请求刷新（打开身份界面）：补全激活 → 四表整表重放
-//	      + 声望行重放 → m1 11800("refresh")
+//	C2S 705 领取身份（已激活 + 领取条件满足才受理）：置 激活+已领、清通知位 →
+//	      字符串路由 get_origin_succeed → m1 11812(称号名) + Active/Notify/Completed
+//	      单行重写 → 读「它已获得」的条件重判（下游身份线、任务条件）
+//	C2S 706 [身份号] 请求通知（客户端判「可领取」后发来）：记 OriginNotified、
+//	      Notify 单行重写 → m1 11800("origin_<id>")；不带身份号＝打开界面：四表
+//	      整表重放 + 声望行重放 → m1 11800("refresh")
 //	C2S 784(sub=10) 乱斗门：按 U 打开身份界面的闸——回数字路由
 //	      640 [10, index(=3), originID?]（客户端 handler_slots 按槽派发）
 //
 //	位图四表整表 344 行（0x14 清表 + 64 行/帧分片 0x11），单条变更按行
 //	重算整行值覆盖写——entergen/originrecords.go。领奖表数据面在
-// internal/origindata（Res share/task/origin 三表，内嵌兜底）；身份全集
-// 默认全激活（server2 私服口径，领取条件只影响客户端显示）。
+// internal/origindata（Res share/task/origin 表）。
 
 import (
 	"fmt"
@@ -112,12 +115,37 @@ func (s *Server) originCatalogOf() *origindata.Catalog {
 	return originCatalogCached
 }
 
-// resetOriginCatalog 清身份目录缓存（测试缝）。
+// resetOriginCatalog 清身份目录缓存（测试缝；条件面一并丢）。
 func resetOriginCatalog() {
 	originCatalogMu.Lock()
 	originCatalogTried, originCatalogCached = "", nil
 	originCatalogMu.Unlock()
 	origindata.ResetCache()
+	dropOriginRules()
+}
+
+// originModeName / originStateText GM 读数用的小件。
+func originModeName() string {
+	if originAllMode() {
+		return "all"
+	}
+	return "conditions"
+}
+
+func originStateText(st *rolestate.RoleState, id int32) string {
+	parts := []string{"未激活"}
+	if intSetHas(st.OriginGotten, id) {
+		parts = []string{"已领取"}
+	} else if intSetHas(st.OriginActivated, id) {
+		parts = []string{"已激活"}
+	}
+	if intSetHas(st.OriginPrized, id) {
+		parts = append(parts, "已领奖")
+	}
+	if intSetHas(st.OriginNotified, id) {
+		parts = append(parts, "已通知")
+	}
+	return "［" + strings.Join(parts, " ") + "］"
 }
 
 // ---- 集合小件（[]int32 当 set 用） ----
@@ -186,10 +214,10 @@ func (s *Server) originStringRoute(pl *Player, name string, id int32) {
 // (领取条件 id)——客户端条件进度刷新（server2 抓包对齐；缺条件跳过）。
 func (s *Server) refreshOriginCondition(pl *Player, originID int32) {
 	origin, ok := s.originCatalogOf().Lookup(originID)
-	if !ok || len(origin.Get) == 0 {
+	if !ok || len(origin.GetIDs) == 0 {
 		return
 	}
-	s.originStringRoute(pl, "refresh_origin_condition", origin.Get[0])
+	s.originStringRoute(pl, "refresh_origin_condition", origin.GetIDs[0])
 }
 
 // ---- 位图推送 ----
@@ -202,10 +230,7 @@ func (s *Server) pushOriginRecords(pl *Player) int {
 	}
 	ident := pl.wireIdent()
 	st := &pl.roleState
-	notify := append([]int32{}, st.OriginActivated...)
-	for _, id := range st.OriginGotten {
-		notify, _ = intSetAdd(notify, id)
-	}
+	notify := st.OriginNotified // 通知位图＝已通知可领取的（706 记，705 清）
 	sent := 0
 	for _, table := range []struct {
 		record uint16
@@ -258,7 +283,7 @@ func (s *Server) pushOriginReputeRows(pl *Player) {
 }
 
 // ensureAllOriginsActivated 补全激活=目录全集（只增不减，不动 Gotten/
-// Prized——server2 私服口径：领取条件只影响客户端显示）。返回是否补了。
+// Prized）——只在旧口径 NINEYIN_ORIGIN_MODE=all 下用。返回是否补了。
 func (s *Server) ensureAllOriginsActivated(pl *Player) bool {
 	if !pl.haveRoleState {
 		return false
@@ -274,11 +299,42 @@ func (s *Server) ensureAllOriginsActivated(pl *Player) bool {
 	return changed
 }
 
-// originLoginPrepare 登录挂点（storeLoadEnter）：补全激活 + 落档。
+// originLoginPrepare 登录挂点（storeLoadEnter）：条件模式下激活集按条件重算 +
+// 登录清理（originrule.go）；all 模式补全激活。改了档才落。
 func (s *Server) originLoginPrepare(pl *Player) {
-	if s.ensureAllOriginsActivated(pl) {
+	var changed bool
+	if originAllMode() {
+		changed = s.ensureAllOriginsActivated(pl)
+	} else {
+		changed = s.originLoginRebuild(pl)
+	}
+	if changed {
 		s.sendRoleSave(pl)
 	}
+}
+
+// originMayActivate 700 受理条件：all 模式照单全收；条件模式按激活条件判（已在
+// 激活集 / 已领取的幂等放行）。
+func (s *Server) originMayActivate(pl *Player, id int32) bool {
+	if originAllMode() || intSetHas(pl.roleState.OriginGotten, id) || intSetHas(pl.roleState.OriginActivated, id) {
+		return true
+	}
+	if _, ok := s.originCatalogOf().Lookup(id); !ok {
+		return false
+	}
+	return s.originRulesOf().activeOK(s.condViewOf(pl, nil), id)
+}
+
+// originMayGet 705 受理条件：all 模式照单全收；条件模式要已激活（或激活条件满足）
+// 且领取条件满足。
+func (s *Server) originMayGet(pl *Player, id int32) bool {
+	if originAllMode() || intSetHas(pl.roleState.OriginGotten, id) {
+		return true
+	}
+	if _, ok := s.originCatalogOf().Lookup(id); !ok {
+		return false
+	}
+	return s.originMayActivate(pl, id) && s.originRulesOf().getOK(s.condViewOf(pl, nil), id)
 }
 
 // ---- 授予链 ----
@@ -344,6 +400,7 @@ func (s *Server) grantOriginPrize(pl *Player, originID int32) error {
 			s.trace("%s: 声望 %s 加行失败: %v", what, name, err)
 			continue
 		}
+		s.condChanged(pl, condSrcRepute)
 		frames, err := entergen.RecordOpsFrames(0, ident.objectID, ident.ownerID, entergen.RecordRepute, ops)
 		if err != nil {
 			s.trace("%s: 声望 %s 行帧失败: %v", what, name, err)
@@ -382,6 +439,10 @@ func (s *Server) handleOriginActiveCustom(pl *Player, message entergen.CustomInb
 		s.trace("origin active: bad id client=%d", pl.Conn1)
 		return
 	}
+	if !s.originMayActivate(pl, id) {
+		s.trace("origin active: %d 激活条件不满足，拒 client=%d", id, pl.Conn1)
+		return
+	}
 	var added bool
 	pl.roleState.OriginActivated, added = intSetAdd(pl.roleState.OriginActivated, id)
 	if added {
@@ -390,11 +451,6 @@ func (s *Server) handleOriginActiveCustom(pl *Player, message entergen.CustomInb
 	s.originNotice(pl, "11800", entergen.CustomString(fmt.Sprintf("origin_%d", id)))
 	s.originStringRoute(pl, "get_a_new_origin", id)
 	s.pushOriginRow(pl, entergen.RecordOriginActive, pl.roleState.OriginActivated, id)
-	notify := append([]int32{}, pl.roleState.OriginActivated...)
-	for _, g := range pl.roleState.OriginGotten {
-		notify, _ = intSetAdd(notify, g)
-	}
-	s.pushOriginRow(pl, entergen.RecordOriginNotify, notify, id)
 }
 
 // handleOriginSetShowCustom C2S 701：设置展示身份（只落档）。
@@ -430,6 +486,10 @@ func (s *Server) handleOriginGetPrizeCustom(pl *Player, message entergen.CustomI
 		s.refreshOriginCondition(pl, id)
 		return
 	}
+	if !originAllMode() && !intSetHas(pl.roleState.OriginGotten, id) {
+		s.trace("origin prize %d: 还没获得这个身份，不发奖 client=%d", id, pl.Conn1)
+		return
+	}
 	if err := s.grantOriginPrize(pl, id); err != nil {
 		// 容量不足等整单未发：不置 PrizeGranted、不落档、不发行/路由——
 		// 玩家腾出背包重试即全额到账（持久化口径：领奖位图只记「发齐」）。
@@ -453,31 +513,49 @@ func (s *Server) handleOriginGetCustom(pl *Player, message entergen.CustomInboun
 		s.trace("origin get: bad id client=%d", pl.Conn1)
 		return
 	}
+	if !s.originMayGet(pl, id) {
+		s.trace("origin get: %d 还不能领（未激活或领取条件不满足），拒 client=%d", id, pl.Conn1)
+		return
+	}
 	var changed bool
 	pl.roleState.OriginActivated, changed = intSetAdd(pl.roleState.OriginActivated, id)
 	var changedGotten bool
 	pl.roleState.OriginGotten, changedGotten = intSetAdd(pl.roleState.OriginGotten, id)
+	pl.roleState.OriginNotified = intSetDel(pl.roleState.OriginNotified, id) // 领掉了：通知位清掉
 	if changed || changedGotten {
 		s.sendRoleSave(pl)
 	}
 	s.originStringRoute(pl, "get_origin_succeed", id)
 	s.originNotice(pl, "11812", entergen.CustomString(s.originTitleHintArg(id)))
-	notify := append([]int32{}, pl.roleState.OriginActivated...)
-	for _, g := range pl.roleState.OriginGotten {
-		notify, _ = intSetAdd(notify, g)
-	}
 	s.pushOriginRow(pl, entergen.RecordOriginActive, pl.roleState.OriginActivated, id)
-	s.pushOriginRow(pl, entergen.RecordOriginNotify, notify, id)
+	s.pushOriginRow(pl, entergen.RecordOriginNotify, pl.roleState.OriginNotified, id)
 	s.pushOriginRow(pl, entergen.RecordOriginCompleted, pl.roleState.OriginGotten, id)
+	if changedGotten {
+		// 读「身份 X 已获得」的条件都算变了：下游身份线接着点亮、任务条件重判
+		// （condchanged.go → originrule.go）。
+		s.condChanged(pl, condSrcRec("Origin_Completed"))
+	}
 }
 
-// handleOriginRequireNotifyCustom C2S 706：打开身份界面（按 U）——补全
-// 激活 → 四表整表重放 + 声望行重放 → m1 11800("refresh")。
+// handleOriginRequireNotifyCustom C2S 706：带身份号＝客户端的「请求通知」
+// （form_origin.lua requie_show_notify：它判过「可领取」且还没通知过才发）——记
+// OriginNotified、Notify 行重写 → m1 11800("origin_<id>")「您可挑战下列身份」；不带
+// 身份号＝打开身份界面：四表整表重放 + 声望行重放 → m1 11800("refresh")。
 func (s *Server) handleOriginRequireNotifyCustom(pl *Player, message entergen.CustomInbound) {
 	if !s.requireRoleState(pl, clientCustomRequireNotifyOrigin) {
 		return
 	}
-	if s.ensureAllOriginsActivated(pl) {
+	if id, ok := originIDAt(message, 1); ok && id > 0 {
+		var added bool
+		pl.roleState.OriginNotified, added = intSetAdd(pl.roleState.OriginNotified, id)
+		if added {
+			s.sendRoleSave(pl)
+		}
+		s.pushOriginRow(pl, entergen.RecordOriginNotify, pl.roleState.OriginNotified, id)
+		s.originNotice(pl, "11800", entergen.CustomString(fmt.Sprintf("origin_%d", id)))
+		return
+	}
+	if originAllMode() && s.ensureAllOriginsActivated(pl) {
 		s.sendRoleSave(pl)
 	}
 	s.pushOriginRecords(pl)
@@ -517,20 +595,21 @@ func (s *Server) handleLuanDouCustom(pl *Player, message entergen.CustomInbound)
 
 // ---- GM 子命令（echo 口 gmCommand case "origin" 转入）----
 
-// gmOriginCommand gm origin <who> <list|prize|get|show> [id]。prize/get
-// 走 702/705 同一条链（帧序一致，客户端在线直收）；list 只读。
+// gmOriginCommand gm origin <who> <list|prize|get|show|why|refresh> [id]。prize/get
+// 走 702/705 同一条链（帧序一致，客户端在线直收）；list 只读；why 是一个身份两条
+// 表达式的逐条件读数（originrule.go）；refresh 立刻全量重判一遍。
 func (s *Server) gmOriginCommand(nc net.Conn, pl *Player, who string, fields []string) {
 	if len(fields) < 3 {
-		fmt.Fprint(nc, ">usage: gm origin <who> <list|prize|get|show> [id]\r")
+		fmt.Fprint(nc, ">usage: gm origin <who> <list|prize|get|show|why|refresh> [id]\r")
 		return
 	}
 	action := fields[2]
 	st := &pl.roleState
 	if action == "list" {
 		catalog := s.originCatalogOf()
-		fmt.Fprintf(nc, ">catalog=%s origins=%d activated=%d gotten=%d prized=%d show=%d\r",
+		fmt.Fprintf(nc, ">catalog=%s origins=%d activated=%d gotten=%d prized=%d notified=%d show=%d mode=%s\r",
 			catalog.Source(), catalog.Len(), len(st.OriginActivated), len(st.OriginGotten),
-			len(st.OriginPrized), st.OriginShowID)
+			len(st.OriginPrized), len(st.OriginNotified), st.OriginShowID, originModeName())
 		for i, id := range st.OriginPrized {
 			if i >= 20 {
 				fmt.Fprintf(nc, ">… prized %d more\r", len(st.OriginPrized)-i)
@@ -544,8 +623,15 @@ func (s *Server) gmOriginCommand(nc net.Conn, pl *Player, who string, fields []s
 		}
 		return
 	}
+	if action == "refresh" {
+		activated := s.originRefresh(pl, nil)
+		fmt.Fprintf(nc, ">gm origin refresh %s: 全量重判完（%s）；activated=%d gotten=%d notified=%d\r", who,
+			map[bool]string{true: "有身份新激活，行帧已推", false: "没有新激活的"}[activated],
+			len(st.OriginActivated), len(st.OriginGotten), len(st.OriginNotified))
+		return
+	}
 	if len(fields) < 4 {
-		fmt.Fprint(nc, ">usage: gm origin <who> <prize|get|show> <id>\r")
+		fmt.Fprint(nc, ">usage: gm origin <who> <prize|get|show|why> <id>\r")
 		return
 	}
 	id, err := strconv.ParseInt(fields[3], 10, 32)
@@ -559,6 +645,11 @@ func (s *Server) gmOriginCommand(nc net.Conn, pl *Player, who string, fields []s
 		name = o.Group
 	}
 	switch action {
+	case "why":
+		fmt.Fprintf(nc, ">gm origin why %s：%d（%s）%s\r", who, id32, name, originStateText(st, id32))
+		for _, line := range s.originExplain(pl, id32) {
+			fmt.Fprintf(nc, ">  %s\r", line)
+		}
 	case "prize":
 		if intSetHas(st.OriginPrized, id32) {
 			fmt.Fprintf(nc, ">gm origin prize %s: %d already prized\r", who, id32)
@@ -579,6 +670,7 @@ func (s *Server) gmOriginCommand(nc net.Conn, pl *Player, who string, fields []s
 			s.sendRoleSave(pl)
 		}
 		fmt.Fprintf(nc, ">gm origin get %s: id=%d %s (no frames——use client 705 for full flow)\r", who, id32, name)
+		s.condChanged(pl, condSrcRec("Origin_Completed")) // 读「它已获得」的条件重判
 	case "show":
 		st.OriginShowID = id32
 		s.sendRoleSave(pl)

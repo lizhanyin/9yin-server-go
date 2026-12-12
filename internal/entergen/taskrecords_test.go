@@ -8,6 +8,7 @@ package entergen
 import (
 	"bytes"
 	"encoding/hex"
+	"strconv"
 	"testing"
 
 	"github.com/lizhanyin/9yin-server-go/internal/taskdata"
@@ -110,6 +111,52 @@ func TestTaskAcceptedRowMatchesOfficial(t *testing.T) {
 	want := join(Z(4), E, E, Z(20), Z(5), E, E, E, Z(4), E, E, join(empties...), Z(5), E, Z(12))
 	if got := body[19:]; !bytes.Equal(got, want) { // body[8:19] 是 "Server"
 		t.Fatalf("目录外任务行体（Server 之后）异常: got %x want %x", got, want)
+	}
+}
+
+func TestTaskAcceptedRowLimitColumns(t *testing.T) {
+	// 主表限制列入行（官服抓包里这些列都是空 / 0——引导任务没有限制；列位与类型
+	// 取自客户端 task_define.lua accept_rec_*）：plot 10、can_giveup 11、accept_limit 20、
+	// submit_limit 21（逗号接）、repute_limit 22（进度门槛优先）、vip 23、sceneid 24、
+	// tiaozhan_begin 26 / tiaozhan_time 27。
+	render := func(c RecordCell) string {
+		switch {
+		case c.Int != nil:
+			return strconv.FormatUint(uint64(*c.Int), 10)
+		case c.Int64 != nil:
+			return strconv.FormatInt(*c.Int64, 10)
+		case c.Byte != nil:
+			return strconv.FormatUint(uint64(*c.Byte), 10)
+		case c.Text != nil:
+			return *c.Text
+		}
+		return "?"
+	}
+	task := taskdata.Task{
+		ID: 40049, Plot: 7, CanGiveup: true, NeedVip: true, SceneID: 28, Tiaozhan: 900,
+		AcceptLimits: []string{"3174", "10596"}, SubmitLimits: []string{"201449", "17545"},
+		ReputeLimits:    []taskdata.ReputeLimit{{Name: "repute_jianghu", Count: 60418383}},
+		ProgressReputes: []taskdata.ReputeLimit{{Name: "repute_jianghu", Count: 1783}},
+	}
+	cells := TaskAcceptedCells(task, TaskAcceptedView{Accepted: 1795366318})
+	if len(cells) != 28 {
+		t.Fatalf("已接行应 28 列：%d", len(cells))
+	}
+	for col, want := range map[int]string{
+		10: "7", 11: "1", 18: "", 19: "", 20: "3174,10596", 21: "201449,17545",
+		22: "repute_jianghu|1783", 23: "1", 24: "28", 25: "", 26: "1795366318", 27: "900",
+	} {
+		if got := render(cells[col]); got != want {
+			t.Fatalf("第 %d 列 = %q，want %q", col, got, want)
+		}
+	}
+	// 没有挑战时限 / 不能放弃 / 没写进度门槛的：26 / 27 / 11 归零，声望条回落接取门槛。
+	task.Tiaozhan, task.CanGiveup, task.ProgressReputes = 0, false, nil
+	cells = TaskAcceptedCells(task, TaskAcceptedView{})
+	for col, want := range map[int]string{11: "0", 22: "repute_jianghu|60418383", 26: "0", 27: "0"} {
+		if got := render(cells[col]); got != want {
+			t.Fatalf("回落：第 %d 列 = %q，want %q", col, got, want)
+		}
 	}
 }
 

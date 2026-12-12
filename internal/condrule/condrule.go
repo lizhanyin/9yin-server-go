@@ -1,9 +1,18 @@
 // Package condrule 规则表条件的求值：rule/condition.ini 的基础条件经
 // rule/condition_formula.ini 的公式组合（& 与、| 或、括号；& 优先于 |）。
 //
-// 只收调用方直接引用的条件及其传递闭包（两张表四万多节，全装太浪费）。能求值的
-// 基础条件只有 Type 1「玩家属性比较」——装备包条件闭包的 38 个叶子里 30 个是它
-// （其余：Type 19 场景函数 6 个、Type 9 EquipBox 1 个，按不满足处理并计入 Stats）：
+// 只收调用方直接引用的条件及其传递闭包（两张表四万多节，全装太浪费）。基础条件
+// 按「Type + Name」归到一种读法（forms.go），读法决定从取值面的哪一接口取数：
+//
+//	属性比较   Type 1      玩家属性 Para1 "==" / "<>" / "!=" min[, max]（View.Prop）
+//	容器       Type 2 / 3  容器里某个元素的个数 / 某个元素的某一列（Records.Container）
+//	记录行     Type 4 / 5  记录表里键为 Para2 的那一行：主列（行不存在按 -1）/
+//	                        第 Para1 列落在 [min,max]（Records.Cell）
+//	位图       Type 8      Para1＝号；min=1 已置位、min=0 未置位（Records.Flag）
+//	函数门     Type 19     Para1＝函数号、Para2＝参数（FuncView）
+//	时间窗     Type 21/22/23 日期段 / 时刻段 / 星期段（Clock）
+//
+// Type 1 的三种比较：
 //
 //	Para1 "=="   属性值 == min
 //	Para1 "<>"   区间：min ≤ 属性值 ≤ max（缺的一侧不设界——PowerLevel 分档
@@ -14,17 +23,13 @@
 // 经脉域另有一套（internal/jingmaidata/condition.go，多了经脉容器的条件类型）；这里
 // 不动它，两边公式语法相同。
 //
-// 任务接取门槛（主表 AcceptLimit）的闭包里另有三种记录类行是大头，同样能求——
-// 但要取值面另行实现 Records（已接 / 已交任务、声望）；没实现的取值面上它们
-// 同求不了的条件：Satisfied 恒假、Blocked 放行、Known 不认。
+// 记录类条件要取值面另行实现 Records 才求得了；没实现的取值面上它们同求不了的条件：
+// Satisfied 恒假、Blocked 放行、Known 不认。几处行形态的语义（真表核对过，见 forms.go）：
 //
-//	Type 4  Task_Accepted   记录行存在：Para2＝任务号；max=-1 是「不存在」的写法
-//	                       （真表 1006 行里 938 行这么写——「拜入师门」41 要求其余
-//	                       七派的拜入任务 42..48 都未接）
-//	Type 5  Task_Accepted   状态格在 [min,max]：Para1＝列号（6＝accept_rec_status，
-//	                       0 进行中 / 2 可提交）
-//	        Repute_Record   声望数值 ≥ min：Para1＝列号（只认 1 数值；2 等级格
-//	                       本服存的是行标志、不是等级，不求），Para2＝声望名；
+//	Type 4  Task_Accepted   max=-1 是「行不存在」的写法（全表 1006 行里 938 行这么写
+//	                       ——「拜入师门」41 要求其余七派的拜入任务 42..48 都未接）
+//	Type 5  Task_Accepted   Para1＝列号（6＝accept_rec_status，0 进行中 / 2 可提交）
+//	        Repute_Record   Para1＝列号（1 数值 / 2 等级），Para2＝声望名；
 //	                       没有该行按 0（客户端 show_reputation_limit 同口径）
 //	Type 8  Task_Completed  Para1＝任务号。min=1＝已交；min=0＝未交（互斥 / 一次性
 //	                       的写法，不是「已交」的同义）：接取条件闭包里 min=0 的 2072
@@ -41,9 +46,12 @@ package condrule
 import (
 	"fmt"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/lizhanyin/9yin-server-go/internal/fskit"
 	"github.com/lizhanyin/9yin-server-go/internal/sharedata"
@@ -54,15 +62,27 @@ type View interface {
 	Prop(name string) (string, bool)
 }
 
-// Records 记录类条件的取值面（View 另行实现才求得了，见包注释）。
+// Records 记录类条件（容器 / 记录行 / 位图）的取值面——View 另行实现才求得了（见包
+// 注释）。三处 ok=false 的含义各读法自己定：容器里没有这个元素、记录表里没有这一行。
 type Records interface {
-	// Repute 声望行的数值（Repute_Record 列 1）；没有该行按 0。
-	Repute(name string) int64
-	// TaskStatus 已接任务的状态（Task_Accepted 列 6：0 进行中 / 2 可提交）；
-	// 不在已接表 ok=false。
-	TaskStatus(taskID int) (status int64, ok bool)
-	// TaskCompleted 任务是否已交。
-	TaskCompleted(taskID int) bool
+	// Container 容器 name 里元素 id 的个数（prop 空串），或这个元素的那一列属性
+	// （Level / MaxLevel…）；没有这个元素 ok=false。
+	Container(name, id, prop string) (int64, bool)
+	// Cell 记录表 table 里键为 key 的那一行第 col 列；没有这一行 ok=false。
+	Cell(table, key string, col int) (int64, bool)
+	// Flag 位图表 table（Task_Completed / Origin_Completed…）的第 id 位。
+	Flag(table string, id int64) bool
+}
+
+// FuncView 函数门（Type 19）的取值面：id、arg 是 Para1、Para2 原文；known=false＝这个
+// 函数本服不认（按求不了）。
+type FuncView interface {
+	Func(id, arg string) (satisfied, known bool)
+}
+
+// Clock 时间窗（Type 21 / 22 / 23）的取值面。
+type Clock interface {
+	Now() time.Time
 }
 
 // Stats 装载统计。
@@ -80,21 +100,42 @@ type Evaluator struct {
 	bad      map[string]bool // 已计入 Stats 的求不了的条件
 	// allowed 登记为恒真的条件 ID（Load 的 allow 参数）。
 	allowed map[string]bool
+	// exprs Compile 编译过的临时表达式（按原文缓存）。
+	exprMu sync.Mutex
+	exprs  map[string]*Expr
 	// Stats 装载统计。
 	Stats Stats
+}
+
+// Leaf 一条基础条件的原文（排查 / 量化用；字段名同 condition.ini 的列）。
+type Leaf struct {
+	ID             string
+	Type, Name     string
+	Not            bool
+	Para           [6]string // Para1..Para6
+	Min, Max       string
+	HasMin, HasMax bool
+	// Desc 说明文案键（Desc 列，如 desc_condition_18800「非江湖名俊」）。
+	Desc string
 }
 
 // row 一条基础条件（字段保留原文，求值时再转数值）。
 type row struct {
 	typ, name, not string
-	para           string
-	// para2 Type 19 场景函数门的第二参数（Func 106「当前修炼武学类型」＝类型号；
-	// 求值器自己不用，SceneFunc 原样给出去）。
-	para2          string
-	min, max       string
-	hasMin, hasMax bool
+	// para Para1：属性比较是比较符；容器是元素号；记录行是列号（Type 4 的 0＝主列）；
+	// 函数门是函数号；日期段是起始年、时刻段是起始时。
+	para string
+	// para2 Para2：函数门的参数 / 记录行的键 / 容器元素的列 / 起始月（时）。
+	para2 string
+	// para3..para6 Para3..Para6：日期段的其余四个数（Para1..Para6＝起始年月日、
+	// 结束年月日），时刻段是起始分秒、结束时分秒。
+	para3, para4, para5, para6 string
+	min, max                   string
+	hasMin, hasMax             bool
 	// desc 说明文案键（Desc 列，如 desc_condition_18800「非江湖名俊」）。
 	desc string
+	// form 读法（建树时按「类型/名称」查 forms.go；求不了的行不建树，留着零值）。
+	form form
 }
 
 // node 求值树：叶子（基础条件）或 & / | 组合。
@@ -108,6 +149,8 @@ type node struct {
 	// records 含记录类叶子——要取值面实现 Records 才求得了；Known 不带取值面，
 	// 同样不认它可求。
 	records bool
+	// funcs 含函数门叶子——要取值面实现 FuncView；Known 同样不认它可求。
+	funcs bool
 	// always 恒真叶子（登记为恒真的条件）：不看 leaf，求值恒真、不拦。
 	always bool
 }
@@ -117,7 +160,7 @@ type node struct {
 // 注释）。规则表缺席返回错误。
 func Load(root string, direct []string, allow ...string) (*Evaluator, error) {
 	e := &Evaluator{rows: map[string]*row{}, formulas: map[string]string{}, nodes: map[string]*node{}, bad: map[string]bool{},
-		allowed: map[string]bool{}}
+		allowed: map[string]bool{}, exprs: map[string]*Expr{}}
 	for _, id := range allow {
 		if id = strings.TrimSpace(id); id != "" {
 			e.allowed[id] = true
@@ -171,6 +214,14 @@ func Load(root string, direct []string, allow ...string) (*Evaluator, error) {
 			r.para = strings.TrimSpace(value)
 		case "Para2":
 			r.para2 = strings.TrimSpace(value)
+		case "Para3":
+			r.para3 = strings.TrimSpace(value)
+		case "Para4":
+			r.para4 = strings.TrimSpace(value)
+		case "Para5":
+			r.para5 = strings.TrimSpace(value)
+		case "Para6":
+			r.para6 = strings.TrimSpace(value)
 		case "min":
 			r.min, r.hasMin = strings.TrimSpace(value), true
 		case "max":
@@ -227,8 +278,11 @@ func (e *Evaluator) compile(id string, stack map[string]bool) *node {
 		if n != nil {
 			n.id = id
 		}
-	} else if r := e.rows[id]; r != nil && r.supported() {
-		n = &node{id: id, leaf: r, records: r.typ != "1"}
+	} else if r := e.rows[id]; r != nil {
+		if f, ok := r.reading(); ok {
+			r.form, n = f, &node{id: id, leaf: r}
+			n.records, n.funcs = f.kind.needsRecords(), f.kind == kindFunc
+		}
 	}
 	if n == nil {
 		e.unsupported(id)
@@ -238,37 +292,63 @@ func (e *Evaluator) compile(id string, stack map[string]bool) *node {
 	return n
 }
 
-// supported 能求值的基础条件：Type 1 玩家属性比较，与任务接取门槛里的三种
-// 记录类行（Type 4 Task_Accepted / Type 5 Task_Accepted、Repute_Record /
-// Type 8 Task_Completed——见包注释；同名其它 Type 不认，仍按求不了）。
-func (r *row) supported() bool {
-	if r.typ == "1" { // Name 是属性名
-		return true
-	}
-	switch r.typ + "/" + r.name {
-	case "4/Task_Accepted", "8/Task_Completed":
-		return true
-	case "5/Task_Accepted":
-		return r.para == "6" // 只认状态格
-	case "5/Repute_Record":
-		return r.para == "1" // 只认数值格
-	}
-	return false
-}
-
 func (e *Evaluator) unsupported(id string) {
 	if e.bad[id] {
 		return
 	}
 	e.bad[id] = true
 	e.Stats.Unsupported++
-	key := "missing"
+	e.Stats.UnsupportedByKey[e.Key(id)]++
+}
+
+// Key 条件的归类键：基础条件给「type 类型/名称」，公式给 "formula"，两张表里都
+// 没有这个号给 "missing"。Stats.UnsupportedByKey 按它计数。
+func (e *Evaluator) Key(id string) string {
 	if r := e.rows[id]; r != nil {
-		key = "type " + r.typ + "/" + r.name
-	} else if _, ok := e.formulas[id]; ok {
-		key = "formula"
+		return "type " + r.typ + "/" + r.name
 	}
-	e.Stats.UnsupportedByKey[key]++
+	if _, ok := e.formulas[id]; ok {
+		return "formula"
+	}
+	return "missing"
+}
+
+// Leaf 一条基础条件的原文；公式、闭包外 → false。
+func (e *Evaluator) Leaf(id string) (Leaf, bool) {
+	if e == nil {
+		return Leaf{}, false
+	}
+	id = strings.TrimSpace(id)
+	r := e.rows[id]
+	if r == nil || e.formulas[id] != "" {
+		return Leaf{}, false
+	}
+	return Leaf{ID: id, Type: r.typ, Name: r.name, Not: r.not == "1",
+		Para: [6]string{r.para, r.para2, r.para3, r.para4, r.para5, r.para6},
+		Min:  r.min, Max: r.max, HasMin: r.hasMin, HasMax: r.hasMax, Desc: r.desc}, true
+}
+
+// KnownLeaf 一个基础条件在这个取值面上判不判得了：求值器认得这种读法，取值面也给
+// 得出值（属性取得到、函数门认得）。求不了的行、公式、闭包外 → false。排查用：把
+// 「没满足」与「本服判不了」分开报（gm task why）——与不带取值面的 Known 相对。
+func (e *Evaluator) KnownLeaf(view View, id string) bool {
+	if e == nil || view == nil {
+		return false
+	}
+	id = strings.TrimSpace(id)
+	r := e.rows[id]
+	if r == nil || e.formulas[id] != "" {
+		return false
+	}
+	if r.form.kind == kindFunc {
+		fv, is := view.(FuncView)
+		if !is {
+			return false
+		}
+		_, known := fv.Func(r.para, r.para2)
+		return known
+	}
+	return r.form.kind != kindNone && r.known(view)
 }
 
 // Satisfied 条件是否满足。空条件与占位 "0" 恒真；求不了的条件恒假。
@@ -290,7 +370,8 @@ func (e *Evaluator) Satisfied(view View, id string) bool {
 // Known 条件是否能求值（整支可建且不含求不了的叶子；空条件与占位 "0" 恒真）。
 // 调用方要把「求不了」当「不拦」而不是「不满足」时先问这里——如 NPC 对话行上的
 // 活动函数门（Type 19）：求值时它恒假，不能拿 Satisfied 的结果当「不满足」。
-// 记录类叶子要取值面实现 Records 才求得了，这里不带取值面，不认它可求。
+// 记录类叶子要取值面实现 Records 才求得了，这里不带取值面，不认它可求；函数门
+// 同理（要 FuncView）。
 func (e *Evaluator) Known(id string) bool {
 	if e == nil {
 		return false
@@ -300,7 +381,7 @@ func (e *Evaluator) Known(id string) bool {
 		return true
 	}
 	n := e.compile(id, map[string]bool{})
-	return n != nil && !n.unknown && !n.records
+	return n != nil && !n.unknown && !n.records && !n.funcs
 }
 
 // Desc 条件的说明文案键（condition.ini 的 Desc 列）：拦下时随拒收提示下发
@@ -335,7 +416,7 @@ func (e *Evaluator) Props(id string) []string {
 			return
 		}
 		if n.op == 0 {
-			if n.leaf != nil && n.leaf.typ == "1" && n.leaf.name != "" { // 记录类叶子的 Name 是表名，不是属性
+			if n.leaf != nil && n.leaf.form.kind == kindProp && n.leaf.name != "" { // 记录类叶子的 Name 是表名，不是属性
 				set[n.leaf.name] = true
 			}
 			return
@@ -361,7 +442,8 @@ func (e *Evaluator) Props(id string) []string {
 // 活动函数门，全树带穿戴条件的 5267 件里 5215 件是它）——这种门服务端求不了，
 // 但客户端判不过就不让拖，能收到穿戴上行的都是客户端放行的；再拿 Satisfied
 // 当「不满足」等于把这些件全锁死。与 Satisfied 的差别只在求不了的两处：求不了
-// 的叶子、取不到的玩家属性，在 Satisfied 里恒假，这里恒真。
+// 的叶子、取不到的玩家属性，在 Satisfied 里恒假，这里恒真。函数门一律不在这里拦
+// （客户端判过的门，本服认得的函数也不拿来二次锁）。
 func (e *Evaluator) Blocked(view View, id string) bool {
 	if e == nil || view == nil {
 		return false
@@ -401,6 +483,146 @@ func (n *node) blocked(view View) bool {
 	return false
 }
 
+// Static 静态可达性：不看玩家，只看条件树——求得了的叶子一律当满足，求不了的一律
+// 当不满足。satisfiable 为假＝这个条件在本服没有谁能满足（接取条件是它，任务就永远
+// 出不来）；blockers 是因此卡住的条件号：& 里每一支卡住的都算，| 里要每一支都
+// 卡住才假，这时各支的都给。空条件与占位 "0" 可满足。
+func (e *Evaluator) Static(id string) (satisfiable bool, blockers []string) {
+	if e == nil {
+		return false, nil
+	}
+	id = strings.TrimSpace(id)
+	if id == "" || id == "0" {
+		return true, nil
+	}
+	n := e.compile(id, map[string]bool{})
+	if n == nil {
+		return false, []string{id}
+	}
+	return n.static()
+}
+
+func (n *node) static() (bool, []string) {
+	var blockers []string
+	switch n.op {
+	case 0:
+		if n.always {
+			return true, nil
+		}
+		if n.unknown || n.leaf == nil {
+			return false, []string{n.id}
+		}
+		return true, nil
+	case '&':
+		ok := true
+		for _, kid := range n.kids {
+			if sat, b := kid.static(); !sat {
+				ok = false
+				blockers = append(blockers, b...)
+			}
+		}
+		return ok, blockers
+	case '|':
+		for _, kid := range n.kids {
+			if sat, _ := kid.static(); sat {
+				return true, nil
+			}
+		}
+		for _, kid := range n.kids {
+			_, b := kid.static()
+			blockers = append(blockers, b...)
+		}
+		return false, blockers
+	}
+	return false, nil
+}
+
+// Leaves 条件树里的全部叶子条件号（升序去重）——不看玩家，量化 / 建索引用：
+// 「哪些条件引用了某类叶子」靠它。空条件与占位 "0" 给空；恒真叶子与求不了的
+// 公式号也算叶子（后者的 Leaf / Key 查得到是什么）。
+func (e *Evaluator) Leaves(id string) []string {
+	if e == nil {
+		return nil
+	}
+	id = strings.TrimSpace(id)
+	if id == "" || id == "0" {
+		return nil
+	}
+	n := e.compile(id, map[string]bool{})
+	if n == nil {
+		return []string{id}
+	}
+	return tidyIDs(n.leafIDs())
+}
+
+// leafIDs 树里的叶子条件号。
+func (n *node) leafIDs() []string {
+	switch n.op {
+	case 0:
+		return []string{n.id}
+	case '&', '|':
+		var ids []string
+		for _, kid := range n.kids {
+			ids = append(ids, kid.leafIDs()...)
+		}
+		return ids
+	}
+	return nil
+}
+
+// Explain 条件在这个取值面上没满足的叶子条件号（升序去重；排查用）：& 里每一支
+// 没满足的都列，| 里整支都没满足才列、各支的都给；求不了的叶子也算没满足。条件
+// 本身满足、空条件与占位 "0" 给空。
+func (e *Evaluator) Explain(view View, id string) []string {
+	if e == nil || view == nil {
+		return nil
+	}
+	id = strings.TrimSpace(id)
+	if id == "" || id == "0" {
+		return nil
+	}
+	n := e.compile(id, map[string]bool{})
+	if n == nil {
+		return []string{id}
+	}
+	return tidyIDs(n.explain(view))
+}
+
+func (n *node) explain(view View) []string {
+	switch n.op {
+	case 0:
+		if n.always || n.leaf != nil && n.leaf.eval(view) {
+			return nil
+		}
+		return []string{n.id}
+	case '&':
+		var ids []string
+		for _, kid := range n.kids {
+			ids = append(ids, kid.explain(view)...)
+		}
+		return ids
+	case '|':
+		if n.eval(view) {
+			return nil
+		}
+		var ids []string
+		for _, kid := range n.kids {
+			ids = append(ids, kid.explain(view)...)
+		}
+		return ids
+	}
+	return nil
+}
+
+// tidyIDs 条件号去重升序。
+func tidyIDs(ids []string) []string {
+	if len(ids) == 0 {
+		return nil
+	}
+	slices.Sort(ids)
+	return slices.Compact(ids)
+}
+
 func (n *node) eval(view View) bool {
 	switch n.op {
 	case 0:
@@ -422,16 +644,14 @@ func (n *node) eval(view View) bool {
 	return false
 }
 
-// eval 基础条件。Type 1 玩家属性比较：属性取不到＝不满足。记录类：取值面没实现
-// Records＝不满足。Not=1 时再取反。
+// eval 基础条件。求不了＝不满足，Not 也不翻：取值面没实现这一读法要的接口、本服
+// 不认的函数（Not=1 的「不在场景 X」在认不了场景的取值面上同样不成立）。属性比较
+// 除外——属性取不到按 false 走完再取反（Not=1 的「不是男号」在女号 / 取不到时都
+// 成立，既有口径）。求得了的 Not=1 取反。
 func (r *row) eval(view View) bool {
-	var ok bool
-	if r.typ == "1" {
-		if cur, has := view.Prop(r.name); has {
-			ok = r.compare(cur)
-		}
-	} else {
-		ok = r.evalRecord(view)
+	ok, known := r.satisfied(view)
+	if !known {
+		return false
 	}
 	if r.not == "1" {
 		return !ok
@@ -439,15 +659,51 @@ func (r *row) eval(view View) bool {
 	return ok
 }
 
-// known 在这个取值面上求不求得了：属性比较看属性取不取得到，记录类看取值面
-// 有没有实现 Records。
+// satisfied 不看 Not 的基础条件本体；known=false＝这个取值面上求不了。
+func (r *row) satisfied(view View) (ok, known bool) {
+	switch r.form.kind {
+	case kindProp:
+		cur, has := view.Prop(r.name)
+		return has && r.compare(cur), true
+	case kindFunc:
+		fv, is := view.(FuncView)
+		if !is {
+			return false, false
+		}
+		ok, known = fv.Func(r.para, r.para2)
+		return ok, known
+	case kindDateRange, kindClockRange, kindWeekdayRange:
+		c, is := view.(Clock)
+		if !is {
+			return false, false
+		}
+		return r.inWindow(c.Now()), true
+	default:
+		rec, is := view.(Records)
+		if !is {
+			return false, false
+		}
+		return r.record(rec), true
+	}
+}
+
+// known 在这个取值面上求不求得了：属性比较看属性取不取得到，其余读法看取值面
+// 有没有实现它要的接口。函数门不算（门槛口径不拿它拦）。
 func (r *row) known(view View) bool {
-	if r.typ == "1" {
+	switch r.form.kind {
+	case kindProp:
 		_, has := view.Prop(r.name)
 		return has
+	case kindFunc:
+		return false
+	default:
+		if r.form.kind.isWindow() {
+			_, has := view.(Clock)
+			return has
+		}
+		_, has := view.(Records)
+		return has
 	}
-	_, has := view.(Records)
-	return has
 }
 
 // compare Type 1 的三种比较。
@@ -479,35 +735,7 @@ func (r *row) bounded(v float64) bool {
 	return true
 }
 
-// evalRecord 记录类条件（行形态见包注释）。
-func (r *row) evalRecord(view View) bool {
-	rec, ok := view.(Records)
-	if !ok {
-		return false
-	}
-	switch r.name {
-	case "Task_Completed":
-		done := rec.TaskCompleted(condInt(r.para))
-		if r.min == "0" { // 未交的写法（见包注释）；当成已交的话互斥的几个变体互相等对方交，整族接不到
-			return !done
-		}
-		return done
-	case "Task_Accepted":
-		status, accepted := rec.TaskStatus(condInt(r.para2))
-		if r.typ == "4" { // 行存在；max=-1 是「行不存在」的写法
-			if r.max == "-1" {
-				return !accepted
-			}
-			return accepted
-		}
-		return accepted && r.bounded(float64(status))
-	case "Repute_Record":
-		return r.bounded(float64(rec.Repute(r.para2)))
-	}
-	return false
-}
-
-// condInt 条件行的任务号列；非数字按 0（查不到任何任务）。
+// condInt 条件行的数值列；非数字按 0（查不到任何东西）。
 func condInt(value string) int {
 	n, err := strconv.Atoi(strings.TrimSpace(value))
 	if err != nil {
@@ -532,6 +760,63 @@ func formulaIDs(text string) []string {
 	return strings.FieldsFunc(text, func(r rune) bool { return r < '0' || r > '9' })
 }
 
+// Expr 一段编译过的临时布尔表达式（Evaluator.Compile）。
+type Expr struct {
+	node *node
+	// unknown 表达式里不在装载范围的条件号（升序去重）：那一支恒假。
+	unknown []string
+}
+
+// Compile 编译一段临时布尔表达式（语法同 condition_formula.ini 的 Formula 列：
+// 数字条件号与 & | ( )）——身份主表 ActiveConditions / GetConditions 这类直接写
+// 表达式、没有公式号的地方用。表达式里的条件号要在这个求值器的装载范围里（Load
+// 的 direct 带上它们）：不在的那一支按求不了（恒假、Unknown 列出），不在这里建新树
+// ——装载后求值器只读，多个玩家并发求值。括号不配对、式子没走完返回错误。
+// 同一段原文只编译一次。
+func (e *Evaluator) Compile(expr string) (*Expr, error) {
+	if e == nil {
+		return nil, fmt.Errorf("condrule: 没有求值器")
+	}
+	expr = strings.TrimSpace(expr)
+	e.exprMu.Lock()
+	defer e.exprMu.Unlock()
+	if x, ok := e.exprs[expr]; ok {
+		return x, nil
+	}
+	p := &parser{text: expr, eval: e, stack: map[string]bool{}, lookupOnly: true}
+	n := p.parseOr()
+	p.skip()
+	if n == nil || p.pos != len(p.text) {
+		return nil, fmt.Errorf("condrule: 表达式 %q 语法不对", expr)
+	}
+	x := &Expr{node: n}
+	x.unknown = tidyIDs(n.unknownLeaves())
+	e.exprs[expr] = x
+	return x, nil
+}
+
+// Satisfied 表达式是否满足（求不了的那一支恒假）。
+func (x *Expr) Satisfied(view View) bool { return x != nil && view != nil && x.node.eval(view) }
+
+// Known 表达式里有没有求不了的条件（没有＝这个求值器判得了它的全部）。
+func (x *Expr) Known() bool { return x != nil && !x.node.unknown }
+
+// Unknown 求不了的条件号（升序去重；空＝都求得了）。
+func (x *Expr) Unknown() []string {
+	if x == nil {
+		return nil
+	}
+	return x.unknown
+}
+
+// Explain 表达式在这个取值面上没满足的叶子条件号（口径同 Evaluator.Explain）。
+func (x *Expr) Explain(view View) []string {
+	if x == nil || view == nil {
+		return nil
+	}
+	return tidyIDs(x.node.explain(view))
+}
+
 // parser 公式解析：or := and ('|' and)* ；and := atom ('&' atom)* ；
 // atom := ID | '(' or ')'。& 优先于 |。
 type parser struct {
@@ -539,6 +824,8 @@ type parser struct {
 	pos   int
 	eval  *Evaluator
 	stack map[string]bool
+	// lookupOnly 临时表达式（Compile）：条件号只查已建好的树，不建新树。
+	lookupOnly bool
 }
 
 func (p *parser) skip() {
@@ -556,13 +843,7 @@ func (p *parser) parseOr() *node {
 		}
 		p.pos++
 		if right := p.parseAnd(); right != nil {
-			unknown, records := left.unknown || right.unknown, left.records || right.records
-			if left.op == '|' {
-				left.kids = append(left.kids, right)
-			} else {
-				left = &node{op: '|', kids: []*node{left, right}}
-			}
-			left.unknown, left.records = unknown, records
+			left = p.join('|', left, right)
 		} else {
 			return nil
 		}
@@ -579,18 +860,26 @@ func (p *parser) parseAnd() *node {
 		}
 		p.pos++
 		if right := p.parseAtom(); right != nil {
-			unknown, records := left.unknown || right.unknown, left.records || right.records
-			if left.op == '&' {
-				left.kids = append(left.kids, right)
-			} else {
-				left = &node{op: '&', kids: []*node{left, right}}
-			}
-			left.unknown, left.records = unknown, records
+			left = p.join('&', left, right)
 		} else {
 			return nil
 		}
 	}
 	return nil
+}
+
+// join 把两个同层节点接起来：left 已经是这种组合就直接追加，否则新起一层；
+// 三个「含…」标志取并（新起一层前先留下 left 原来的标志）。
+func (p *parser) join(op byte, left, right *node) *node {
+	flags := *left
+	if left.op != op {
+		left = &node{op: op, kids: []*node{left}}
+	}
+	left.unknown = flags.unknown || right.unknown
+	left.records = flags.records || right.records
+	left.funcs = flags.funcs || right.funcs
+	left.kids = append(left.kids, right)
+	return left
 }
 
 func (p *parser) parseAtom() *node {
@@ -615,17 +904,41 @@ func (p *parser) parseAtom() *node {
 	if p.pos == start {
 		return nil
 	}
-	if n := p.eval.compile(p.text[start:p.pos], p.stack); n != nil {
+	id := p.text[start:p.pos]
+	if p.lookupOnly {
+		if n := p.eval.nodes[id]; n != nil {
+			return detach(n)
+		}
+		return &node{id: id, unknown: true}
+	}
+	if n := p.eval.compile(id, p.stack); n != nil {
 		return detach(n) // 缓存节点交给上层拍平前先拷贝：公式引用公式时不改写被引用者的树
 	}
-	return &node{unknown: true} // 求不了的叶子：恒假（& 里拖垮整支，| 里不碍事）；Known 不认
+	return &node{id: id, unknown: true} // 求不了的叶子：恒假（& 里拖垮整支，| 里不碍事）；Known 不认
 }
 
 // detach 节点的私有拷贝（kids 另拷一份）。compile 给的可能是另一个公式的缓存节点，
-// 而 parseAnd / parseOr 会往 left.kids 追加——不拷贝的话 B = A & x 建树后 A 自己也多出 x
+// 而 join 会往 left.kids 追加——不拷贝的话 B = A & x 建树后 A 自己也多出 x
 // （unknown 标志同样会串）。
 func detach(n *node) *node {
 	d := *n
 	d.kids = append([]*node(nil), n.kids...)
 	return &d
+}
+
+// unknownLeaves 树里求不了的叶子条件号。
+func (n *node) unknownLeaves() []string {
+	switch n.op {
+	case 0:
+		if n.unknown {
+			return []string{n.id}
+		}
+	case '&', '|':
+		var ids []string
+		for _, kid := range n.kids {
+			ids = append(ids, kid.unknownLeaves()...)
+		}
+		return ids
+	}
+	return nil
 }

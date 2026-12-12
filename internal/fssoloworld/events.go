@@ -136,7 +136,8 @@ func (s *Server) firePlayerEntry(pl *Player) int {
 // 经脉开穴与点数重推（jingMaiOnNeiGongChanged）→ 实力重算（syncPowerLevel）→
 // 事件（neiGongEvents）。帧并入调用方的帧序（读条尾段 / 行级增量之后）。
 func (s *Server) neiGongChangedEvents(pl *Player, learned []string) {
-	synced := pl.jingMai.points // 变化前已同步的点数（jingMaiOnNeiGongChanged 才改它）
+	s.condChanged(pl, condNeiGongSources...) // 内功层数类的条件（如「坐忘功 2 层」才能交）
+	synced := pl.jingMai.points              // 变化前已同步的点数（jingMaiOnNeiGongChanged 才改它）
 	s.jingMaiOnNeiGongChanged(pl)
 	s.syncPowerLevel(pl)
 	s.neiGongEvents(pl, learned, synced)
