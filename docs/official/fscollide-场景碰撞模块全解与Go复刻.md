@@ -4,6 +4,11 @@
 > （2014-03-22 构建，VS2003/08 Debug，配 PDB+全符号 map）。
 > Go 复刻：`internal/fscollide`（测试 `go test ./internal/fscollide`，
 > 探针 `go run ./cmd/fscollide-probe -map <地图目录>`）。
+> 部署布局：官方是地图直接在 `Res\map\<地图>\`；本仓部署根把地形铺在
+> `Res\map\ter\<场景>\`（与客户端 `res\map\ter` 同构）。测试缺省读仓内
+> `testdata\map\ter`（夹具不随仓即跳过），`NINEYIN_COLLIDE_ROOT=<Res>\map\ter`
+> 可指到真档；探针 `-sample <Res>\map\ter` 每个类别挑一张装载，加 `-all`
+> 逐张全装。
 > 反汇编工作目录：`tmp_research/fscollide/`（fdis.py 反汇编器 + funcs.json
 > 函数表 + 各函数转储）。
 
@@ -36,7 +41,7 @@ loop:                    （读到 EOF 自然结束）
 ```
 
 未知 id 块被跳过（打印 block unknown）。数据在磁盘的分布
-（`Res/map/<地图>/`）：
+（官方部署 `Res/map/<地图>/`；本仓部署根是 `Res/map/ter/<场景>/`，见文首）：
 
 | 文件 | 块 | 内容 |
 |---|---|---|

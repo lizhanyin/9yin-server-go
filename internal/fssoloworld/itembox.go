@@ -226,22 +226,23 @@ func boxGrantsFit(st *rolestate.RoleState, catalog *itemdata.Catalog, grants []i
 }
 
 // applyBoxGrants 开包发放：道具行逐件 grantItemUnits（预检已过，目录/容量
-// 不会再拒发），入包帧攒进 b——读条结束后排在扣件帧之前下发。特殊行走各自
-// 原生挂点：vip 帧并入 b；修为 / 真气 / 碎银里修为面与真气面（sendFacultyState
-// / jingMaiAccrue）是直发帧的现成口径，沿用其发送时机。
-func (s *Server) applyBoxGrants(pl *Player, grants []itembox.Grant, b *frameBuilder) {
+// 不会再拒发），入包帧攒进 b——读条结束后排在扣件帧之前下发。box 是开的这个
+// 礼盒（箱子号）：里面卡牌道具跟着发的头发图纸按礼盒说明的张数发（cardhair.go）。
+// 特殊行走各自原生挂点：vip 帧并入 b；修为 / 真气 / 碎银里修为面与真气面
+// （sendFacultyState / jingMaiAccrue）是直发帧的现成口径，沿用其发送时机。
+func (s *Server) applyBoxGrants(pl *Player, box string, grants []itembox.Grant, b *frameBuilder) {
 	st := &pl.roleState
 	for _, grant := range grants {
 		switch grant.Kind {
 		case "":
-			s.grantItemUnits(pl, grant.Item, grant.Amount, "item use box", func(row rolestate.BagItem, _ string) {
+			s.grantItemUnitsFrom(pl, grant.Item, grant.Amount, "item use box", func(row rolestate.BagItem, _ string) {
 				push, err := entergen.BagItemPushFrames(row)
 				if err != nil {
 					s.trace("item use box: 物品 %s 入包帧编码失败: %v", grant.Item, err)
 					return
 				}
 				b.frames = append(b.frames, push...)
-			})
+			}, box)
 		case "vip":
 			// 名俊卡同款落点（itemuse.go 的 plan.vip 分支）：续期落账＋改格帧。
 			if _, frames := s.vipApply(pl, rolestate.VipTypeNormal, int32(grant.Amount)); len(frames) > 0 {

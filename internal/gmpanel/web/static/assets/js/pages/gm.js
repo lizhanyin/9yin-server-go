@@ -1014,13 +1014,14 @@
           return true;
         };
         box.append(
-          title("sword", "风物志卡牌", hint("gm card：持有卡牌道具即解锁；一键全收集后可在风物志面板里穿戴")),
+          title("sword", "风物志卡牌", hint("gm card：持有卡牌道具即解锁；一键全收集后可在风物志面板里穿戴；头发和服饰分开的风物志，头发是图纸另给的（穿卡不自动带头）——发卡牌道具（开箱、邮件等拿到卡牌道具的途径同理）会跟着发这个号性别的头发图纸：开礼盒拿到的按礼盒说明的张数，GM 发卡、邮件附件这类发整单")),
           h("div", { class: "frow" }, [h("label", {}, ["卡牌"]),
             act("一键全收集", () => need() && send("gm card " + who() + " grantall"), "btn-primary"),
             act("看收集 / 穿戴", () => need() && send("gm card " + who() + " list")),
             act("重推卡牌表", () => need() && send("gm card " + who() + " push"))]),
           h("div", { class: "frow" }, [h("label", {}, ["卡号"]), cardNo,
             act("发卡牌道具", () => cardNoOk() && send("gm card " + who() + " give " + Number(cardNo.value))),
+            act("只发头发图纸", () => cardNoOk() && send("gm card " + who() + " hair " + Number(cardNo.value))),
             act("穿戴此卡", () => cardNoOk() && send("gm card " + who() + " equip " + Number(cardNo.value))),
             act("脱此卡", () => cardNoOk() && send("gm card " + who() + " unequip " + Number(cardNo.value))),
             act("全脱", () => need() && send("gm card " + who() + " unequip"))]),

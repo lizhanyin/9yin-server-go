@@ -34,8 +34,8 @@ import zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
-REPORT = os.path.join(REPO, "testdata", "share", "drop", "boxgen_report.tsv")
-CONTENTS = os.path.join(REPO, "testdata", "share", "drop", "box_contents.xml")
+REPORT = os.path.join(REPO, "testdata", "ini", "drop", "boxgen_report.tsv")
+CONTENTS = os.path.join(REPO, "testdata", "ini", "drop", "box_contents.xml")
 OUTPUT = os.path.join(HERE, "overrides_distribution.xml")
 HUMAN = os.path.join(HERE, "overrides.xml")
 SKILL = os.path.join(HERE, "overrides_skill.xml")  # 招式族定稿（skill_pack_fill.py）：它接管的箱这里不填

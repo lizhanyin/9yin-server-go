@@ -302,6 +302,7 @@ func (s *Server) grantBagItem(pl *Player, configID string, amount, viewID int) (
 // grantBagItemTraits 入包（词条面可指定版）：traits 由调用方烙好（GM 模板
 // 装备把默认包＋生成词条写进实例）；fill 在推帧前补行数据（装备模板目录
 // 有而物品目录缺的列——60501 族 ItemType/EquipType）。满页 errBagPageFull。
+// 服饰卡牌道具入包时跟着把它的头发图纸发进背包（cardhair.go），图纸行帧接在返回的帧后面。
 func (s *Server) grantBagItemTraits(pl *Player, configID string, amount, viewID int, traits rolestate.ItemTraits, fill func(*rolestate.BagItem)) (rolestate.BagItem, [][]byte, error) {
 	slot := pl.roleState.FreeBagSlot(viewID)
 	if slot == 0 {
@@ -339,6 +340,8 @@ func (s *Server) grantBagItemTraits(pl *Player, configID string, amount, viewID 
 	pl.roleState.BagItems = append(pl.roleState.BagItems, item)
 	s.cardCollectItem(pl, configID) // 风物志：卡牌道具持有即解锁（card.go）
 	s.taskCollectRecount(pl)        // 收集步按背包件数对账（taskobjective.go）
+	// 服饰卡牌道具跟着发它的头发图纸（cardhair.go）：图纸行帧接在这件的行帧后面。
+	push = append(push, s.grantCardHairFrames(pl, configID, amount)...)
 	return item, push, nil
 }
 

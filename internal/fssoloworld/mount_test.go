@@ -168,6 +168,14 @@ func newMountFixture(t *testing.T) (*Server, *Player, *qgFakeTimers) {
 	pl.State, pl.haveRoleState, pl.entryReady = PlOnline, true, true
 	pl.roleState.Sex = 1
 	pl.roleState.Skills = []rolestate.StarterSkill{{ConfigID: "riding_start", Level: 1}}
+	t.Cleanup(func() {
+		// 读条走的是真实定时器（useItemOnce 的 time.AfterFunc）：收尾时清掉还挂着的那一条，
+		// 晚到的定时器到 finishItemUse 里空转。不清的话它的收尾帧会在用例结束约 1 秒后
+		// 发出来，落进当时正开着的帧捕获里（captureFrames / mountCapture 都是进程级观察器）。
+		pl.itemUseMu.Lock()
+		pl.itemUse = nil
+		pl.itemUseMu.Unlock()
+	})
 	if s.mountCatalogOf() == nil {
 		t.Fatal("坐骑目录应从夹具装载")
 	}
@@ -179,7 +187,8 @@ func newMountFixture(t *testing.T) (*Server, *Player, *qgFakeTimers) {
 	return s, pl, timers
 }
 
-// mountCapture 帧捕获（take 取走累积帧；只记本夹具玩家）。
+// mountCapture 帧捕获（take 取走累积帧）。观察器是进程级的：记的是同一进程里任何
+// 服务器发给任何玩家的帧——别的用例漏出来的定时器发的帧也会落进来。
 type mountCapture struct{ out *[][]byte }
 
 func mountCaptureOf(t *testing.T) *mountCapture {

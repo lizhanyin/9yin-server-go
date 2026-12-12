@@ -5,7 +5,9 @@ package itemdata
 // 产物约 36MB/12.5 万行：装载期逐文件一遍扫描建「ConfigID → (文件, 元素
 // 偏移, 长度)」索引后即丢弃文件字节（常驻约 10MB；整表解成 map 要数百
 // MB），同 ID 首行胜出。行属性取用时按偏移回读文件解析——不长期持有文件
-// 句柄，产物重生成期间不被服务端锁住——解析结果进有界缓存。静态包
+// 句柄，产物重生成期间不被服务端锁住——解析结果进有界缓存；回读用到的整档
+// 字节按档留着复用（散文件的大小、修改时间没变就不再读盘，xmlFile.raw；只
+// 留取用过的档，合计不超过产物总大小）。静态包
 // （物品行以 ArtPack/LogicPack/FuncPack… 整型引用的小表）整表入内存。
 //
 // 文件清单取自 path_config.xml（黑金登记表：ID/Type/Path）；静态包文件名
@@ -15,6 +17,7 @@ package itemdata
 import (
 	"bytes"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -63,10 +66,65 @@ type rowPos struct {
 	n    int
 }
 
-// xmlFile 一个模板档（登记表一行）。
+// xmlFile 一个模板档（登记表一行）。整档字节按档留着复用（raw）。
 type xmlFile struct {
 	path string
 	typ  string
+
+	mu    sync.Mutex
+	stamp fileStamp // 最近一次读盘时散文件的大小 / 修改时间
+	data  []byte    // 那一次读到的整档字节（只读；读的不是散文件时为 nil）
+}
+
+// fileStamp 散文件的「大小＋修改时间」：与上次读盘时都相同就当文件没变。
+// ok=false：这个路径上现在没有散文件（读的是层里的内容，或读不到）。
+type fileStamp struct {
+	size int64
+	mod  int64 // 修改时间（UnixNano）
+	ok   bool
+}
+
+// same 两枚印记是不是同一个文件状态。
+func (s fileStamp) same(o fileStamp) bool {
+	return s.ok == o.ok && s.size == o.size && s.mod == o.mod
+}
+
+// readShared 整档读入口（测试缝：数读盘次数）。
+var readShared = res.ReadFileShared
+
+// statLoose 取路径上散文件的大小 / 修改时间；没有散文件返回零值。
+func statLoose(path string) fileStamp {
+	info, err := os.Stat(path)
+	if err != nil || info.IsDir() {
+		return fileStamp{}
+	}
+	return fileStamp{size: info.Size(), mod: info.ModTime().UnixNano(), ok: true}
+}
+
+// raw 整档字节——按偏移回读行的来源。磁盘上的散文件没变（大小、修改时间
+// 都与上次读盘时相同）就复用上次读到的那份：按偏移懒读的代价从「每行读一遍
+// 整档」降到「每个档读一遍」（未命中行缓存的行各留一次 Stat）。散文件改了、
+// 新出现或删掉都照常重读（改完即生效）。读的不是散文件（层里的内容）就不留：
+// 层内容随资源仓 Reload / ResetPathCache 更新。只留字节、不持有文件句柄，
+// 产物在服务运行期间可以原地重写（那之后要重新装载目录，偏移已不对；长度
+// 不变、又落在同一个时钟节拍里的重写从大小 / 修改时间上看不出来）。
+func (f *xmlFile) raw() ([]byte, error) {
+	stamp := statLoose(f.path)
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if stamp.same(f.stamp) && f.data != nil {
+		return f.data, nil
+	}
+	data, err := readShared(f.path)
+	if err != nil {
+		return nil, err
+	}
+	if stamp.ok {
+		f.stamp, f.data = stamp, data
+	} else {
+		f.stamp, f.data = fileStamp{}, nil
+	}
+	return data, nil
 }
 
 // xmlCatalog 构建产物的索引态。
@@ -207,8 +265,8 @@ func (x *xmlCatalog) lookup(id string) (*Definition, bool) {
 	if !ok {
 		return nil, false
 	}
-	// ReadFileShared 返回的可能是资源仓读缓存的内部对象：buf 只被解析、不被改写。
-	raw, err := res.ReadFileShared(pos.file.path)
+	// raw 返回的可能是留存的整档字节或资源仓读缓存的内部对象：buf 只被解析、不被改写。
+	raw, err := pos.file.raw()
 	if err != nil || pos.off < 0 || pos.off+int64(pos.n) > int64(len(raw)) {
 		return nil, false
 	}
@@ -229,7 +287,7 @@ func (x *xmlCatalog) eachByType(typ string, visit func(*Definition)) {
 		if !strings.EqualFold(file.typ, typ) {
 			continue
 		}
-		raw, err := res.ReadFileShared(file.path)
+		raw, err := file.raw()
 		if err != nil {
 			continue
 		}

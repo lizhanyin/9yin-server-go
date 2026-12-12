@@ -4,11 +4,15 @@
 服务端开包配置）。原先的独立工具 `tools/gen_item_boxes` 已并入：`item_boxes.xml` 由本工具直接合成，
 不再起 `go run` 子进程。一次性产出：
 
-- `testdata/share/drop/box_contents.xml` — 固定全发清单（规范大小写）
-- `testdata/share/drop/box_conditional.xml` — 条件分支 / 随机多选一规则表
-- `testdata/share/drop/boxgen_report.tsv` — 全量 15,476 箱逐行还原报告
+- `testdata/ini/drop/box_contents.xml` — 固定全发清单（规范大小写）
+- `testdata/ini/drop/box_conditional.xml` — 条件分支 / 随机多选一规则表
+- `testdata/ini/drop/boxgen_report.tsv` — 全量 15,476 箱逐行还原报告
 - `testdata/lua/item/box/*.lua` + `box_runtime.lua` — 条件/随机开包 Lua 脚本
 - `testdata/ini/Item/item_boxes.xml` — 服务端开包配置（固定清单 + 数据根 `drops_mvp.json` 权重包 + 缺包兜底阶梯；`build` 自动生成，也可单跑 `itemboxes`）
+
+> 2026-12-12 起掉落数据的目录由 `share/drop` 改为 `ini/drop`：产出写到这里，回读（仓内两表与
+> 报告、数据根里的上一版对照表和 `drops_mvp.json`）也只认这里。服务端进程读的是
+> `ini/Item/item_boxes.xml` 和 Lua 脚本，不直接读这个目录。
 
 ---
 
@@ -105,12 +109,12 @@ python -I tools/boxgen/boxgen.py deploy -to E:/Game/9yin/9yin-server-go2/Res --a
 | 块 | 来源 | 规则 |
 |---|---|---|
 | `<Box>` | `box_contents.xml` 的固定全发 | 键小写合并；开出物 ID 按 `ini/Item/*.xml` 模板行规范大小写；数量照录（>999 的大额条目不截断）；箱子互含成环的条目剔除（开了扣 1 件又发回自身，无限刷） |
-| `<Package>` | 数据根 `share/drop/drops_mvp.json` 的权重包 | 只保留被箱类行引用到的（`ini/Item/ItemBox.xml` 的 `DropID` ∪ `CompensateItemRec` 的 ref）；条目 `weight>0`、`min≥1`、`max≥min`、`max≤999`；`ItemBox.xml` 缺席就不按引用过滤并提示 |
+| `<Package>` | 数据根 `ini/drop/drops_mvp.json` 的权重包 | 只保留被箱类行引用到的（`ini/Item/ItemBox.xml` 的 `DropID` ∪ `CompensateItemRec` 的 ref）；条目 `weight>0`、`min≥1`、`max≥min`、`max≤999`；`ItemBox.xml` 缺席就不按引用过滤并提示 |
 | `<Fallback>` | 常量 | 缺包兜底阶梯 4 条（2433 线 `dropFallbackLadder` 原样） |
 
 输出按键排序，同一份源两次生成逐字节一致；XML 头带三份源的 md5。`build` 写完 `box_contents.xml`
 就地合成；`itemboxes` 子命令从现成的 `box_contents.xml` 单做这一步（缺省读
-`<root>/share/drop/box_contents.xml`，写到 `testdata/ini/Item/item_boxes.xml`）。
+`<root>/ini/drop/box_contents.xml`，写到 `testdata/ini/Item/item_boxes.xml`）。
 
 ---
 

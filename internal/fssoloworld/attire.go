@@ -115,6 +115,7 @@ func (s *Server) registerAttire() {
 		return bp.ArtPack, ok && bp.ArtPack > 0
 	})
 	entergen.SetBlendCollectIDs(catalog.IDsForSex)
+	s.cardHairLinks() // 预热图纸 / 礼盒说明里的链接（cardhair.go）：第一次发卡牌道具不现扫字表
 }
 
 // ---- 实例定位与绑定 ----

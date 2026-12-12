@@ -64,8 +64,9 @@ func (c *Catalog) Lookup(configID string) (Entry, bool) {
 
 // Has 报告物品 ID 是否登记在目录里：只查索引，不回读文件、不解析行、不占
 // 行缓存。按 ID 批量过滤（如装备兜底池过全装备目录）必须用它——逐个 Lookup
-// 的工作集一旦超过行缓存上限（defCacheCap），每次未命中都是一次整档重读
-// （部署树 Equipment.xml 9MB × 2.9 万件 ≈ 18s，事件循环整段卡死）。
+// 的工作集一旦超过行缓存上限（defCacheCap），每次未命中都要重新解析行、各查
+// 一次散文件状态（整档字节按档留着复用之前，这里是每次未命中读一遍整档：
+// 部署树 Equipment.xml 9MB × 2.9 万件 ≈ 18s，事件循环整段卡死）。
 // 与 Lookup 的差别只在索引在册但回读失败的行（产物在进程运行期被重写、
 // 读盘出错）：Has 仍算在册。
 func (c *Catalog) Has(configID string) bool {
@@ -100,7 +101,8 @@ func (c *Catalog) Count() int {
 }
 
 // Each 遍历目录全部条目（GM 检索等批处理面）。ini 来源＝全量 map 直出；
-// XML 构建产物来源按索引逐行回读（10 万行级重量面，热路径走 Lookup）。
+// XML 构建产物来源按索引逐行解析——整档字节每个档只读一遍（xmlFile.raw），
+// 但每行都要解析、出一条 Entry（10 万行级仍是重量面，热路径走 Lookup）。
 func (c *Catalog) Each(visit func(Entry)) {
 	if c == nil {
 		return

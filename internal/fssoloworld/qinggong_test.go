@@ -1219,6 +1219,10 @@ func TestYufengChargeTimeout(t *testing.T) {
 // 战斗状态 → 提示 11607，不进冷却。
 func TestYufengFightingGate(t *testing.T) {
 	s, pl := qgFixture(t)
+	// 只验判定面：读条的两个真实定时器（30 毫秒的状态帧、2 秒的蓄力开始）用替身
+	// 接住——用例结束后玩家还在线，30 毫秒那帧会漏进后面的用例。
+	timers := &qgFakeTimers{}
+	timers.install(t)
 	pl.combat.mu.Lock()
 	pl.combat.calmAt = time.Now().Add(10 * time.Second)
 	pl.combat.mu.Unlock()

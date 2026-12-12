@@ -346,6 +346,7 @@ func (e *EchoConsole) gmCommand(nc net.Conn, fields []string) {
 		} else if entry, ok := s.itemCatalogOf().Lookup(configID); ok {
 			viewID = entry.ViewID // 未指定页：落模板行自己的分类页
 		}
+		hair := s.watchCardHairItem(pl, configID) // 服饰卡牌道具跟着发头发图纸（cardhair.go）：回执里报发到哪了
 		item, push, err := s.grantBagItem(pl, configID, amount, viewID)
 		if err != nil {
 			if errors.Is(err, errBagPageFull) {
@@ -359,8 +360,8 @@ func (e *EchoConsole) gmCommand(nc net.Conn, fields []string) {
 			s.sendToClient(pl, f)
 		}
 		s.sendRoleSave(pl)
-		fmt.Fprintf(nc, ">gm item %s: %s x%d → view %d slot %d (0x19+0x18, saved)\r",
-			who, configID, amount, viewID, item.Slot)
+		fmt.Fprintf(nc, ">gm item %s: %s x%d → view %d slot %d (0x19+0x18, saved)%s\r",
+			who, configID, amount, viewID, item.Slot, hair.suffix(pl))
 	case "bag":
 		// gm bag <who>：列背包（分类页行 + 扩展包）；gm bag <who> del <view>
 		// <slot> [count]：删一格，走客户端丢弃同一条扣件链（gmbag.go）。

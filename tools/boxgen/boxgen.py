@@ -11,7 +11,7 @@ drop packs」，是 2433 线合成的 3～4 条药品阶梯，不采信）。客
   text/chineses/stringname.idres 物品显示名
   text/chineses/desc*.idres      物品描述（desc_<cfg> / desc_<cfg>_N 分页）
   share/rule/condition*.ini      条件号语义（@CompensateItemRec 的条件门）
-  share/drop/box_contents.xml    上一版对照表（本工具解不出的箱按「legacy」沿用；数据根里只有旧版 .json 的照读）
+  ini/drop/box_contents.xml      上一版对照表（本工具解不出的箱按「legacy」沿用；数据根里只有旧版 .json 的照读）
 
 还原手法（按优先序）：
   1. 数据分支  @CompensateItemRec 的条件号 → condition.ini 翻成判定；ref 是物品 /
@@ -28,11 +28,11 @@ drop packs」，是 2433 线合成的 3～4 条药品阶梯，不采信）。客
 读得到但都不匹配（如无门派开按门派分支的箱）则不开——不白扣件。
 
 输出（-out 目录，缺省仓内 testdata）：
-  share/drop/box_contents.xml        固定全发清单（item_boxes.xml 的箱内容源）
-  share/drop/box_conditional.xml     条件分支 / 随机箱的规则表（Lua 的生成源，也是人读的还原结论）
+  ini/drop/box_contents.xml          固定全发清单（item_boxes.xml 的箱内容源）
+  ini/drop/box_conditional.xml       条件分支 / 随机箱的规则表（Lua 的生成源，也是人读的还原结论）
   lua/item/box/<箱id>.lua            条件箱的物品脚本（can_use / on_use；共用 box_runtime.lua）
   lua/item/box/box_runtime.lua       共用运行时（tools/boxgen/box_runtime.lua 原样拷贝）
-  share/drop/boxgen_report.tsv       逐箱还原状态（source / 未解析片段），抽样复核用
+  ini/drop/boxgen_report.tsv         逐箱还原状态（source / 未解析片段），抽样复核用
   ini/Item/item_boxes.xml            服务端礼盒内容物配置（固定清单 + drops_mvp.json 权重包 + 缺包兜底
                                      阶梯；internal/itembox 读它。build 自动生成，也可单跑 itemboxes）
 
@@ -66,6 +66,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 DEFAULT_ROOT = r"E:/Game/9yin/9yin-server-go2/Res"
 DEFAULT_OUT = os.path.join(REPO_ROOT, "testdata")
+# 掉落数据在数据根 / 输出根里的目录：箱包两张表、还原报告、上一版对照表、drops_mvp.json
+# （2026-12-12 由 share/drop 改到 ini/drop，与 ini/Drop 的掉落表同目录）。
+DROP_REL = os.path.join("ini", "drop")
 DEFAULT_EXTRA_TEXTS = [r"E:/Workspace/project/game/resources/text/chineses"]
 DEFAULT_OVERRIDES = os.path.join(HERE, "overrides.xml")
 # 分布兜底覆写（distribution_fill.py 生成）：与 overrides.xml 同方言，同键时人工表胜。
@@ -1408,10 +1411,10 @@ def contents_of(root):
 
 
 def load_legacy(root):
-    """上一版对照表 {箱号: [清单条目]}（本工具解不出的箱按它沿用）：先读数据根 share/drop/box_contents.xml，
+    """上一版对照表 {箱号: [清单条目]}（本工具解不出的箱按它沿用）：先读数据根 ini/drop/box_contents.xml，
     只有旧版 box_contents.json 的读它；都没有就是空表，解不动也当空表但留一笔痕。"""
     for ext in ("xml", "json"):
-        path = os.path.join(root, "share", "drop", "box_contents." + ext)
+        path = os.path.join(root, DROP_REL, "box_contents." + ext)
         if not os.path.exists(path):
             continue
         try:
@@ -1456,7 +1459,7 @@ def read_rules(path):
 #
 # 三源合成服务端开包配置（internal/itembox 读它，包头注释就是格式说明）：
 #   <Box>      box_contents.xml 的固定全发——键小写合并，开出物 ID 按模板行规范大小写；
-#   <Package>  数据根 share/drop/drops_mvp.json 的权重包，只保留被箱类行引用到的
+#   <Package>  数据根 ini/drop/drops_mvp.json 的权重包，只保留被箱类行引用到的
 #              （ini/Item/ItemBox.xml 的 DropID ∪ CompensateItemRec 的 ref；ItemBox.xml 缺席就不按引用过滤）；
 #   <Fallback> 缺包兜底阶梯（2433 线 dropFallbackLadder 原样；空表＝未配置的箱拒收）。
 # 条目校验：箱条目物品号非空且数量 ≥1（>999 的大额条目照录，放不放得下由使用链整单容量预检判）；
@@ -1638,7 +1641,7 @@ def item_boxes_xml(fixed, contents_md5, root, extra_packs=None):
     stats["specials"] = sum(1 for v in boxes.values() for e in v if len(e) > 2 and e[2])
 
     # 权重包：只保留被箱类行引用到的（键按序处理，撞键先到者胜）。
-    packs_raw = read_bytes(os.path.join(root, "share", "drop", "drops_mvp.json"))
+    packs_raw = read_bytes(os.path.join(root, DROP_REL, "drops_mvp.json"))
     try:
         packs_doc = json.loads(packs_raw.decode("utf-8-sig"))
     except ValueError as e:
@@ -1690,7 +1693,7 @@ def item_boxes_xml(fixed, contents_md5, root, extra_packs=None):
     stats["items"], stats["missing"] = len(items), missing
 
     out = ['<?xml version="1.0" encoding="utf-8"?>\n',
-           "<!-- 礼盒内容物配置（tools/boxgen/boxgen.py 生成；请勿手改）：share/drop/box_contents.xml\n"
+           "<!-- 礼盒内容物配置（tools/boxgen/boxgen.py 生成；请勿手改）：ini/drop/box_contents.xml\n"
            "     （箱 → 固定全发，tools/boxgen 按客户端 desc 描述还原）+ drops_mvp.json 中被箱类行引用的权重包 +\n"
            "     缺包兜底阶梯。键小写；\n"
            "     箱条目数量照录源表（含 >999 的大额条目），放不放得下由使用链整单容量预检判；\n"
@@ -1938,7 +1941,7 @@ def apply_override(ctx, r, spec):
 def write_outputs(ctx, results, out, write_lua=True, item_boxes_root=None, pack_overrides=None):
     """落盘全部产物；item_boxes_root 给了数据根就顺带重建 ini/Item/item_boxes.xml（None＝不重建）。
     pack_overrides 是取 <Pack> 权重包的那份人工覆写表（None＝tools/boxgen/overrides.xml）。"""
-    drop_dir = os.path.join(out, "share", "drop")
+    drop_dir = os.path.join(out, DROP_REL)
     os.makedirs(drop_dir, exist_ok=True)
     fixed = {r.key: r.fixed for r in results if r.status.startswith("fixed/") and r.fixed}
     conds = {r.key: r for r in results if r.rule is not None}
@@ -2081,7 +2084,7 @@ def cmd_build(args):
 def cmd_itemboxes(args):
     """只做最后一步：手里已有 box_contents.xml（build 会自动做，这里单用）。"""
     out = args.out or os.path.join(DEFAULT_OUT, ITEM_BOXES_REL)
-    path = args.contents or os.path.join(args.root, "share", "drop", "box_contents.xml")
+    path = args.contents or os.path.join(args.root, DROP_REL, "box_contents.xml")
     raw = read_bytes(path)
     try:
         contents = contents_of(ET.fromstring(raw))
@@ -2115,7 +2118,7 @@ def cmd_inspect(args):
 
 
 def load_report_rows(out):
-    path = os.path.join(out, "share", "drop", "boxgen_report.tsv")
+    path = os.path.join(out, DROP_REL, "boxgen_report.tsv")
     if not os.path.isfile(path):
         sys.exit("未找到 %s，请先运行 build 生成报告" % path)
     with open(path, encoding="utf-8-sig") as f:
@@ -2191,8 +2194,8 @@ def cmd_verify(args):
 
     errors = []
     # 1. 核对 box_contents.xml（固定清单）与 box_conditional.xml（各支的发放 / 随机取一）
-    rules = read_rules(os.path.join(out, "share", "drop", "box_conditional.xml"))
-    tables = [("box_contents", read_contents(os.path.join(out, "share", "drop", "box_contents.xml"))),
+    rules = read_rules(os.path.join(out, DROP_REL, "box_conditional.xml"))
+    tables = [("box_contents", read_contents(os.path.join(out, DROP_REL, "box_contents.xml"))),
               ("box_conditional", {box_id: rule["base"] + [g for b in rule["branches"] for g in b["grants"] + b["pick"]]
                                    for box_id, rule in rules.items()})]
     for label, boxes in tables:
@@ -2297,8 +2300,8 @@ def main():
 
     p_ib = sub.add_parser("itemboxes", help="只重建 ini/Item/item_boxes.xml：box_contents.xml + 数据根的 drops_mvp.json / "
                                             "ItemBox.xml（build 会自动做；手里只有现成对照表时单用）")
-    p_ib.add_argument("-root", default=DEFAULT_ROOT, help="数据根（含 share/drop 与 ini/Item）")
-    p_ib.add_argument("-contents", default="", help="箱内容对照 XML（默认 <root>/share/drop/box_contents.xml）")
+    p_ib.add_argument("-root", default=DEFAULT_ROOT, help="数据根（含 ini/drop 与 ini/Item）")
+    p_ib.add_argument("-contents", default="", help="箱内容对照 XML（默认 <root>/ini/drop/box_contents.xml）")
     p_ib.add_argument("-out", default="", help="输出文件（默认 testdata/ini/Item/item_boxes.xml）")
     p_ib.add_argument("-overrides", default=DEFAULT_OVERRIDES, help="人工覆写 XML（取其中的 <Pack> 权重包；Box 的 Fixed/Special 走 build 链路）")
     p_ib.set_defaults(func=cmd_itemboxes)

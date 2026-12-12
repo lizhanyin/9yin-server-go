@@ -1,6 +1,6 @@
 // card_subpage.mjs —— GM 控制台「风物志 / 身份装」子页回归（由 Go 测试 jstest_test.go
 // TestCardSubpageJS 在 Node 可用时调起）：
-//   - 风物志：gm card <who> grantall | list | push；卡号三键 give / equip / unequip <卡号>；
+//   - 风物志：gm card <who> grantall | list | push；卡号四键 give / hair / equip / unequip <卡号>；
 //     全脱不带卡号；卡号空不发；
 //   - 身份装 / 时装：gm fashion <who> grantall | list | push；wear <configID>（首尾空白去掉）；
 //     unequip [槽位属性名]；configID 空不发；
@@ -47,17 +47,17 @@ const click = async (view, label) => {
     eq(w.posted.at(-1), "gm card 岳绮丝 " + cmd, label);
   }
   eq(w.posted.length, before + 3, "三条卡牌命令");
-  // 卡号空：卡号三键都不发
-  for (const label of ["发卡牌道具", "穿戴此卡", "脱此卡"]) await click(view, label);
+  // 卡号空：卡号四键都不发
+  for (const label of ["发卡牌道具", "只发头发图纸", "穿戴此卡", "脱此卡"]) await click(view, label);
   eq(w.posted.length, before + 3, "卡号空不发");
   cardNo.value = "9";
-  for (const [label, cmd] of [["发卡牌道具", "give 9"], ["穿戴此卡", "equip 9"], ["脱此卡", "unequip 9"]]) {
+  for (const [label, cmd] of [["发卡牌道具", "give 9"], ["只发头发图纸", "hair 9"], ["穿戴此卡", "equip 9"], ["脱此卡", "unequip 9"]]) {
     await click(view, label);
     eq(w.posted.at(-1), "gm card 岳绮丝 " + cmd, label);
   }
   await click(view, "全脱");
   eq(w.posted.at(-1), "gm card 岳绮丝 unequip", "全脱不带卡号");
-  eq(w.posted.length, before + 7, "卡牌段共七条命令");
+  eq(w.posted.length, before + 8, "卡牌段共八条命令");
 
   before = w.posted.length;
   for (const [label, cmd] of [["一键全激活", "grantall"], ["看栏位 / 激活", "list"], ["重推时装表", "push"]]) {
@@ -81,7 +81,7 @@ const click = async (view, label) => {
   const bare = await mount("card", makeWorld(), appDir);
   bare.view.find((n) => n.tagName === "INPUT" && n.getAttribute("type") === "number").value = "9";
   byPlaceholder(bare.view, "服装 configID").value = "shaolin01";
-  for (const label of ["一键全收集", "看收集 / 穿戴", "重推卡牌表", "发卡牌道具", "穿戴此卡", "脱此卡", "全脱",
+  for (const label of ["一键全收集", "看收集 / 穿戴", "重推卡牌表", "发卡牌道具", "只发头发图纸", "穿戴此卡", "脱此卡", "全脱",
     "一键全激活", "看栏位 / 激活", "重推时装表", "穿戴此装", "卸下"]) await click(bare.view, label);
   eq(bare.view.textContent.includes("$ gm"), false, "无目标不发命令");
 }

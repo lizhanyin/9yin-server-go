@@ -24,7 +24,7 @@ package gmpanel
 //   - feature_subpage.mjs 新增功能：控制台补全弹层、「定制装备」gm equiptmpl、
 //     「经脉」gm jingmai info / list / reset、「全局参数」gm ratio；
 //   - treasure_subpage.mjs「火浣台」：gm treasure give 发放、window 免格位开窗四键；
-//   - card_subpage.mjs「风物志 / 身份装」：gm card 收集 / 穿脱 / 发卡牌道具、gm fashion
+//   - card_subpage.mjs「风物志 / 身份装」：gm card 收集 / 穿脱 / 发卡牌道具（分开的头发跟着发图纸）/ 只发头发图纸、gm fashion
 //     激活 / 穿脱（卸下拉的槽位属性名）；
 //   - item_mail_subpage.mjs「货币与物品」/「邮件」：物品检索分页表（gm items 静默
 //     全量首屏 / 翻页 / 每页行数 / 选中高亮）、发放行在表格上方（gm item）、邮件

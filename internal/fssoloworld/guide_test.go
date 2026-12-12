@@ -175,6 +175,10 @@ func newGuideTestPlayer(t *testing.T, conn uint32) (*Server, *Player, *guideSink
 	prev := clientSendObserver
 	clientSendObserver = sink.add
 	t.Cleanup(func() { clientSendObserver = prev })
+	// 用例尾巴上起的切图（再战江湖切出新手副本）还在途时，先等它把进场帧发完
+	// 再复原观察器——否则那组帧记到后面的用例头上（drainSceneSwitch，
+	// clonescene_test.go）。
+	t.Cleanup(func() { drainSceneSwitch(pl) })
 	return s, pl, sink
 }
 

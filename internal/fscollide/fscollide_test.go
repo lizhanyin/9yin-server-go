@@ -1,18 +1,28 @@
-// golden 测试：对 BGserverCJ 官方部署的真实碰撞数据全量装载 + 查询自检。
-// 数据根：BGserverCJ\Res\map（存在时才执行，可移植）。
+// golden 测试：对真实碰撞数据全量装载 + 查询自检。
+// 数据根：地图直接在根下（部署根 Res\map\ter，与客户端 res\map\ter 同构）；
+// 缺省取仓内 testdata\map\ter（夹具不随仓，不在即跳过），NINEYIN_COLLIDE_ROOT
+// 可指到任意一棵同构的树（存在时才执行，可移植）。
 package fscollide
 
 import (
+	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/lizhanyin/9yin-server-go/internal/mpq/res"
 )
 
-const mapRoot = `..\..\testdata\map`
+// terRoot 碰撞真档根：缺省仓内 testdata\map\ter，NINEYIN_COLLIDE_ROOT 可指到别处。
+func terRoot() string {
+	if v := strings.TrimSpace(os.Getenv("NINEYIN_COLLIDE_ROOT")); v != "" {
+		return v
+	}
+	return filepath.Join("..", "..", "testdata", "map", "ter")
+}
 
 func mapRootExists() bool {
-	st, err := res.Stat(mapRoot)
+	st, err := res.Stat(terRoot())
 	return err == nil && st.IsDir()
 }
 
@@ -21,16 +31,16 @@ func TestGoldenLoadAllMaps(t *testing.T) {
 	if !mapRootExists() {
 		t.Skip("官方数据目录不存在")
 	}
-	entries, err := res.ReadDir(mapRoot)
+	entries, err := res.ReadDir(terRoot())
 	if err != nil {
 		t.Fatal(err)
 	}
-	loaded := 0
+	loaded, empty := 0, 0
 	for _, e := range entries {
 		if !e.IsDir() {
 			continue
 		}
-		dir := filepath.Join(mapRoot, e.Name())
+		dir := filepath.Join(terRoot(), e.Name())
 		if _, err := res.Stat(filepath.Join(dir, "terrain.ini")); err != nil {
 			continue
 		}
@@ -50,23 +60,43 @@ func TestGoldenLoadAllMaps(t *testing.T) {
 				nz++
 			}
 		}
+		// 全空地图（目录里只有 terrain.ini，如 login08）合法；有 zone 文件却一个
+		// 都没装上才是问题。
 		if nz == 0 {
-			t.Errorf("地图 %s 无任何 zone", e.Name())
+			if hasZoneFiles(dir) {
+				t.Errorf("地图 %s 有 zone 文件却无任何 zone 装上", e.Name())
+			} else {
+				empty++
+			}
 		}
 	}
 	if loaded == 0 {
 		t.Fatal("没有任何地图装载成功")
 	}
-	t.Logf("装载 %d 张地图", loaded)
+	t.Logf("装载 %d 张地图（其中空图 %d 张）", loaded, empty)
 }
 
-// TestGoldenQueries 对 battle\battle_gmp（多层）做抽样查询一致性：
+// hasZoneFiles 报告地图目录里有没有 .ground（有它才谈得上 zone）。
+func hasZoneFiles(dir string) bool {
+	entries, err := res.ReadDir(dir)
+	if err != nil {
+		return false
+	}
+	for _, e := range entries {
+		if strings.HasSuffix(strings.ToLower(e.Name()), ".ground") {
+			return true
+		}
+	}
+	return false
+}
+
+// TestGoldenQueries 对 battle_gmp（多层）做抽样查询一致性：
 // 各查询不应 panic，且常见不变量成立。
 func TestGoldenQueries(t *testing.T) {
 	if !mapRootExists() {
 		t.Skip("官方数据目录不存在")
 	}
-	s, err := LoadScene3D(filepath.Join(mapRoot, `battle\battle_gmp`))
+	s, err := LoadScene3D(filepath.Join(terRoot(), `battle_gmp`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -112,7 +142,7 @@ func TestGoldenWalkFileStructure(t *testing.T) {
 	if !mapRootExists() {
 		t.Skip("官方数据目录不存在")
 	}
-	path := filepath.Join(mapRoot, `battle\battle_gmp\walk\zone_55_57.walk`)
+	path := filepath.Join(terRoot(), `battle_gmp\walk\zone_55_57.walk`)
 	tw, err := LoadTerrainWalkable(path, 512)
 	if err != nil {
 		t.Fatal(err)
@@ -124,7 +154,7 @@ func TestGoldenWalkFileStructure(t *testing.T) {
 		t.Fatal("walk marker / water 缺失")
 	}
 	// 多层文件：floorCount>1 逐层齐备
-	path2 := filepath.Join(mapRoot, `battle\battle_gmp\walk\zone_56_57.walk`)
+	path2 := filepath.Join(terRoot(), `battle_gmp\walk\zone_56_57.walk`)
 	tw2, err := LoadTerrainWalkable(path2, 512)
 	if err != nil {
 		t.Fatal(err)
@@ -140,7 +170,7 @@ func TestGoldenTerrainHeight(t *testing.T) {
 	if !mapRootExists() {
 		t.Skip("官方数据目录不存在")
 	}
-	path := filepath.Join(mapRoot, `battle\battle_gmp\zone_55_57.ground`)
+	path := filepath.Join(terRoot(), `battle_gmp\zone_55_57.ground`)
 	th, err := LoadTerrainHeight(path, 257, 0, 0, 1, 10)
 	if err != nil {
 		t.Fatal(err)
@@ -167,7 +197,7 @@ func TestQuadtreeRoundtripFlag(t *testing.T) {
 	if !mapRootExists() {
 		t.Skip("官方数据目录不存在")
 	}
-	path := filepath.Join(mapRoot, `battle\battle_gmp\zone_55_57.area`)
+	path := filepath.Join(terRoot(), `battle_gmp\zone_55_57.area`)
 	tr, err := LoadTerrainRegion(path, 256, true)
 	if err != nil {
 		t.Fatal(err)
@@ -198,18 +228,18 @@ func TestManagerRoute(t *testing.T) {
 	if !m.Init() {
 		t.Fatal("Init")
 	}
-	a, err := m.CreateSceneCollide(filepath.Join(mapRoot, `battle\battle_gmp`))
+	a, err := m.CreateSceneCollide(filepath.Join(terRoot(), `battle_gmp`))
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, err := m.CreateSceneCollide(filepath.Join(mapRoot, `battle\battle_gmp`))
+	b, err := m.CreateSceneCollide(filepath.Join(terRoot(), `battle_gmp`))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if a != b {
 		t.Fatal("缓存失效")
 	}
-	if _, err := m.CreateSceneCollide(filepath.Join(mapRoot, "不存在的地图")); err == nil {
+	if _, err := m.CreateSceneCollide(filepath.Join(terRoot(), "不存在的地图")); err == nil {
 		t.Fatal("缺 ini 应报错")
 	}
 }
@@ -219,7 +249,7 @@ func TestTraceLineWalkSmoke(t *testing.T) {
 	if !mapRootExists() {
 		t.Skip("官方数据目录不存在")
 	}
-	s, err := LoadScene3D(filepath.Join(mapRoot, `battle\battle_gmp`))
+	s, err := LoadScene3D(filepath.Join(terRoot(), `battle_gmp`))
 	if err != nil {
 		t.Fatal(err)
 	}

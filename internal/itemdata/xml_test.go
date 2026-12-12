@@ -1,8 +1,9 @@
 package itemdata
 
 // xml_test.go 构建产物装载单测：登记表驱动索引、表头行跳过、同 ID 首行
-// 胜出、反转义、分类页缺省/越界归一、静态包联查、文件不被长期占用；以及
-// 对仓库产物 testdata/ini/Item 的实档抽检。
+// 胜出、反转义、分类页缺省/越界归一、静态包联查、文件不被长期占用；整档字节
+// 按档复用（散文件没变不重读，变了 / 删了 / 层内容换了照常重读）；以及对仓库产物
+// testdata/ini/Item 的实档抽检。
 
 import (
 	"os"
@@ -213,5 +214,232 @@ func TestRepositoryProduct(t *testing.T) {
 	}
 	if !strings.HasPrefix(catalog.Source(), "xml:") {
 		t.Errorf("来源 %q", catalog.Source())
+	}
+}
+
+// -- 整档字节按档复用 ----------------------------------------------------------
+
+// fixtureMemoProduct 四行一个档的微型产物：改 b 行的内容不动 a 行的位置；b 行
+// 之后各行的偏移只在 b 行没变长度时才可信（索引是装载时建的）。
+func fixtureMemoProduct(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	writeProduct(t, dir, "path_config.xml", `<Object><Property ID="1" Type="ItemUse" Path="ItemUse.xml"/></Object>`)
+	writeMemoRows(t, dir, "乙", "丙", "戊")
+	return dir
+}
+
+// writeMemoRows 写 ItemUse.xml：a / b / c / d 四行，b / c / d 行的名字由参数给。
+func writeMemoRows(t *testing.T, dir, b, c, d string) {
+	t.Helper()
+	writeProduct(t, dir, "ItemUse.xml", `<Object>
+	<Property ID="a" script="ToolItem" ItemType="1" Name="甲"/>
+	<Property ID="b" script="ToolItem" ItemType="1" Name="`+b+`"/>
+	<Property ID="c" script="ToolItem" ItemType="1" Name="`+c+`"/>
+	<Property ID="d" script="ToolItem" ItemType="1" Name="`+d+`"/>
+</Object>`)
+}
+
+// setMTime 把文件的修改时间定到给定时刻。两次写落在同一个时钟节拍里时修改
+// 时间分不出来（Windows 的系统时间不是连续走的），单测里显式拨开。
+func setMTime(t *testing.T, path string, mod time.Time) {
+	t.Helper()
+	if err := os.Chtimes(path, mod, mod); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// countSharedReads 把整档读入口换成计数的（测试缝）；返回至今读盘次数。
+func countSharedReads(t *testing.T) func() int {
+	t.Helper()
+	reads := 0
+	prev := readShared
+	readShared = func(path string) ([]byte, error) {
+		reads++
+		return res.ReadFileShared(path)
+	}
+	t.Cleanup(func() { readShared = prev })
+	return func() int { return reads }
+}
+
+// memoName 查一行的显示名；查不到给「?」。
+func memoName(catalog *Catalog, id string) string {
+	entry, ok := catalog.Lookup(id)
+	if !ok {
+		return "?"
+	}
+	return entry.Name
+}
+
+// TestXMLEntryBytesMemoLoose 散文件按偏移回读：没变就复用整档字节，变了才重读。
+// 行缓存只有 defCacheCap 格、全表十万行——未命中的行每次都把整档读一遍的话，
+// 全目录遍历是「行数 × 档大小」（12-11 夜 SkillBook.xml 33,312 行 / 11MB，
+// 扫一遍 6 分钟）。
+func TestXMLEntryBytesMemoLoose(t *testing.T) {
+	t0 := time.Unix(1_700_000_000, 0)
+	dir := fixtureMemoProduct(t)
+	path := filepath.Join(dir, "ItemUse.xml")
+	reads := countSharedReads(t)
+	// prime 每一段都重新装一个目录（行缓存是空的，索引偏移与当时的文件对得上），
+	// 文件定在 t0 时刻的状态，再查一次 a 行让整档进缓存（a 行在 b 行之前，b 行
+	// 怎么改都不动它的偏移）。返回目录与这一段的读盘起算点。
+	prime := func() (*Catalog, int) {
+		writeMemoRows(t, dir, "乙", "丙", "戊")
+		setMTime(t, path, t0)
+		catalog, err := LoadXML(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		base := reads()
+		if got := memoName(catalog, "a"); got != "甲" || reads()-base != 1 {
+			t.Fatalf("第一行应读盘一次：名字 %q 读了 %d 次", got, reads()-base)
+		}
+		return catalog, base
+	}
+
+	// 没变：同一档里别的行（都不在行缓存里）不再读盘；按类型流式扫也复用。
+	catalog, base := prime()
+	if b, c := memoName(catalog, "b"), memoName(catalog, "c"); b != "乙" || c != "丙" || reads()-base != 1 {
+		t.Fatalf("散文件没变应复用整档字节：b=%q c=%q 多读了 %d 次", b, c, reads()-base-1)
+	}
+	n := 0
+	catalog.EachByType("ItemUse", func(*Definition) { n++ })
+	if d := memoName(catalog, "d"); n != 4 || d != "戊" || reads()-base != 1 {
+		t.Fatalf("散文件没变，按类型扫与后面的行也应复用：扫到 %d 行、d=%q 多读了 %d 次", n, d, reads()-base-1)
+	}
+
+	// 改了内容、修改时间变了（长度没变）：重读，看到新内容。
+	catalog, base = prime()
+	writeMemoRows(t, dir, "丁", "丙", "戊")
+	setMTime(t, path, t0.Add(500*time.Millisecond)) // 不到 1 秒：修改时间要比到毫秒以内
+	if b := memoName(catalog, "b"); b != "丁" || reads()-base != 2 {
+		t.Fatalf("内容改了应重读：b=%q 多读了 %d 次", b, reads()-base-1)
+	}
+
+	// 修改时间没变、长度变了（b 行短 2 字节）：也重读。
+	catalog, base = prime()
+	writeMemoRows(t, dir, "E", "丙", "戊")
+	setMTime(t, path, t0)
+	if b := memoName(catalog, "b"); b != "E" || reads()-base != 2 {
+		t.Fatalf("长度变了应重读：b=%q 多读了 %d 次", b, reads()-base-1)
+	}
+
+	// 删了：照常去读（读不到），这一行查不到——与不留字节时一样。
+	catalog, base = prime()
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := catalog.Lookup("c"); ok || reads()-base != 2 {
+		t.Fatalf("散文件删了应读不到：ok=%t 多读了 %d 次", ok, reads()-base-1)
+	}
+
+	// 又出现了：读到它，并且从这一份起重新复用。
+	writeMemoRows(t, dir, "乙", "丙", "戊")
+	if c := memoName(catalog, "c"); c != "丙" || reads()-base != 3 {
+		t.Fatalf("散文件又出现应读到它：c=%q 多读了 %d 次", c, reads()-base-1)
+	}
+	if d := memoName(catalog, "d"); d != "戊" || reads()-base != 3 {
+		t.Fatalf("散文件回来之后没变应复用：d=%q 多读了 %d 次", d, reads()-base-1)
+	}
+}
+
+// TestXMLEntryBytesMemoLayer 读的是层里的内容时不留整档字节：层内容随资源仓
+// 重新打开而更新，留了就是旧的；散文件冒出来压过层。
+func TestXMLEntryBytesMemoLayer(t *testing.T) {
+	dir := fixtureMemoProduct(t)
+	t.Cleanup(res.ResetPathCache) // 层文件开着占句柄，临时目录删不掉：先关
+	// 散文件并进第 1 层、删掉散文件。
+	if _, err := res.BuildLayer(dir, res.BuildOptions{Prefix: res.PrefixTest, Prune: true}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "ItemUse.xml")); !os.IsNotExist(err) {
+		t.Fatalf("并层后散文件应已删除：%v", err)
+	}
+	catalog, err := LoadXML(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reads := countSharedReads(t)
+	if a, b := memoName(catalog, "a"), memoName(catalog, "b"); a != "甲" || b != "乙" || reads() != 2 {
+		t.Fatalf("层里的内容每行都重读：a=%q b=%q 读了 %d 次", a, b, reads())
+	}
+
+	// 更高的层换掉这个档（c 行等长改名）：不重新装载目录也能看到——没留旧字节。
+	// （索引里记的行长是装载时的：行变长会被截断、解析不出来，所以都等长替换。）
+	source := t.TempDir()
+	writeMemoRows(t, source, "乙", "丁", "戊")
+	if _, err := res.BuildLayer(dir, res.BuildOptions{Prefix: res.PrefixTest, Source: source}); err != nil {
+		t.Fatal(err)
+	}
+	if c := memoName(catalog, "c"); c != "丁" || reads() != 3 {
+		t.Fatalf("换了更高的层应读到新内容：c=%q 读了 %d 次", c, reads())
+	}
+
+	// 散文件冒出来（d 行改名）：压过层，并且从这一份起开始复用。
+	writeMemoRows(t, dir, "乙", "丁", "己")
+	if d := memoName(catalog, "d"); d != "己" || reads() != 4 {
+		t.Fatalf("散文件应压过层：d=%q 读了 %d 次", d, reads())
+	}
+	n := 0
+	catalog.EachByType("ItemUse", func(*Definition) { n++ })
+	if n != 4 || reads() != 4 {
+		t.Fatalf("散文件在位后按类型扫应复用整档字节：扫到 %d 行、读了 %d 次（应仍是 4）", n, reads())
+	}
+}
+
+// TestRepositoryProductEachReadsEachFileOnce 仓库产物全目录 Each：读盘次数＝用到的档数，
+// 不是行数（行缓存只有 4096 格，十万行扫下来几乎每行都未命中）。产物不在散
+// 文件上（在层里）时不留整档字节，这项不核。
+func TestRepositoryProductEachReadsEachFileOnce(t *testing.T) {
+	dir := filepath.Join("..", "..", "testdata", "ini", "Item")
+	if info, err := res.Stat(filepath.Join(dir, filePathConfig)); err != nil || info.IsDir() {
+		t.Skipf("仓库产物缺席（go run ./tools/datagen item 构建）: %v", err)
+	}
+	catalog, err := LoadXML(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	used := map[*xmlFile]bool{}
+	for _, pos := range catalog.xml.index {
+		used[pos.file] = true
+	}
+	loose := 0
+	for file := range used {
+		if st, err := os.Stat(file.path); err == nil && !st.IsDir() {
+			loose++
+		}
+	}
+	if loose != len(used) {
+		t.Skipf("产物不是散文件（%d/%d 个档在磁盘上），整档字节不留", loose, len(used))
+	}
+	// 先拿同一个档里的两行快查一遍：整档字节没复用的话，全目录 Each 是十几分钟
+	// （每行读一遍整档），按这里报出来，不去跑那个大的。
+	reads := countSharedReads(t)
+	pair := map[*xmlFile][]string{}
+	for id, pos := range catalog.xml.index {
+		if len(pair[pos.file]) < 2 {
+			pair[pos.file] = append(pair[pos.file], id)
+		}
+	}
+	for _, ids := range pair {
+		if len(ids) != 2 {
+			continue
+		}
+		catalog.Lookup(ids[0])
+		catalog.Lookup(ids[1])
+		break
+	}
+	if got := reads(); got != 1 {
+		t.Fatalf("同一个档里的两行应只读盘一次：读了 %d 次——整档字节没复用", got)
+	}
+	rows := 0
+	start := time.Now()
+	catalog.Each(func(Entry) { rows++ })
+	t.Logf("Each %d 行 / %d 个档：读盘 %d 次，%s", rows, len(used), reads(), time.Since(start))
+	if rows != catalog.Count() {
+		t.Errorf("Each 应走完全部条目：%d / %d", rows, catalog.Count())
+	}
+	if got := reads(); got != len(used) {
+		t.Errorf("Each 应每个档只读盘一次：读了 %d 次（档 %d 个、行 %d）", got, len(used), rows)
 	}
 }

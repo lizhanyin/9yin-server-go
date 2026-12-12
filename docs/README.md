@@ -102,6 +102,7 @@
 | [lua64-protocol-dict](client/lua64-protocol-dict.md) | custom 通道字典：710 C2S ID + 184 引擎直连 + 665 S2C handler（custom 数字 ID 通道与表方言无关，仍有效） | 现行参考 |
 | [map-region-are0-rgn1](client/map-region-are0-rgn1.md) | ARE0/RGN1 区域多边形格式逆向（~80%） | 现行参考 |
 | [mpq-resource-system](client/mpq-resource-system.md) | MPQ 资源包与多层资源仓：编号层 `bNNN.rep`（testdata）/ `dataNNN.rep`（正式 Res），散文件 > 高层 > 低层，资源名即数据根相对路径；CLI（`store pack/list/read/unpack/delete`）、层构建与去重、路径式读取入口（`res.ReadFile/Stat/ReadDir/WalkDir/Glob` 替代 `os.*`）及接入规则 | 现行权威 |
+| [客户端资源树生成与裁剪](client/客户端资源树生成与裁剪.md) | 客户端 `.package` 解包树的生成与瘦身：`tools/gen_client_resources.py` 一键（解包 → Lua 解密＋反编译成源码 → 清理 `map\ter`，默认保留碰撞数据）、`tools/clean_client_ter.py`（预演 / 真删 / 保留规则 / 对照旧树自检）、`tools/solve_package_key.py`（索引密钥表缺 ID 时算出该包的循环 XOR 密钥，各域 `--prefix` 表）、新树 / 旧裁剪树 / 测试环境 `Res` 的对应关系、实跑数字与注意事项 | 现行参考 |
 | [text-extract/](client/text-extract/README.md) | GM 客户端（盛大 res1）文本抽取知识库 16 文件 | 冻结快照（再生脚本已不在本仓库） |
 
 ## 六、infra/ —— 工具与基建

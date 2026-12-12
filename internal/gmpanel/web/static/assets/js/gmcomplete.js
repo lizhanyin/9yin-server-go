@@ -73,12 +73,13 @@
       bind: { label: "绑图纸（同 692 校验，重推行与外观）", args: [TEXT("件 uid（UniqueID）"), TEXT("图纸 configID")] },
       unbind: { label: "解绑", args: [TEXT("件 uid（UniqueID）")] },
     })] },
-    { name: "card", usage: "gm card <who> list | grantall | equip <卡号> | unequip [卡号] | give <卡号> | push", desc: "风物志卡牌：看收集 / 一键全收集 / 穿脱 / 发卡牌道具 / 重推记录表", args: [WHO, SUB({
+    { name: "card", usage: "gm card <who> list | grantall | equip <卡号> | unequip [卡号] | give <卡号> | hair <卡号> | push", desc: "风物志卡牌：看收集 / 一键全收集 / 穿脱 / 发卡牌道具（与服饰分开的头发跟着发图纸）/ 只发头发图纸 / 重推记录表", args: [WHO, SUB({
       list: { label: "看收集与穿戴", args: [] },
       grantall: { label: "一键全收集（CardRec 位图重推）", args: [] },
       equip: { label: "穿戴（未收集先收集）", args: [NUM("卡号 ≥ 1", 1)] },
       unequip: { label: "脱（缺省全脱）", args: [OPT(NUM("卡号 ≥ 1", 1))] },
-      give: { label: "发卡牌道具入包（持有即解锁）", args: [NUM("卡号 ≥ 1", 1)] },
+      give: { label: "发卡牌道具入包（持有即解锁；与服饰分开的头发跟着发图纸）", args: [NUM("卡号 ≥ 1", 1)] },
+      hair: { label: "只发头发图纸（与服饰分开的那类卡；按这个号的性别）", args: [NUM("卡号 ≥ 1", 1)] },
       push: { label: "活对象上重建四张记录表", args: [] },
     })] },
     { name: "fashion", usage: "gm fashion <who> list | grantall | wear <configID> | unequip [槽|属性名] | push", desc: "身份装 / 时装：看栏位与激活集 / 一键全激活 / 手工穿脱 / 重推 FashionSuitRec", args: [WHO, SUB({

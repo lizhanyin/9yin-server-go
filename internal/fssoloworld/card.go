@@ -225,11 +225,9 @@ func heldWeaponType(st *rolestate.RoleState) int32 {
 // 披风 → Cloak、腰饰 → Waist、背饰 / 臂饰 / 擂台旗 → CardDecorates（"back:m;Arm:m;Flag:m"）；
 // 面具卡 → MaskCard（三档都在）；坐骑卡不进外观层（骑乘未接）。
 //
-// 风物志的头（「头发」）跟衣走：给出此刻这件衣的那张身体卡在 card_head.ini 里单独
-// 配置了头，就带它的头（CardHead；只在江湖装档，与身体卡同进退）。它是帽位最低的一档
-// （entergen/cosmetic.go）——占帽位的风物志（独立的帽卡 / 模型串自带 Hat 段的卡）不分穿戴
-// 先后都压过它（用户 2026-12-10 晚裁决「帽卡永远压过头」），槽上的真帽 / 图纸帽也照常压过
-// 它（用户 2026-12-11 确认维持）。
+// 风物志里单配的头（card_head.ini）不进外观层：头发和服饰分开的那种，头发是另给的图纸
+// （梳妆阁绑帽，cardhair.go），穿卡不自动带头（用户 2026-12-11 裁决「自动带头收掉」，与官服
+// 19 人样本一致：穿整套卡的人帽位都是各自的真帽）。头表只留给图纸对用（carddata.Head）。
 func cosmeticLayersOf(st *rolestate.RoleState) entergen.CosmeticLayers {
 	layers := entergen.CosmeticLayers{}
 	sex := carddata.Sex(st.Sex)
@@ -245,12 +243,11 @@ func cosmeticLayersOf(st *rolestate.RoleState) entergen.CosmeticLayers {
 	layers.Weapon, layers.WeaponMode, layers.MaskCard = cards.Weapon, cards.WeaponMode, cards.MaskCard
 	if entergen.ShowEquipMode(st) == 0 {
 		layers.Cards, layers.Cloak, layers.Waist, layers.Decorates = cards.Cards, cards.Cloak, cards.Waist, cards.Decorates
-		layers.CardHead = cards.CardHead
 	}
 	return layers
 }
 
-// cardLayersOf 穿戴中卡牌的装饰层（身体四槽 / 武器卡 / 装饰卡 / 跟衣走的风物志头）。
+// cardLayersOf 穿戴中卡牌的装饰层（身体四槽 / 武器卡 / 装饰卡）。
 func cardLayersOf(st *rolestate.RoleState, sex int) entergen.CosmeticLayers {
 	layers := entergen.CosmeticLayers{}
 	catalog := cardCatalogSnapshot()
@@ -260,8 +257,7 @@ func cardLayersOf(st *rolestate.RoleState, sex int) entergen.CosmeticLayers {
 	layers.Cards = map[string]string{}
 	decorates := map[string]string{}
 	held := heldWeaponType(st)
-	clothAt := -1 // 给出此刻这件衣的卡在穿戴表里的下标（后穿者胜）；风物志的头跟它走
-	for i, id := range st.Cards.Equipped {
+	for _, id := range st.Cards.Equipped {
 		card, ok := catalog.Get(id)
 		if !ok {
 			continue
@@ -285,15 +281,8 @@ func cardLayersOf(st *rolestate.RoleState, sex int) entergen.CosmeticLayers {
 				// 坐骑卡走骑乘（180 子令 14，未接）
 			default:
 				layers.Cards[part] = model
-				if part == "Cloth" {
-					clothAt = i
-				}
 			}
 		}
-	}
-	if clothAt >= 0 {
-		// 卡牌层里有帽（占帽位的风物志：独立的帽卡 / 模型串自带 Hat 段的卡）时它轮不到：谁压谁在帧层按档位判（cosmetic.go）
-		layers.CardHead = catalog.Head(st.Cards.Equipped[clothAt], sex)
 	}
 	var segs []string
 	for _, part := range []string{"back", "Arm", "Flag"} {
@@ -939,10 +928,11 @@ func (s *Server) handleCardSkillCast(pl *Player, message entergen.CustomInbound)
 
 // ---- GM ----
 
-// gmCard gm card <who> list | grantall | equip <卡号> | unequip [卡号] | give <卡号> | push：
-// 看收集 / 穿戴、一键全收集、手工穿脱、发卡牌道具、重推四张表。
+// gmCard gm card <who> list | grantall | equip <卡号> | unequip [卡号] | give <卡号> | hair <卡号> | push：
+// 看收集 / 穿戴、一键全收集、手工穿脱、发卡牌道具（与服饰分开的头发跟着发图纸）、只发头发
+// 图纸、重推四张表。
 func (s *Server) gmCard(pl *Player, nc net.Conn, fields []string) {
-	usage := ">usage: gm card <who> list | grantall | equip <卡号> | unequip [卡号] | give <卡号> | push\r"
+	usage := ">usage: gm card <who> list | grantall | equip <卡号> | unequip [卡号] | give <卡号> | hair <卡号> | push\r"
 	if len(fields) < 3 {
 		fmt.Fprint(nc, usage)
 		return
@@ -1040,6 +1030,8 @@ func (s *Server) gmCard(pl *Player, nc net.Conn, fields []string) {
 		if entry, ok := s.itemCatalogOf().Lookup(configID); ok && entry.ViewID >= 1 && entry.ViewID <= 4 {
 			view = entry.ViewID
 		}
+		// 与服饰分开的头发跟着发图纸（入包漏斗里发，cardhair.go）：先记快照，回执里报发到哪了。
+		hair := s.watchCardHair(pl, int32(id))
 		item, push, err := s.grantBagItem(pl, configID, 1, view)
 		if err != nil {
 			fmt.Fprintf(nc, ">gm card give: %s 入包失败：%v\r", configID, err)
@@ -1049,7 +1041,9 @@ func (s *Server) gmCard(pl *Player, nc net.Conn, fields []string) {
 			s.sendToClient(pl, frame)
 		}
 		s.sendRoleSave(pl)
-		fmt.Fprintf(nc, ">gm card give: %s（卡 %d）→ 背包 %d.%d\r", configID, id, item.ViewID, item.Slot)
+		fmt.Fprintf(nc, ">gm card give: %s（卡 %d）→ 背包 %d.%d%s\r", configID, id, item.ViewID, item.Slot, hair.suffix(pl))
+	case "hair":
+		s.gmCardHair(pl, nc, fields)
 	case "push":
 		n := s.repushCardRecords(pl)
 		fmt.Fprintf(nc, ">gm card push: 四张记录表已重建（%d 行）\r", n)

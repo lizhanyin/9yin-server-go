@@ -283,7 +283,7 @@ DropID），礼盒内容物只有 2433 线（`official-2433-b-line`）那份自�
 读部署数据根（两分支共用）→ 数据根 `ini/Item/item_boxes.xml`（仓内先落
 `testdata/` 散文件，验证后并入 `b006.rep` 层；与物品模板档同目录）。服务端经
 资源仓读它（`itembox.Resolve`：`NINEYIN_ITEM_BOXES` 显式覆盖 > 数据根候选，
-`logicclass` 同款），运行时零对 `share/drop` 的依赖。**没有内置回落**：缺档 /
+`logicclass` 同款），运行时零对 `ini/drop`（箱包两表所在目录）的依赖。**没有内置回落**：缺档 /
 解不动 → `Resolve` 返回错误并负面缓存，开包一律拒收——启动期
 `traceItemBoxes` 记一笔，每次使用再留一笔痕。
 
@@ -300,6 +300,10 @@ DropID），礼盒内容物只有 2433 线（`official-2433-b-line`）那份自�
   `tools/boxgen`——`build` 写完对照表就地合成 `ini/Item/item_boxes.xml`，手里只有现成对照表时单跑
   `itemboxes` 子命令（Python 移植，与原 Go 工具的输出逐字节一致）。条件 / 随机箱另出
   `box_conditional.xml` 并生成 `lua/item/box/` 物品脚本（`itembox.go` 见脚本就让位）。
+- **（2026-12-12 订正）掉落数据的目录由 `share/drop` 改到 `ini/drop`**（用户裁决，与 `ini/Drop`
+  的掉落表同目录）：`tools/boxgen` 的两张表与还原报告写到 `ini/drop/`，回读（仓内两表与报告、
+  数据根里的上一版对照表和 `drops_mvp.json`）也只认 `ini/drop/`；本节和文末工具索引里写的
+  `share/drop/…` 均按此理解。服务端进程读的仍是 `ini/Item/item_boxes.xml`，不受影响。
 - 键一律小写（ItemBox 行 ID 1,231 个含大写；box_contents 有 5 个键仅大小写
   不同）；开出物 ID 按模板行规范大小写（244 处，目录查找是精确匹配）。1,296
   种开出物全部在模板档内（207 种只在 ItemBox.xml，是嵌套箱）。
@@ -352,7 +356,7 @@ DropID），礼盒内容物只有 2433 线（`official-2433-b-line`）那份自�
 | 工具 | 用途 |
 |---|---|
 | `tools/itemgen` | 设计态 ini → 黑金格式服务端 XML，审计报告 + `-verify` |
-| `tools/boxgen` | 按客户端描述还原箱包开出物 → `share/drop/box_contents.xml`（固定全发）+ `box_conditional.xml`（条件 / 随机）+ `lua/item/box/` 脚本 + `ini/Item/item_boxes.xml`（礼盒内容物配置：对照 XML + `drops_mvp.json` 权重包 + 兜底阶梯；原独立工具 `gen_item_boxes` 已并入，`itemboxes` 子命令单做这一步）。方言与人工覆写表见 `tools/boxgen/README.md` |
+| `tools/boxgen` | 按客户端描述还原箱包开出物 → `ini/drop/box_contents.xml`（固定全发）+ `box_conditional.xml`（条件 / 随机）+ `lua/item/box/` 脚本 + `ini/Item/item_boxes.xml`（礼盒内容物配置：对照 XML + `drops_mvp.json` 权重包 + 兜底阶梯；原独立工具 `gen_item_boxes` 已并入，`itemboxes` 子命令单做这一步）。方言与人工覆写表见 `tools/boxgen/README.md` |
 | `tools/pcapitem` | 抓包 msg31 取证：以每条 C2S 消息为锚的时间窗，按官服 0x09 属性表解视图行/属性名（`-time0/-time1` 任意窗） |
 
 复跑：

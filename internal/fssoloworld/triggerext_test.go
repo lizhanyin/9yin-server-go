@@ -50,7 +50,9 @@ func TestGuideSkipPrecheckRetry(t *testing.T) {
 	if !strings.Contains(pl.roleState.Letters[0].Appendix, `Config="item_skipsp_001"`) {
 		t.Fatalf("转邮件的附件不对：%+v", pl.roleState.Letters[0])
 	}
-	// 已办过再点：零帧。
+	// 已办过再点：零帧。（先等上一步那次切图把进场帧发完——它那组帧不算这一次
+	// 的；发完的标志是 awaitReady。）
+	waitSwitchReady(t, s, pl)
 	sink.reset()
 	s.clientActivity(pl, guideC2SSkip)
 	if lines := sink.lines(t); len(lines) != 0 {

@@ -314,7 +314,14 @@ func bagRowsFor(entry itemdata.Entry, amount int) int {
 // MaxAmount 入档。先做容量预检：放不下整单则一件不发、返回 false（调用方
 // 据此不扣款——避免「部分入包不收费」）。每条变化的背包行交给 sink（what
 // 是日志前缀）：购销链即时推送，任务奖励链先攒帧、按官服帧序下发。
+// 服饰卡牌道具跟着发它的头发图纸（cardhair.go），图纸行也交给 sink。
 func (s *Server) grantItemUnits(pl *Player, configID string, total int, what string, sink func(rolestate.BagItem, string)) bool {
+	return s.grantItemUnitsFrom(pl, configID, total, what, sink, "")
+}
+
+// grantItemUnitsFrom 同 grantItemUnits；box 是这件东西出自的礼盒（开礼盒的两条路传箱子号，
+// 空＝不是开礼盒得的）——礼盒里的卡牌道具跟着发的头发图纸按礼盒说明写的张数发（cardhair.go）。
+func (s *Server) grantItemUnitsFrom(pl *Player, configID string, total int, what string, sink func(rolestate.BagItem, string), box string) bool {
 	st := &pl.roleState
 	entry, ok := s.itemCatalogOf().Lookup(configID)
 	if !ok {
@@ -380,6 +387,8 @@ func (s *Server) grantItemUnits(pl *Player, configID string, total int, what str
 		sink(item, configID)
 	}
 	s.taskCollectRecount(pl) // 收集步按背包件数对账（taskobjective.go）
+	// 服饰卡牌道具跟着发它的头发图纸（cardhair.go）：出自礼盒的按礼盒说明写的张数发。
+	s.grantCardHair(pl, configID, total, box, sink)
 	return true
 }
 

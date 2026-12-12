@@ -176,8 +176,10 @@ func (s *Server) attachItemBox(pl *Player, box *npcLootBox) {
 }
 
 // grantItemBoxRow 掉落箱的一格入包：装备（分类页 2）带着箱里烙好的词条整行落包，
-// 其余叠堆或开新行。放不下一件不发、返回 false（背包不动）。返回入包帧。
-func (s *Server) grantItemBoxRow(pl *Player, cur rolestate.BagItem) ([][]byte, bool) {
+// 其余叠堆或开新行。放不下一件不发、返回 false（背包不动）。返回入包帧。box 是这个
+// 掉落箱出自的礼盒（箱子号）：里面卡牌道具跟着发的头发图纸按礼盒说明的张数发
+// （cardhair.go）；装备页那条支路卡牌道具走不到（卡牌道具都落第 1 页），不带礼盒号。
+func (s *Server) grantItemBoxRow(pl *Player, cur rolestate.BagItem, box string) ([][]byte, bool) {
 	entry, has := s.itemCatalogOf().Lookup(cur.ConfigID)
 	viewID := cur.ViewID
 	if viewID < 1 || viewID > 4 {
@@ -204,11 +206,11 @@ func (s *Server) grantItemBoxRow(pl *Player, cur rolestate.BagItem) ([][]byte, b
 		return push, err == nil
 	}
 	var frames [][]byte
-	ok := s.grantItemUnits(pl, cur.ConfigID, cur.Amount, "item box pickup", func(row rolestate.BagItem, _ string) {
+	ok := s.grantItemUnitsFrom(pl, cur.ConfigID, cur.Amount, "item box pickup", func(row rolestate.BagItem, _ string) {
 		if push, err := entergen.BagItemPushFrames(row); err == nil {
 			frames = append(frames, push...)
 		}
-	})
+	}, box)
 	return frames, ok
 }
 
@@ -225,13 +227,13 @@ func itemBoxMoneyFrames(pl *Player, delta int64) [][]byte {
 	return frames
 }
 
-// itemBoxTakeRow 一格入包（金钱直接入账）；成帧与是否成功。
-func (s *Server) itemBoxTakeRow(pl *Player, cur rolestate.BagItem) ([][]byte, bool) {
+// itemBoxTakeRow 一格入包（金钱直接入账）；成帧与是否成功。box 同 grantItemBoxRow。
+func (s *Server) itemBoxTakeRow(pl *Player, cur rolestate.BagItem, box string) ([][]byte, bool) {
 	if isMoneyLootItem(s.itemCatalogOf(), cur.ConfigID) {
 		pl.roleState.Money += int64(cur.Amount)
 		return itemBoxMoneyFrames(pl, int64(cur.Amount)), true
 	}
-	return s.grantItemBoxRow(pl, cur)
+	return s.grantItemBoxRow(pl, cur, box)
 }
 
 // pickGotNotice 官服拾取获得提示 m1[2,"8910",configID,amount]。
@@ -265,7 +267,7 @@ func (s *Server) pickItemBox(pl *Player, box *npcLootBox, slot int) {
 	if !exists {
 		return // 空槽静默忽略（客户端全拾倒序循环会扫到已空槽）
 	}
-	bagFrames, ok := s.itemBoxTakeRow(pl, cur)
+	bagFrames, ok := s.itemBoxTakeRow(pl, cur, box.item.configID)
 	if !ok {
 		box.mu.Lock()
 		box.slots[slot] = cur
@@ -330,7 +332,7 @@ func (s *Server) closeItemBox(pl *Player, notify bool) {
 	}
 	frames = append(frames, s.consumeItemBySeq(pl, sess.seq)...)
 	for _, row := range rows {
-		if grant, ok := s.itemBoxTakeRow(pl, row); ok {
+		if grant, ok := s.itemBoxTakeRow(pl, row, sess.configID); ok {
 			frames = append(frames, grant...)
 			if notice := pickGotNotice(row.ConfigID, row.Amount); notice != nil {
 				frames = append(frames, notice)

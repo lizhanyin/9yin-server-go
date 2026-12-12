@@ -81,6 +81,8 @@ func entryFixtureTree(t *testing.T, extra func(root string)) (*Server, *Player, 
 	prevGap := sceneSwitchGap
 	sceneSwitchGap = 5 * time.Millisecond
 	t.Cleanup(func() { sceneSwitchGap = prevGap })
+	// 收尾先等在途的切图把进场帧发完（drainSceneSwitch，clonescene_test.go）。
+	t.Cleanup(func() { drainSceneSwitch(pl) })
 	// 进本读条同步调短（官服 3 秒；读条到点才建实例切图）。
 	prevFlow := cloneFlowDuration
 	cloneFlowDuration = 5 * time.Millisecond

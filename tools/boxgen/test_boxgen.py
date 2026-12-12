@@ -329,17 +329,17 @@ class LegacyTest(TmpDirTest):
 
     def test_json_only(self):
         # 数据根里只有旧版 JSON 对照表的照读
-        self.write("root/share/drop/box_contents.json", json.dumps({"boxes": {"b": [{"item": "x", "min": 1, "max": 2}]}}, ensure_ascii=False))
+        self.write("root/ini/drop/box_contents.json", json.dumps({"boxes": {"b": [{"item": "x", "min": 1, "max": 2}]}}, ensure_ascii=False))
         self.assertEqual(boxgen.load_legacy(self.path("root")), {"b": [{"item": "x", "min": 1, "max": 2}]})
 
     def test_xml_wins(self):
-        self.write("root/share/drop/box_contents.xml",
+        self.write("root/ini/drop/box_contents.xml",
                    ET.tostring(boxgen.contents_doc({"new": grants(("x", 3))}), encoding="unicode"))
-        self.write("root/share/drop/box_contents.json", json.dumps({"boxes": {"old": []}}))
+        self.write("root/ini/drop/box_contents.json", json.dumps({"boxes": {"old": []}}))
         self.assertEqual(boxgen.load_legacy(self.path("root")), {"new": [{"item": "x", "min": 3, "max": 3}]})
 
     def test_corrupt_is_empty_with_warning(self):
-        path = self.write("root/share/drop/box_contents.xml", "<BoxContents><Box id=\"b\"><Item")
+        path = self.write("root/ini/drop/box_contents.xml", "<BoxContents><Box id=\"b\"><Item")
         err = io.StringIO()
         with contextlib.redirect_stderr(err):
             self.assertEqual(boxgen.load_legacy(self.path("root")), {})
@@ -380,7 +380,7 @@ FIXED = {
 }
 ITEM_BOXES_HEAD = (
     '<?xml version="1.0" encoding="utf-8"?>\n'
-    "<!-- 礼盒内容物配置（tools/boxgen/boxgen.py 生成；请勿手改）：share/drop/box_contents.xml\n"
+    "<!-- 礼盒内容物配置（tools/boxgen/boxgen.py 生成；请勿手改）：ini/drop/box_contents.xml\n"
     "     （箱 → 固定全发，tools/boxgen 按客户端 desc 描述还原）+ drops_mvp.json 中被箱类行引用的权重包 +\n"
     "     缺包兜底阶梯。键小写；\n"
     "     箱条目数量照录源表（含 >999 的大额条目），放不放得下由使用链整单容量预检判；\n"
@@ -426,7 +426,7 @@ class ItemBoxesTest(TmpDirTest):
         self.write("root/ini/Item/Tool.xml", TEMPLATES)
         if itembox:
             self.write("root/ini/Item/ItemBox.xml", itembox)
-        self.write("root/share/drop/drops_mvp.json", json.dumps(DROPS, indent=1))
+        self.write("root/ini/drop/drops_mvp.json", json.dumps(DROPS, indent=1))
         return self.path("root")
 
     def test_synthetic(self):
@@ -462,7 +462,7 @@ class ItemBoxesTest(TmpDirTest):
             "    <Item id=\"yaopin_00700\" min=\"1\" max=\"1\" weight=\"5\"/>\n"
             "  </Fallback>\n"
             "</ItemBoxes>\n") % (
-            boxgen.md5(self.read(self.path("root", "share", "drop", "drops_mvp.json"))),
+            boxgen.md5(self.read(self.path("root", "ini", "drop", "drops_mvp.json"))),
             boxgen.md5(self.read(self.path("root", "ini", "Item", "ItemBox.xml")))))
         self.assertEqual({k: stats[k] for k in (
             "boxes", "entries", "dropped", "merged", "packs", "pack_entries", "pack_dropped", "pack_clash",
@@ -494,21 +494,21 @@ class ItemBoxesTest(TmpDirTest):
         root = self.fake_root()
         packs = json.loads(json.dumps(DROPS))
         mutate(packs["packages"])
-        self.write("root/share/drop/drops_mvp.json", json.dumps(packs))
+        self.write("root/ini/drop/drops_mvp.json", json.dumps(packs))
         return root
 
     def test_itemboxes_command(self):
         # 只做最后一步：读现成的 box_contents.xml；缺 id 响亮失败
         root = self.fake_root(itembox=None)
-        table = self.path("root", "share", "drop", "box_contents.xml")
+        table = self.path("root", "ini", "drop", "box_contents.xml")
         out = self.path("out", "ini", "Item", "item_boxes.xml")
-        self.write("root/share/drop/box_contents.xml", ET.tostring(boxgen.contents_doc({"b": grants(("gold", 2))}), encoding="unicode"))
+        self.write("root/ini/drop/box_contents.xml", ET.tostring(boxgen.contents_doc({"b": grants(("gold", 2))}), encoding="unicode"))
         with contextlib.redirect_stdout(io.StringIO()):
             boxgen.cmd_itemboxes(SimpleNamespace(root=root, contents="", out=out))
         text = self.read(out).decode("utf-8")
         self.assertIn('<Box id="b">\n    <Item id="Gold" amount="2"/>\n  </Box>\n', text)
         self.assertIn("box_contents.xml md5=%s" % boxgen.md5(self.read(table)), text)
-        self.write("root/share/drop/box_contents.xml", '<BoxContents><Box><Item item="gold" min="1" max="1"/></Box></BoxContents>')
+        self.write("root/ini/drop/box_contents.xml", '<BoxContents><Box><Item item="gold" min="1" max="1"/></Box></BoxContents>')
         with self.assertRaises(SystemExit):
             boxgen.cmd_itemboxes(SimpleNamespace(root=root, contents="", out=out))
 
@@ -517,7 +517,7 @@ class ItemBoxesTest(TmpDirTest):
         人工权重包合入（绕过引用过滤，同键覆盖 drops_mvp）。"""
         root = self.fake_root(itembox=None)
         out = self.path("out", "ini", "Item", "item_boxes.xml")
-        self.write("root/share/drop/box_contents.xml",
+        self.write("root/ini/drop/box_contents.xml",
                    '<BoxContents><Box id="b"><Item item="gold" min="2" max="2"/>'
                    '<Special kind="money" min="50" max="50"/></Box></BoxContents>')
         ov = self.write("ov.xml", '<Overrides><Pack id="Drop_P" note="n"><Item item="gold" weight="3"/></Pack>'
@@ -530,7 +530,7 @@ class ItemBoxesTest(TmpDirTest):
         # 覆盖 pack_a（drops_mvp 原本两条）
         self.assertIn('<Package id="pack_a">\n    <Item id="Gold" min="1" max="1" weight="1"/>\n  </Package>\n', text)
         # 坏 kind 响亮失败
-        self.write("root/share/drop/box_contents.xml",
+        self.write("root/ini/drop/box_contents.xml",
                    '<BoxContents><Box id="b"><Special kind="gold" min="1" max="1"/></Box></BoxContents>')
         with self.assertRaises(SystemExit):
             boxgen.cmd_itemboxes(SimpleNamespace(root=root, contents="", out=out, overrides=""))
@@ -1038,7 +1038,7 @@ class RepoDataTest(TmpDirTest):
     """仓内 testdata 的真档（不依赖数据根）。"""
 
     def test_contents_table(self):
-        contents = boxgen.read_contents(os.path.join(REPO, "testdata", "share", "drop", "box_contents.xml"))
+        contents = boxgen.read_contents(os.path.join(REPO, "testdata", "ini", "drop", "box_contents.xml"))
         # 6,933 箱 / 18,307 条（描述还原）＋ 2026-12-05 网搜公告定稿 11 箱 / 55 条
         # （47 道具行＋8 特殊行，overrides.xml 人工覆写）＋分布兜底 786 箱 / 2,611 条
         # （overrides_distribution.xml 生成；2026-12-07 让位给招式族 107 箱）＋招式族定稿 1,069 箱 /
@@ -1133,7 +1133,7 @@ class RepoDataTest(TmpDirTest):
         """两张生成表（分布兜底 / 招式族定稿）逐箱等于仓内 box_contents 里拼进去的行、
         顺序也等于全量 build 的产物顺序（道具行在前、特殊行在后）——拼接产物与生成源
         不许漂移；与人工表不重叠。"""
-        contents = boxgen.read_contents(os.path.join(REPO, "testdata", "share", "drop", "box_contents.xml"))
+        contents = boxgen.read_contents(os.path.join(REPO, "testdata", "ini", "drop", "box_contents.xml"))
         human = boxgen.load_overrides(boxgen.DEFAULT_OVERRIDES)
         seen = set()
         for name in ("overrides_distribution.xml", "overrides_skill.xml"):
@@ -1158,7 +1158,7 @@ class RepoDataTest(TmpDirTest):
 class RepoItemBoxesTest(unittest.TestCase):
     def test_regenerated_from_repo_table_matches_committed_file(self):
         """仓内 item_boxes.xml ＝ 仓内 box_contents.xml + 数据根 合成的那份（md5 值随数据根副本与行尾走，不比）。"""
-        raw = boxgen.read_bytes(os.path.join(REPO, "testdata", "share", "drop", "box_contents.xml"))
+        raw = boxgen.read_bytes(os.path.join(REPO, "testdata", "ini", "drop", "box_contents.xml"))
         text, _ = boxgen.item_boxes_xml(
             {key: boxgen.fixed_pairs(entries) for key, entries in boxgen.contents_of(ET.fromstring(raw)).items()}, "0" * 32, DATA_ROOT,
             extra_packs=boxgen.merged_override_packs(boxgen.DEFAULT_OVERRIDES))

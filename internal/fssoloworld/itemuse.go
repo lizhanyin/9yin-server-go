@@ -810,7 +810,7 @@ func (s *Server) applyItemUse(pl *Player, item rolestate.BagItem, def *itemdata.
 		b.prop("CapitalType1", entergen.Int64Value(st.Money))
 	}
 	if len(plan.grants) > 0 {
-		s.applyBoxGrants(pl, plan.grants, b)
+		s.applyBoxGrants(pl, def.ID(), plan.grants, b)
 	}
 	for _, learn := range plan.books {
 		s.applyBookLearn(pl, learn, b)

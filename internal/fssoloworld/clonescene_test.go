@@ -32,6 +32,8 @@ func newCloneFixture(t *testing.T) (*Server, *Player) {
 	prevGap := sceneSwitchGap
 	sceneSwitchGap = 5 * time.Millisecond
 	t.Cleanup(func() { sceneSwitchGap = prevGap })
+	// 收尾先等在途的切图把进场帧发完（见 drainSceneSwitch）。
+	t.Cleanup(func() { drainSceneSwitch(pl) })
 	return s, pl
 }
 
@@ -56,6 +58,30 @@ func waitSwitchQuiet(t *testing.T, s *Server, pl *Player) {
 	if pending := waitSwitchReady(t, s, pl); pending != nil {
 		s.reentryReady(pl, pending)
 	}
+}
+
+// drainSceneSwitch 用例收尾用：等在途的切图把进场帧发完，再把流清掉。用例尾巴上
+// 起的切图（进本 / 回锚点 / 切出新手副本），间隙回调往往已经过了守卫——过了守卫
+// 就一定会发；过了守卫到发完，回调里取进场上下文那一段（waitSwitchReady 注释说的
+// 目录装载也在这一段）实测 3 毫秒到 1.7 秒不等，常比用例尾巴长。不等它，0x0B/0x0D
+// 就漏进后面正跑的用例（clientSendObserver 是进程级的；只清流挡不住已经过了守卫
+// 的回调）。发完的标志是 awaitReady（sceneswitch.go：全部帧发出之后才置）。等到头
+// 还没发完的也把流清掉：还没过守卫的回调见流不是自己就空转。
+func drainSceneSwitch(pl *Player) {
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		pl.sceneSwitchMu.Lock()
+		pending := pl.sceneSwitch
+		done := pending == nil || pending.awaitReady
+		pl.sceneSwitchMu.Unlock()
+		if done {
+			break
+		}
+		time.Sleep(time.Millisecond)
+	}
+	pl.sceneSwitchMu.Lock()
+	pl.sceneSwitch = nil
+	pl.sceneSwitchMu.Unlock()
 }
 
 func TestSceneKeyRoundtrip(t *testing.T) {
