@@ -92,6 +92,7 @@ type dynamicObject struct {
 	spawn npcfeed.Spawn
 	owner uint64 // 生成它的玩家（连接键 persistKey）
 	scene string // 摆放目录名（与 Player.npcScene 同口径）
+	task  bool   // 任务刷怪生成的（taskspawn.go）：参与主动索敌
 }
 
 // dynamicRegistry 运行时对象登记表（零值可用，首条登记时建表）。方法都
@@ -156,6 +157,20 @@ func (r *dynamicRegistry) ownedSpawns(owner uint64, scene string) []npcfeed.Spaw
 	var out []npcfeed.Spawn
 	for id := range r.byOwner[owner] {
 		if d := r.byID[id]; d != nil && d.scene == scene {
+			out = append(out, d.spawn)
+		}
+	}
+	return out
+}
+
+// taskSpawnsOf 玩家在 scene 里的任务怪（taskspawn.go 生成的；木桩 / 踢馆怪 /
+// 脚本对象不在内——它们不参与主动索敌）。
+func (r *dynamicRegistry) taskSpawnsOf(owner uint64, scene string) []npcfeed.Spawn {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var out []npcfeed.Spawn
+	for id := range r.byOwner[owner] {
+		if d := r.byID[id]; d != nil && d.scene == scene && d.task {
 			out = append(out, d.spawn)
 		}
 	}

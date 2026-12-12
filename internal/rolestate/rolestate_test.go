@@ -116,10 +116,22 @@ func TestBuildRoleStateBooks(t *testing.T) {
 		t.Fatalf("非剧本词不得误判： %q", got)
 	}
 	// 属地复活点（ReliveCJ 节表组串；鸡鸣驿=官服男号 ui 键）。
-	if got, ok := ReliveOfScene(`ini\scene\born01_MoHeZhen`); !ok || got != "4,584.97,24.57,298.65,0.6,ui_pos_ReliveCJ100101" {
+	if got, ok := ReliveOfScene(`ini\scene\born01_MoHeZhen`, 4); !ok || got != "4,584.97,24.57,298.65,0.6,ui_pos_ReliveCJ100101" {
 		t.Fatalf("ReliveOfScene(born01) = %q ok=%v", got, ok)
 	}
-	if _, ok := ReliveOfScene(`ini\scene\no_such_scene`); ok {
+	// 首段是出生地的场景号（官服成都串 17,915.753,…,ui_pos_ReliveCJ101702）；
+	// 成都取官服实证的那一节，不是节序最前的写岔节 ReliveCJ101606
+	// （Scene=city05_LuoYang）。
+	if got, ok := ReliveOfScene(`ini\scene\city05`, 17); !ok || got != "17,1351.6,82.5,599.3,6.2,ui_pos_ReliveCJ101702" {
+		t.Fatalf("ReliveOfScene(city05) = %q ok=%v", got, ok)
+	}
+	if got, ok := ReliveOfScene(`ini\scene\born03_YanYuZhuang`, 3); !ok || !strings.HasPrefix(got, "3,511.7,2.4,996.6,1.56,ui_pos_ReliveCJ100301") {
+		t.Fatalf("ReliveOfScene(born03) = %q ok=%v", got, ok)
+	}
+	if _, ok := ReliveOfScene(`ini\scene\born01_MoHeZhen`, -1); ok {
+		t.Fatal("场景号缺席不应拼复活点串")
+	}
+	if _, ok := ReliveOfScene(`ini\scene\no_such_scene`, 4); ok {
 		t.Fatal("未知场景不应有复活点")
 	}
 }
@@ -258,6 +270,7 @@ func TestProgressAndItemDomainRoundTrip(t *testing.T) {
 		t.Fatalf("空进度域应省略: %s", rawFresh)
 	}
 }
+
 // TestCustomizingBinaryRoundTrip 个性配置串字节保真：含 ≥0x80 的二进制串
 // JSON 往返不得被 UTF-8 清洗（旧实现经 encoding/json 把高字节换成
 // U+FFFD，一个字节膨胀成三个，回推客户端后画面配置整体错位——

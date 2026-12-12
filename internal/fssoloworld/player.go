@@ -98,6 +98,10 @@ type Player struct {
 	// taskMovie 在途的任务影像（taskmovie.go；taskMu 保护）：nil＝没有影像。
 	// 影像是一场客户端剧情副本，期间位移上报不收编、自动步不推进。
 	taskMovie *taskMovieState
+	// taskAfter 本段 taskMu 里排下的锁外收尾（触发器 scene goto 的传送；事件循环
+	// 没在跑时才排进来，serialize.go postAfterTaskLock）：npcTaskLocked 解锁后
+	// 同一协程按序执行。taskMu 保护。
+	taskAfter []func()
 	// taskOut 击杀钩子在战斗帧汇里推进任务时的出口（taskobjective.go；
 	// taskMu 保护）：非 nil 时任务帧进这个汇而不是直发线路——官服帧序是
 	// 死亡帧之后才 task_ok，直发会抢在还没冲出去的死亡帧前面。
@@ -119,6 +123,12 @@ type Player struct {
 	wujiRecRows int
 	// tiguan 踢馆进行中的一局（tiguan.go；nil＝不在馆里。只在事件循环上碰）。
 	tiguan *tiguanSession
+	// taskSpawns 任务刷怪的进行态（taskspawn.go；任务号 → 会话，nil＝没有。
+	// 只在事件循环上碰，taskMu 保护）：引导任务杀怪步现生成的怪，步骤过了就撤。
+	taskSpawns map[uint32]*taskSpawnSession
+	// taskSpawnFlushSink 击杀簇里刷怪对账已经排进了哪个任务帧汇的收尾（taskspawn.go；
+	// taskMu 保护）：同一个汇只排一次。
+	taskSpawnFlushSink *frameSink
 	// guidePending 新手引导待选态（guide.go；taskMu 保护）：身在新手副本、
 	// 引导阶段未定且引导链未开始——已锁输入，等客户端 m972 点选（或兜底
 	// 计时到期）。

@@ -141,6 +141,7 @@ func (s *Server) transferPlayer(pl *Player, dest sceneDestination, source string
 		}
 	}
 	s.tiguanAbort(pl)                             // 踢馆这一局作废（撤限时行、属性复位要在 0x0C 之前；tiguan.go）
+	s.taskSpawnAbort(pl)                          // 任务刷怪作废：还活着的怪发移除帧清掉（taskspawn.go）
 	s.sendToClient(pl, entergen.ExitSceneFrame()) // 0x0C
 	s.presenceLeave(pl)                           // 看得到我的客户端拆除我的对象（旧 ident 即将作废）
 	s.sendRoleSave(pl)                            // 2433 切图即存档口径

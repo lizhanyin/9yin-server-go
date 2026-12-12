@@ -501,6 +501,10 @@ func eventArg(event string, args eventbus.VarList, name string) (string, bool) {
 			// 参数是 int32（VarList.String 只认字符串，数值要自己格式化）。
 			return strconv.FormatInt(args.Int64(0), 10), true
 		}
+	case eventOnMovieEnd:
+		if name == "movie" {
+			return strconv.FormatInt(args.Int64(0), 10), true
+		}
 	case eventOnNeiGongPointsChanged:
 		for i, key := range []string{"points", "yin", "yang", "taiji"} {
 			if name == key {

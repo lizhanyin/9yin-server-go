@@ -368,6 +368,8 @@ func (s *Server) timerCheck() {
 	// （combatnpc.go）
 	s.combatTick()
 	s.npcAggroTick()
+	// 任务刷怪：到点刷怪等玩家在触发器里停下、漏记的重刷到点（taskspawn.go）
+	s.taskSpawnTick()
 
 	// 修炼结算（普通内修整分钟推进；faculty.go）+ 内修历练层（100s 步进
 	// 累积/转化）。
@@ -655,6 +657,7 @@ func (s *Server) clearSceneBatch() {
 func (s *Server) playerLeave(p *Player) {
 	s.teamDropOnDisconnect(p) // 队伍静默自散（team.go；官服离线行为未拍）；江湖伙伴在队里的话回回程点
 	s.tiguanDrop(p)           // 踢馆这一局作废（tiguan.go；怪随下面的运行时对象清）
+	s.taskSpawnDrop(p)        // 任务刷怪会话作废（taskspawn.go；怪同下）
 	s.lifeLeaveScene(p)       // 采集 / 钓鱼会话作废（lifegather.go）：到点回调见空会话就空转，不白给采集物
 	s.closeCorpseLootBox(p, false)
 	s.endFightSession(p, "下线") // 脱战计时随之作废；等首击的对手就地脱战（combatcore.go）

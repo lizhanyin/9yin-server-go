@@ -487,7 +487,8 @@ func TestReadyTailTrackRefresh(t *testing.T) {
 
 // TestGuideChoiceSkipOfficialOrder 再战江湖（男号 C2S #94 m972 [5]）：跳过
 // 簇帧序对拍男号 #1612..#1948（NPC 标记、内功/经脉对象帧不在本服建模
-// 内，不计），随后 0x0C 切出副本进鸡鸣驿。
+// 内，不计），随后 0x0C 切出副本进出生地（本用例的号是烟雨庄；男号抓包落
+// 鸡鸣驿）。
 func TestGuideChoiceSkipOfficialOrder(t *testing.T) {
 	s, pl, sink := newGuideTestPlayer(t, 45)
 	guideSwitchGapSoon(t)
@@ -497,27 +498,30 @@ func TestGuideChoiceSkipOfficialOrder(t *testing.T) {
 
 	player := taskTestPlayer
 	want := []string{
-		// 1. 后续任务接取（#1612..#1630）
-		recordRow(0, 1647, 6, 243, 1, 0, 1, "Transbron01A", `""`, "storyinfo_243", 0, "1647_6_Transbron01A"),
-		`11 Accepted row=0 id=1647 status=0 track=1 step=0 accept="" submit="Transbron01A"`,
+		// 1. 后续任务接取（#1612..#1630）。配置 guide_skip 写的是 1647,28111（男号抓包
+		// 是鸡鸣驿那一套），按玩家出生地换发同族任务——本用例的号是 book2 烟雨庄：
+		// 车夫 1645（初入江湖，交予 Transbron03A）、回家 22096（生死一线）。
+		recordRow(0, 1645, 6, 242, 1, 0, 1, "Transbron03A", `""`, "storyinfo_242", 0, "1645_6_Transbron03A"),
+		`11 Accepted row=0 id=1645 status=0 track=1 step=0 accept="" submit="Transbron03A"`,
 		"13 Accepted row=0 c8=1",
-		"m209 9 1647",
+		"m209 9 1645",
 		"m24 " + player + ` 40 "task_accept"`,
-		`m1 1 "9628" "title_1647"`,
+		`m1 1 "9628" "title_1645"`,
 		"m390 5 0",               // 我方方言：接取簇尾补 m390 刷追踪栏（fork 客户端不走 m209[9] 自动追踪链）
 		"13 Accepted row=0 c7=0", // 官服 #1655-#1656：簇尾直写追踪列（任务栏显示靠 0x13 列写）
 		"13 Accepted row=0 c7=1",
-		recordRow(1, 28111, 3, 1086, 1, 0, 1, "event_jmyzyb_001", `"DialogID_1086"`, "interactinfo_1086", 0, "28111_3_event_jmyzyb_001"),
-		`11 Accepted row=1 id=28111 status=0 track=1 step=0 accept="" submit=""`,
+		recordRow(1, 22096, 3, 3124, 1, 0, 1, "event_yyzzyb_001", `"DialogID_3124"`, "interactinfo_3124", 0, "22096_3_event_yyzzyb_001"),
+		`11 Accepted row=1 id=22096 status=0 track=1 step=0 accept="" submit=""`,
 		"13 Accepted row=1 c8=1",
-		"m209 9 28111",
+		"m209 9 22096",
 		"m24 " + player + ` 40 "task_accept"`,
-		`m1 1 "9628" "title_28111"`,
+		`m1 1 "9628" "title_22096"`,
 		"m390 5 0", // 同上：我方接取簇尾方言
 		"13 Accepted row=1 c7=0",
 		"13 Accepted row=1 c7=1",
-		// 2. 复活点 → 鸡鸣驿（#1631）
-		`10 RelivePositon="4,511.7,2.4,996.6,1.56,ui_pos_ReliveCJ100301"`, // book2 出生地烟雨庄（属地复活点节表组串）
+		// 2. 复活点 → 出生地烟雨庄（#1631 同位；男号抓包是鸡鸣驿的
+		// 4,693.908,…——首段是出生地的场景号）
+		`10 RelivePositon="3,511.7,2.4,996.6,1.56,ui_pos_ReliveCJ100301"`,
 		// 3. 引导链逐个置完成位（#1674..#1694）
 		"11 Completed rows=0..41 val=0",
 		"13 Completed row=41 c0=134217728",
@@ -588,10 +592,13 @@ func TestGuideChoiceSkipOfficialOrder(t *testing.T) {
 		"10 PowerLevel=1",
 		"10 YinLevel=1",
 		"10 CanntOperator=0",
-		// 切出新手副本 → 出生地（烟雨庄）
-		"0C",
 	)
-	assertLines(t, withItemSlot(t, pl, want, sink.lines(t)), want, "再战江湖跳过簇")
+	// 切出新手副本 → 出生地（烟雨庄）。传送是触发器 scene goto 行为排的，在行为链
+	// 之后另起（triggerSceneGoto）：等到 0x0C 落地再看帧序——只看到 0x0C 为止，
+	// 它后面是间隙之后的进场簇（另一段）。
+	want = append(want, "0C")
+	guideWaitLine(t, sink, "0C")
+	assertLines(t, withItemSlot(t, pl, guideLinesThrough(sink.lines(t), "0C"), want), want, "再战江湖跳过簇")
 
 	// 状态落点。
 	st := pl.roleState
@@ -603,8 +610,8 @@ func TestGuideChoiceSkipOfficialOrder(t *testing.T) {
 			t.Errorf("引导链 %d 未置完成位", id)
 		}
 	}
-	if !pl.taskAcceptedContains(1647) || !pl.taskAcceptedContains(28111) {
-		t.Errorf("后续任务未接取: accepted=%v", st.TaskAccepted)
+	if !pl.taskAcceptedContains(1645) || !pl.taskAcceptedContains(22096) {
+		t.Errorf("出生地固定发放未接取（book2 烟雨庄：车夫 1645 / 回家 22096）: accepted=%v", st.TaskAccepted)
 	}
 	if st.LiveGrooves != wantGrooves {
 		t.Errorf("历练 = %v, want %v", st.LiveGrooves, wantGrooves)
@@ -673,9 +680,9 @@ func TestGuideChoiceSkipOfficialOrder(t *testing.T) {
 	if n := guideCountCustom(t, frames, 98, []byte{0x5c, 0x03, 0x00, 0x00}); n != len(rolestate.GuideMeridians) {
 		t.Errorf("m98 860 帧数 = %d, want %d", n, len(rolestate.GuideMeridians))
 	}
-	// 入江湖落点 = 出生地（book2 → ChushengCJ000002 烟雨庄：复活点/帮助链/
+	// 入江湖落点 = 出生地（book2 → ChushengCJ000002 烟雨庄：任务 / 复活点 / 帮助链 /
 	// 落位属地化，官服男号抓包的鸡鸣驿只是 book5 个案）。
-	wantRelive := "4,511.7,2.4,996.6,1.56,ui_pos_ReliveCJ100301"
+	wantRelive := "3,511.7,2.4,996.6,1.56,ui_pos_ReliveCJ100301"
 	if st.RelivePositon != wantRelive || st.HelpStepID != "yanyuzhuang_00" || st.Resource != "born03" {
 		t.Errorf("入江湖落点异常: relive=%q help=%q resource=%q", st.RelivePositon, st.HelpStepID, st.Resource)
 	}
@@ -683,17 +690,18 @@ func TestGuideChoiceSkipOfficialOrder(t *testing.T) {
 		t.Errorf("落点 = %v, want ChushengCJ000002 %v", pos, [4]float64{371.67, 23.57, 1058.48, 2.23})
 	}
 
-	// 再点一次再战江湖：已办过，零帧。
+	// 再点一次再战江湖：已办过，零帧。先等切图走到待就绪（进场簇发完）再清帧，
+	// 否则切图的后续帧会记进这一段。
+	guideWaitSwitch(t, s, pl)
+	entry := sink.lines(t)
 	sink.reset()
 	s.clientActivity(pl, guideC2SSkip)
 	assertLines(t, sink.lines(t), nil, "重复点选")
 
 	// 出生地就绪（切图重入）：引导阶段簇随切图流在 0x0B 前下发
 	//（GuideEntryFrames：官服切景序 m705→m414→0x0B），就绪收尾 m390。
-	// sink 不 reset——切图流与重入收尾都在累计里。
-	guideWaitSwitch(t, s, pl)
 	s.clientReady(pl)
-	lines := sink.lines(t)
+	lines := append(entry, sink.lines(t)...)
 	for _, need := range []string{`m414 "gamestep" 5 5`, "10 BornServerGameStep=55", `10 HelpStepID="yanyuzhuang_00"`, "m390 5 0"} {
 		found := false
 		for _, line := range lines {

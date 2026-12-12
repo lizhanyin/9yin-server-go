@@ -18,11 +18,18 @@ package fssoloworld
 //	C2S [972, 5]（再战江湖）   发 player:OnGuideChoice{5}；整簇由触发器 guide_skip 按配置
 //	                          发放（数据根 ini/event/trigger_default.xml，行为见
 //	                          triggerext.go：后续任务接取 → 复活点 → 引导链逐个置完成
-//	                          位 → 奖励 → 学坐忘功 / 十六经脉 / 打坐 → 入江湖解锁），
-//	                          帧序仍是男号 #1612..#1989；触发成功才切出副本进出生地
+//	                          位 → 奖励 → 学坐忘功 / 十六经脉 / 打坐 → 入江湖解锁 →
+//	                          传送出生地），帧序仍是男号 #1612..#1989；触发成功才置阶段
 //	                          → 落位后的就绪收尾发操作模式引导 m704（该线没有
 //	                          剧情演出）
 //	C2S [950, 0, 步骤]        新手帮助步骤链推进：回写 0x10 HelpStepID
+//	初出茅庐线走完             引导链尾 1346 交掉 → 约半秒后发 player:OnGuideFinish → 触发器
+//	                          guide_end 放收尾影像 472 → 影像收尾发 player:OnMovieEnd{472}
+//	                          → 触发器 guide_end_done：按出生地发回家任务 → 车夫任务 →
+//	                          出生地复活点 → scene goto birthplace（guideexit.go）
+//
+// 再战江湖线簇尾的 scene goto birthplace 与初出茅庐线 guide_end_done 的出图是
+// 同一个行为：两条线的「出图那一拍」口径一致。
 //
 // 待选态只认「身在新手副本 + 引导阶段未定 + 引导链未开始」的角色；其余角色
 // 行为不变（链根延时自动接取照旧）。黑幕窗是客户端 lua
@@ -214,7 +221,7 @@ func (s *Server) readyTail(pl *Player) {
 	if !pl.haveRoleState {
 		return
 	}
-	pending, operateGuide := false, false
+	pending, operateGuide, leaving := false, false, false
 	s.npcTaskLocked(pl, func() {
 		inGuide := guideSceneOf(pl)
 		if inGuide && pl.roleState.GameStep == guideStepNone {
@@ -225,7 +232,13 @@ func (s *Server) readyTail(pl *Player) {
 		}
 		pl.guidePending = pending
 		operateGuide = !pending && pl.roleState.GameStep == guideStepSkip && !pl.roleState.OperateGuideShown
+		// 引导已办结却还在新手副本里（收尾影像没放完就断了线 / 上一回出图没成）：
+		// 补发 OnGuideFinish，收尾链（guideexit.go）重走一遍——行为都幂等。
+		leaving = guideLeaveDue(pl)
 	})
+	if leaving {
+		s.guideEndSchedule(pl)
+	}
 	if !pending {
 		if operateGuide {
 			s.npcTaskLocked(pl, func() { s.npcOperateModeGuide(pl, "再战江湖落位") })
@@ -356,15 +369,14 @@ func (s *Server) guideBirthplace(pl *Player) rolestate.Birthplace {
 const guideSkipID = "guide_skip"
 
 // guideSkip 再战江湖：发 player:OnGuideChoice{5}，簇由触发器 guide_skip 按配置
-// 发放（任务接取 → 复活点 → 完成位 → 奖励 → 坐忘功 / 经脉 / 打坐 → 入江湖）；
-// 触发器触发成功才置阶段、存档、切出新手副本进出生地。预检没过（背包邮箱都
-// 满…）或触发器没登记 → 不置位、不切图，留痕，玩家可再点（黑幕窗关了就
-// gm guide <who> skip）。
+// 发放（任务接取 → 复活点 → 完成位 → 奖励 → 坐忘功 / 经脉 / 打坐 → 入江湖 →
+// scene goto birthplace 切出新手副本进出生地）；触发器触发成功才置阶段。预检
+// 没过（背包邮箱都满…）或触发器没登记 → 不置位，留痕，玩家可再点（黑幕窗关了
+// 就 gm guide <who> skip）。
 func (s *Server) guideSkip(pl *Player) {
 	if !pl.haveRoleState {
 		return
 	}
-	place := s.guideBirthplace(pl)
 	done := false
 	s.npcTaskLocked(pl, func() {
 		switch {
@@ -374,12 +386,14 @@ func (s *Server) guideSkip(pl *Player) {
 			s.trace("npc task guide: 再战江湖未受理（不在待选态）client=%d step=%d 引导进度 %d 条",
 				pl.Conn1, pl.roleState.GameStep, len(pl.roleState.TaskTracks))
 		default:
-			// 整簇在同一把 taskMu 里走完（行为里的任务接取 / 完成位也要这把锁）。
+			// 整簇在同一把 taskMu 里走完（行为里的任务接取 / 完成位也要这把锁）；
+			// 簇尾的传送排在这段之后（triggerSceneGoto）。
 			report := s.firePlayerEventReported(pl, eventOnGuideChoice, eventbus.VarList{int32(guideStepSkip)})
 			switch {
 			case report.fired(guideSkipID):
 				pl.roleState.GameStep, pl.guidePending = guideStepSkip, false
 				done = true
+				s.trace("npc task guide: 再战江湖 client=%d → 出生地 %s", pl.Conn1, s.guideBirthplace(pl).Section)
 			case !report.attempted(guideSkipID):
 				s.trace("npc task guide: 触发器 %s 未登记，再战江湖未办（检查 ini/event/trigger_default.xml）client=%d",
 					guideSkipID, pl.Conn1)
@@ -388,15 +402,8 @@ func (s *Server) guideSkip(pl *Player) {
 			}
 		}
 	})
-	if !done {
-		return
-	}
-	s.trace("npc task guide: 再战江湖 client=%d → 出生地 %s", pl.Conn1, place.Section)
-	s.sendRoleSave(pl)
-	dest := sceneDestination{Config: place.Scene, Resource: place.Resource}
-	dest.Position = place.Position
-	if err := s.transferPlayer(pl, dest, "guide skip"); err != nil {
-		s.trace("npc task guide: 切出新手副本失败 client=%d: %v", pl.Conn1, err)
+	if done {
+		s.sendRoleSave(pl)
 	}
 }
 
@@ -557,11 +564,20 @@ func (s *Server) handleHelpStep(pl *Player, message entergen.CustomInbound) {
 	s.sendRoleSave(pl)
 }
 
-// gmGuideCommand gm guide 子命令：gm guide <who> <start|skip>——不等客户端
-// 黑幕窗，直接走初出茅庐 / 再战江湖（真机联调入口）。
+// gmGuideCommand gm guide 子命令：gm guide <who> <start|skip|end>——不等客户端
+// 黑幕窗，直接走初出茅庐 / 再战江湖（真机联调入口）；end 把引导办结的收尾链
+// 当场走一遍。
 func (s *Server) gmGuideCommand(nc net.Conn, pl *Player, who string, fields []string) {
 	if len(fields) < 3 {
-		fmt.Fprint(nc, ">usage: gm guide <who> <start|skip> (start=初出茅庐进引导 skip=再战江湖跳过；需在新手副本待选态)\r")
+		fmt.Fprint(nc, ">usage: gm guide <who> <start|skip|end> (start=初出茅庐进引导 skip=再战江湖跳过，需在新手副本待选态；end=办结引导并当场走收尾链，需在新手副本)\r")
+		return
+	}
+	if fields[2] == "end" {
+		if !s.gmGuideEnd(pl) {
+			fmt.Fprintf(nc, ">gm guide %s: not in guide scene (scene=%s)\r", who, pl.roleState.Resource)
+			return
+		}
+		fmt.Fprintf(nc, ">gm guide %s: end (办结引导 → 收尾链：收尾影像 → 回家任务/车夫任务 → 切出生地；有影像在播则先收掉它)\r", who)
 		return
 	}
 	var step int
@@ -570,9 +586,9 @@ func (s *Server) gmGuideCommand(nc net.Conn, pl *Player, who string, fields []st
 	case "start":
 		step, effect = guideStepSingle, "解锁 → 1s 后接取引导链根"
 	case "skip":
-		step, effect = guideStepSkip, "跳过簇 → 鸡鸣驿"
+		step, effect = guideStepSkip, "跳过簇 → 出生地"
 	default:
-		fmt.Fprintf(nc, ">gm guide: unknown action %q (start|skip)\r", fields[2])
+		fmt.Fprintf(nc, ">gm guide: unknown action %q (start|skip|end)\r", fields[2])
 		return
 	}
 	pending := false
@@ -584,4 +600,23 @@ func (s *Server) gmGuideCommand(nc net.Conn, pl *Player, who string, fields []st
 	}
 	s.guideChoose(pl, step)
 	fmt.Fprintf(nc, ">gm guide %s: %s (%s)\r", who, fields[2], effect)
+}
+
+// gmGuideEnd gm guide end：不等那半秒，把引导办结的收尾链当场往下推——按已办结
+// 处理（引导没做完也照办）。每敲一次推进一步：有影像在播就收掉它（它照发自己的
+// player:OnMovieEnd，后续配置接着走），没有就发 player:OnGuideFinish。收尾影像
+// 卡住（客户端不报 m806）敲一次即收掉。返回是否身在新手副本。
+func (s *Server) gmGuideEnd(pl *Player) bool {
+	if !pl.haveRoleState || !guideSceneOf(pl) {
+		return false
+	}
+	s.npcTaskLocked(pl, func() {
+		pl.roleState.GuideFinished = true
+		if pl.taskMovie != nil {
+			s.npcTaskMovieEnd(pl, "gm guide end")
+			return
+		}
+		s.firePlayerEvent(pl, eventOnGuideFinish, nil)
+	})
+	return true
 }

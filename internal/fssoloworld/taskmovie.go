@@ -18,6 +18,12 @@ package fssoloworld
 //	  T+1.1    m98 145 → 视口 NPC 物化帧重发
 //	  影像结束  C2S m806 [影像号] → CantBeAttack=0 → CantMove=0 → m107
 //	            →（初出茅庐线首场）操作模式引导 m704
+//	            → 发 player:OnMovieEnd {影像号}（后续给任务 / 复活点 / 传送写在触发器
+//	              配置里；引导收尾影像 472 之后接的就是出新手副本那一簇）
+//
+// 流程影像（不挂任务；触发器 movie play，triggerext.go）同一套在途态与收尾：m8 →
+// m104 [玩家, 影像号, 0]（官服收尾影像 472 的形），结束后照发 player:OnMovieEnd
+// ——「放完影像再给任务」的后续全在触发器配置里（guide_end / guide_end_done）。
 //
 // 本服差异：接取时不冻结（客户端不上报结束也不会把玩家卡住；影像期间的
 // 位移上报不收编，等价于官服冻结时的服务端口径）；影像在途态有超时兜底，
@@ -36,6 +42,7 @@ import (
 	"time"
 
 	"github.com/lizhanyin/9yin-server-go/internal/entergen"
+	"github.com/lizhanyin/9yin-server-go/internal/eventbus"
 	"github.com/lizhanyin/9yin-server-go/internal/npcfeed"
 	"github.com/lizhanyin/9yin-server-go/internal/taskdata"
 )
@@ -113,20 +120,49 @@ func (s *Server) npcTaskStartMovie(pl *Player, task taskdata.Task) {
 			s.npcTaskMovieRepush(pl, task.AcceptMovie)
 		})
 	}
-	// 定时器协程上不碰玩家状态：投回事件循环（serialize.go）。
+	s.npcTaskMovieArmTimeout(pl, task.AcceptMovie)
+}
+
+// npcTaskMovieArmTimeout 影像在途态的超时兜底：到点影像还是这一场就自动收尾。
+// 定时器协程上不碰玩家状态：投回事件循环（serialize.go）。调用方持 taskMu、
+// 刚置好 pl.taskMovie。
+func (s *Server) npcTaskMovieArmTimeout(pl *Player, movie int) {
 	time.AfterFunc(npcTaskMovieTimeout, func() {
 		s.onEventLoop(func() {
 			if pl.State != PlOnline {
 				return
 			}
 			s.npcTaskLocked(pl, func() {
-				if st := pl.taskMovie; st != nil && st.movie == task.AcceptMovie && time.Since(st.started) >= npcTaskMovieTimeout {
-					s.trace("npc task movie: 任务 %d 影像 %d 超时未收到结束上报，自动收尾 client=%d", task.ID, task.AcceptMovie, pl.Conn1)
-					s.npcTaskMovieEnd(pl, "超时")
+				st := pl.taskMovie
+				if st == nil || st.movie != movie || time.Since(st.started) < npcTaskMovieTimeout {
+					return
 				}
+				s.trace("npc task movie: 影像 %d 超时未收到结束上报，自动收尾 client=%d", movie, pl.Conn1)
+				s.npcTaskMovieEnd(pl, "超时")
 			})
 		})
 	})
+}
+
+// npcTaskMoviePlay 起一场流程影像（不挂任务；触发器 movie play，triggerext.go）：
+// 置在途态，m8 → m104 [玩家, 影像号, 0]，排超时兜底；收尾同任务影像
+// （npcTaskMovieEnd：标志复位两帧 + m107 → player:OnMovieEnd）。不重发视口 NPC
+// ——官服收尾影像 472（MovieMode=0，不出场景）之后没有重发。调用方持 taskMu、
+// 已保证此刻没有影像在播。
+func (s *Server) npcTaskMoviePlay(pl *Player, movie int) {
+	pl.taskMovie = &taskMovieState{movie: movie, started: time.Now()}
+	if closeTalk, err := entergen.TalkCloseFrame(); err == nil {
+		s.sendToClient(pl, closeTalk)
+	}
+	frame, err := entergen.TaskMoviePlayFrame(pl.entergenIdentity(), movie)
+	if err != nil {
+		s.trace("npc task movie: 影像帧编码失败 %d: %v", movie, err)
+		pl.taskMovie = nil
+		return
+	}
+	s.sendToClient(pl, frame)
+	s.trace("npc task movie: 影像 %d 开始 client=%d", movie, pl.Conn1)
+	s.npcTaskMovieArmTimeout(pl, movie)
 }
 
 // npcTaskMovieRepush 影像开始后重发视口 NPC 的物化帧：客户端进副本会清掉
@@ -175,8 +211,9 @@ func (s *Server) npcTaskMovieRepush(pl *Player, movie int) {
 }
 
 // npcTaskMovieEnd 影像收尾：清在途态，标志复位两帧 + m107，接上被压后的
-// 自动步；初出茅庐线的首场影像（开场剧情演出）在这里发操作模式引导。调用
-// 方持 taskMu。
+// 自动步；初出茅庐线的首场影像（开场剧情演出）在这里发操作模式引导。末了发
+// player:OnMovieEnd {影像号}——「放完影像再给任务 / 设复活点 / 传送」的后续写在
+// 触发器配置里（triggerext.go）。调用方持 taskMu。
 func (s *Server) npcTaskMovieEnd(pl *Player, how string) {
 	st := pl.taskMovie
 	if st == nil {
@@ -201,6 +238,7 @@ func (s *Server) npcTaskMovieEnd(pl *Player, how string) {
 	if st.resumeTask != 0 {
 		s.npcTaskAutoSteps(pl, st.resumeTask)
 	}
+	s.firePlayerEvent(pl, eventOnMovieEnd, eventbus.VarList{int32(st.movie)})
 }
 
 // handleMovieMsg C2S 影像消息：m806 [影像号] 影像结束 → 收尾簇；m805 将结束

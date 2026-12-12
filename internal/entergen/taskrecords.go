@@ -230,6 +230,13 @@ func TaskAcceptMovieFrame(movie int) ([]byte, error) {
 	return CustomMessageFrame(104, CustomObject(0, 0), CustomInt(int32(movie)), CustomInt(4))
 }
 
+// TaskMoviePlayFrame 流程影像 m104 [玩家, 影像号, 0]（不挂任务的影像，与接取
+// 影像同消息不同形；官服完整引导-女 #12560：引导链尾 1346 交掉约半秒后、m8
+// 之后下发影像 472，客户端 m806 回报结束）。
+func TaskMoviePlayFrame(player Identity, movie int) ([]byte, error) {
+	return CustomMessageFrame(104, CustomObject(player.ObjectID, player.OwnerID), CustomInt(int32(movie)), CustomInt(0))
+}
+
 // TaskStepOkActionFrame 一步完成动作 m24 [玩家, 40, "task_ok"]（m18/提交窗
 // 参数/m8 的收尾由调用方按场景拼）。
 func TaskStepOkActionFrame(player Identity) ([]byte, error) {

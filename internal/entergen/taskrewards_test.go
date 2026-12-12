@@ -26,6 +26,7 @@ const (
 	officialItemList1    = "1e030002010000000208000000061c00000031303031322c626f6f6b5f71696e67676f6e675f375f66632c317c00"                               // #6848
 	officialItemList2    = "1e030002010000000208000000062b00000031303031322c6164646974656d5f303031312c317c31303031322c626f785f63646a685f3030312c317c00" // #12512
 	officialMovieEnd     = "1e0100026b000000"                                                                                                           // #1791
+	officialMoviePlay    = "1e0400026800000008f30000352a10000002d80100000200000000"                                                                     // #12560
 )
 
 func TestTaskRewardFramesMatchOfficial(t *testing.T) {
@@ -71,4 +72,8 @@ func TestTaskRewardFramesMatchOfficial(t *testing.T) {
 	assertFrame(t, frame, err, officialFlagMove, "CantMove=1（#2440）")
 	frame, err = TaskMovieEndFrame()
 	assertFrame(t, frame, err, officialMovieEnd, "影像结束应答 m107（#1791）")
+	// 流程影像（831.365s，1346 交掉约半秒后）：m104 [玩家, 472, 0]——与接取影像
+	// m104 [0/0, 影像号, 4] 同消息不同形。
+	frame, err = TaskMoviePlayFrame(officialPlayer, 472)
+	assertFrame(t, frame, err, officialMoviePlay, "流程影像 m104 玩家/472/0（#12560）")
 }

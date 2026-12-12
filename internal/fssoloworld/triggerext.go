@@ -2,13 +2,15 @@ package fssoloworld
 
 // triggerext.go 触发器扩展行为（2026-12-01）：再战江湖整簇从 guide.go 的
 // 写死流程搬成「事件 → 触发器配置 → 行为链」。guide.go 只留流程（待选校验 →
-// 发 player:OnGuideChoice{step} → 看回传报告 → 置阶段 / 切出生地）；簇里的
-// 每一步是一个行为，配置在数据根 ini/event/trigger_default.xml 的 guide_skip：
+// 发 player:OnGuideChoice{step} → 看回传报告 → 置阶段）；簇里的每一步是一个
+// 行为，配置在数据根 ini/event/trigger_default.xml 的 guide_skip：
 //
-//	task accept      text=任务号,…          后续任务接取簇（npcTaskAcceptFrames）
+//	task accept      text=任务号,…          接取簇（npcTaskAcceptBatch）；任务号是某个出生地的
+//	                                       回家任务 / 车夫任务时按玩家出生地换发同族那一张
+//	                                       （guideexit.go guideResolveFixed）
 //	task done        text=任务号,…          引导链逐个置完成位；prop=置位后插 m543 的任务号
-//	relive set       text=键|birthplace     复活点（birthplace＝出生地属地复活点，缺席保底
-//	                                       guideSkipRelive）
+//	relive set       text=键|birthplace     复活点（birthplace＝出生地属地复活点——串首段
+//	                                       是出生地的场景号，缺席保底 guideSkipRelive）
 //	item give        （trigger.go 主干；record="true" 加 GiveItemRec 行、text=提示键）
 //	livepoint groove prop=槽 value=量      按槽加历练（LiveGrooveGainFrames）
 //	repute add       prop=声望 value=数 text=flag   声望加行 / 写格 + 功能开启提示簇
@@ -16,12 +18,28 @@ package fssoloworld
 //	jingmai open     prop=guide             按 rolestate.GuideMeridians 官服 16 行开通（含 m98 860）
 //	skill learn      text=技能号 prop=silent  授予技能行（silent＝簇内不发帧，随 0x0B 重建）
 //	guide enterworld                        HelpStepID 按出生地 + PowerLevel≥1 + 入江湖帧 + 解锁
+//	scene goto       text=birthplace|场景键  传送（排在本次行为链之后、taskMu 之外；triggerSceneGoto）
+//
+// 「放完影像再给任务」是通用件（2026-12-12）：
+//
+//	movie play       text=影像号             放一场流程影像（m8 → m104 [玩家, 影像号, 0]）；影像
+//	                                       收尾（客户端 m806 / 位移 / 超时，taskmovie.go）发
+//	                                       player:OnMovieEnd {movie}，后续（给任务 / 复活点 /
+//	                                       传送…）写在 OnMovieEnd 的触发器里：
+//	                                       <condition kind="arg" prop="movie" op="=" value="影像号"/>
+//	                                       影像关停（NINEYIN_TASK_MOVIE=off）没有演出可等，当场
+//	                                       发 OnMovieEnd，后续配置照走
+//
+// 引导办结就是这一件：player:OnGuideFinish（guideexit.go）→ guide_end（movie play
+// 472）→ OnMovieEnd{472} → guide_end_done（回家任务 / 车夫任务 → 出生地复活点 →
+// scene goto birthplace）。
 //
 // 结果回传：firePlayerEventReported 在 Server.trigger.reports 上压一份报告，
 // fireTrigger 把每个触发器的结果记进去（triggerRecord）；guideSkip 据此决定
 // 是否置阶段——预检没过（背包邮箱都满…）就不置位、不切图，玩家可再点。
 // 行为里的帧走 taskFrameSink → sendTaskFrames（与原簇同一对汇集 / 下发），
-// 行为序即帧序。
+// 行为序即帧序。行为链在 taskMu 里跑（接取 / 完成位要这把锁）——发事件的一方
+// 持锁再发（guideSkip、影像收尾、引导办结都是）。
 
 import (
 	"errors"
@@ -129,7 +147,7 @@ func (s *Server) stageCheckExt(pl *Player, b *eventbus.StageBehavior, plan *trig
 			}
 			if b.Op == "accept" {
 				catalog := s.npcTaskCatalogOf()
-				for _, id := range ids {
+				for _, id := range s.guideResolveFixed(pl, ids) {
 					if _, ok := catalog.TaskByID(id); !ok {
 						return fmt.Errorf("任务 %d 不在目录", id)
 					}
@@ -194,6 +212,27 @@ func (s *Server) stageCheckExt(pl *Player, b *eventbus.StageBehavior, plan *trig
 			return fmt.Errorf("guide 不认识 op %q（只有 enterworld）", b.Op)
 		}
 		return nil
+	case "movie":
+		if b.Op != "play" {
+			return fmt.Errorf("movie 不认识 op %q（只有 play）", b.Op)
+		}
+		movie, err := strconv.Atoi(strings.TrimSpace(b.Text))
+		if err != nil || movie <= 0 {
+			return fmt.Errorf("movie play 要写正整数影像号，不是 %q", b.Text)
+		}
+		// 一次只放一场：还有影像在播这次不触发（下次同类事件再试）。
+		if npcTaskMovieEnabled() && pl.taskMovie != nil {
+			return fmt.Errorf("影像 %d 还在播", pl.taskMovie.movie)
+		}
+		return nil
+	case "scene":
+		if b.Op != "goto" {
+			return fmt.Errorf("scene 不认识 op %q（只有 goto）", b.Op)
+		}
+		if _, ok := s.triggerSceneDest(pl, b.Text); !ok {
+			return fmt.Errorf("scene goto 的目的地 %q 不认识（birthplace / 场景键，同 gm scene）", b.Text)
+		}
+		return nil
 	}
 	return fmt.Errorf("不认识的行为 kind %q", b.Kind)
 }
@@ -203,25 +242,13 @@ func (s *Server) stageExecuteExt(pl *Player, triggerID string, b *eventbus.Stage
 	switch b.Kind {
 	case "task":
 		ids, _ := triggerInts("task "+b.Op, b.Text)
-		out := s.taskFrameSink(pl)
-		changed := false
-		var accepted []int
 		if b.Op == "accept" {
-			for _, id := range ids {
-				if s.npcTaskAcceptFrames(pl, out, id) {
-					changed = true
-					accepted = append(accepted, id)
-				}
-			}
-		} else {
-			changed = s.triggerTaskDone(pl, out, ids, b.Prop)
+			// 回家任务 / 车夫任务按玩家出生地换发（预检同一取法）。
+			return s.npcTaskAcceptBatch(pl, s.guideResolveFixed(pl, ids)), nil
 		}
+		out := s.taskFrameSink(pl)
+		changed := s.triggerTaskDone(pl, out, ids, b.Prop)
 		s.sendTaskFrames(pl, out)
-		for _, id := range accepted {
-			if task, ok := s.npcTaskCatalogOf().TaskByID(id); ok {
-				s.taskLuaAfterAccept(pl, entergen.Identity{}, task)
-			}
-		}
 		return changed, nil
 	case "relive":
 		relive := s.triggerRelive(pl, b.Text)
@@ -259,8 +286,58 @@ func (s *Server) stageExecuteExt(pl *Player, triggerID string, b *eventbus.Stage
 		return true, nil
 	case "guide":
 		return s.triggerGuideEnterWorld(pl), nil
+	case "movie":
+		movie, _ := strconv.Atoi(strings.TrimSpace(b.Text))
+		return s.triggerMoviePlay(pl, movie), nil
+	case "scene":
+		s.triggerSceneGoto(pl, triggerID, b.Text)
+		return true, nil
 	}
 	return false, fmt.Errorf("不认识的行为 kind %q", b.Kind)
+}
+
+// triggerMoviePlay 放一场影像（movie play；预检已过：影像号是正整数、此刻没有
+// 影像在播）。影像开得起来就发得出去 OnMovieEnd；影像关停时没有演出可等，当场
+// 发 player:OnMovieEnd——后续配置照走。调用方持 taskMu。
+func (s *Server) triggerMoviePlay(pl *Player, movie int) bool {
+	if !npcTaskMovieEnabled() {
+		s.firePlayerEvent(pl, eventOnMovieEnd, eventbus.VarList{int32(movie)})
+		return true
+	}
+	s.npcTaskMoviePlay(pl, movie)
+	return pl.taskMovie != nil
+}
+
+// triggerSceneDest scene goto 的目的地：birthplace＝出生地（剧本 → books.ini →
+// location.ini，落出生点）；其余是 gm scene 的键（别名 / resource / config|resource）。
+func (s *Server) triggerSceneDest(pl *Player, text string) (sceneDestination, bool) {
+	if strings.EqualFold(strings.TrimSpace(text), "birthplace") {
+		place := s.guideBirthplace(pl)
+		if place.Scene == "" {
+			return sceneDestination{}, false
+		}
+		return sceneDestination{Config: place.Scene, Resource: place.Resource, Position: place.Position}, true
+	}
+	return resolveSceneDestination(strings.TrimSpace(text))
+}
+
+// triggerSceneGoto 传送（scene goto）。不在这把 taskMu 里做：transferPlayer 经任务
+// 刷怪作废再进 taskMu，就地跑自死锁；也不抢在行为链后面的帧前头——排到当前
+// 这段之后（postAfterTaskLock）。传送那一刻玩家不在线就不传。
+func (s *Server) triggerSceneGoto(pl *Player, triggerID, text string) {
+	dest, ok := s.triggerSceneDest(pl, text)
+	if !ok {
+		return // 预检已挡
+	}
+	source := "trigger " + triggerID
+	s.postAfterTaskLock(pl, func() {
+		if pl.State != PlOnline {
+			return
+		}
+		if err := s.transferPlayer(pl, dest, source); err != nil {
+			s.trace("trigger %s: 传送 %s 失败 client=%d: %v", triggerID, dest.Resource, pl.Conn1, err)
+		}
+	})
 }
 
 // ---- 行为实现 ----
@@ -300,14 +377,15 @@ func (s *Server) triggerTaskDone(pl *Player, out *taskFrames, ids []int, markID 
 }
 
 // triggerRelive 复活点串：text=birthplace 取出生地属地复活点（rolestate.
-// ReliveOfScene，缺席保底男号抓包值）；否则就是复活点键本身。
+// ReliveOfScene，首段是出生地的场景号；缺席保底男号抓包值）；否则就是复活点
+// 键本身。
 func (s *Server) triggerRelive(pl *Player, text string) string {
 	key := strings.TrimSpace(text)
 	if key != "birthplace" {
 		return key
 	}
 	if place := s.guideBirthplace(pl); place.Scene != "" {
-		if r, ok := rolestate.ReliveOfScene(place.Scene); ok {
+		if r, ok := rolestate.ReliveOfScene(place.Scene, s.sceneGlobalIndexOf(place.Resource)); ok {
 			return r
 		}
 	}

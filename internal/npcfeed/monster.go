@@ -51,12 +51,23 @@ const refreshMax = 24 * time.Hour
 //
 // 落点是确定性的：种子取刷新器 No + 项 No，同一行每次装载、两条数据来源
 // （share 直读 / XML 产物）给出相同的坐标——来源对拍测试靠它。
+// 任务触发摆放（taskspawn.go LoadTaskSpawns）不带闸门调 expandRandom。
 func expandRandomPlacement(p Placement) []Placement {
 	if p.Attrs["Random"] != "1" || strings.Count(p.Attrs["No"], ":") >= 2 {
 		return []Placement{p}
 	}
 	if strings.TrimSpace(p.Attrs["TaskSubId"]) != "" || strings.TrimSpace(p.Attrs["SubSceneNo"]) != "" {
 		return nil
+	}
+	return expandRandom(p)
+}
+
+// expandRandom 无摆点的刷新器行 → amount 个实例（圆内均匀落点，y 取刷新器的 y）。
+// 已摆点行（No=组:项:序）与静态项原样返回；amount=0 的行不出场。静态目录
+// （expandRandomPlacement）与任务触发摆放（taskspawn.go）共用这一段。
+func expandRandom(p Placement) []Placement {
+	if p.Attrs["Random"] != "1" || strings.Count(p.Attrs["No"], ":") >= 2 {
+		return []Placement{p}
 	}
 	amount := intOf(p.Attrs["amount"])
 	if amount <= 0 {

@@ -39,7 +39,8 @@ package fssoloworld
 //
 // 占位推进：服务端没有 NPC 战斗/伤害、打坐/经脉、场景事件这些通路，
 // 杀怪步、特殊步、无对话的事件交互步无从达成——NINEYIN_TASK_STUB =
-// guide（缺省，只占位新手引导链任务）｜all｜off。
+// guide（缺省，只占位新手引导链任务）｜all｜off。刷得出真怪的杀怪步不在其列
+// （taskspawn.go：按任务触发摆放现生成怪，杀了才记进度）。
 
 import (
 	"os"
@@ -215,13 +216,23 @@ func (s *Server) sendTaskFrames(pl *Player, out *taskFrames) {
 // npcTaskLocked 串行化任务状态变更（消息线程与占位/影像定时器都会碰任务
 // 进度）；下面各 *Frames 函数一律要求调用方持这把锁。段内入包没对上账的
 // （任务奖励发的正好是别的任务的收集物）在解锁前补——帧排在这段的后面。
+// 段内经 postAfterTaskLock 排下的锁外收尾（传送一类要再进这把锁的事；事件循环
+// 没在跑时才走这里）在解锁后、回到调用方之前按序执行。
 func (s *Server) npcTaskLocked(pl *Player, fn func()) {
-	pl.taskMu.Lock()
-	defer pl.taskMu.Unlock()
-	fn()
-	if pl.taskCollectDirty {
-		pl.taskCollectDirty = false
-		s.taskCollectRecountLocked(pl)
+	after := func() (after []func()) {
+		pl.taskMu.Lock()
+		defer pl.taskMu.Unlock()
+		fn()
+		if pl.taskCollectDirty {
+			pl.taskCollectDirty = false
+			s.taskCollectRecountLocked(pl)
+		}
+		s.taskSpawnReconcile(pl) // 任务刷怪对账（taskspawn.go）：步骤怪跟着当前步走
+		after, pl.taskAfter = pl.taskAfter, nil
+		return after
+	}()
+	for _, tail := range after {
+		tail()
 	}
 }
 
@@ -480,6 +491,26 @@ func (s *Server) npcTaskAccept(pl *Player, taskID int, how string) bool {
 		s.npcTaskScheduleMovie(pl, task)
 	}
 	return true
+}
+
+// npcTaskAcceptBatch 接一批任务（触发器 task accept、出新手副本的固定发放共用）：
+// 逐张接取簇汇进同一次下发，接上的再发脚本 Task_After_Accept。已在进度中 /
+// 被前置闸拦下 / 目录里没有的（含 0）跳过。返回是否有新接。调用方持 taskMu。
+func (s *Server) npcTaskAcceptBatch(pl *Player, ids []int) bool {
+	out := s.taskFrameSink(pl)
+	var accepted []int
+	for _, id := range ids {
+		if s.npcTaskAcceptFrames(pl, out, id) {
+			accepted = append(accepted, id)
+		}
+	}
+	s.sendTaskFrames(pl, out)
+	for _, id := range accepted {
+		if task, ok := s.npcTaskCatalogOf().TaskByID(id); ok {
+			s.taskLuaAfterAccept(pl, entergen.Identity{}, task)
+		}
+	}
+	return len(accepted) > 0
 }
 
 // npcTaskScheduleMovie 接取引导影像（主表 AcceptMovie）：官服在接取约半秒
@@ -748,6 +779,7 @@ func (s *Server) npcTaskCompleteBody(pl *Player, taskID uint32, tail npcTaskComp
 	} else {
 		s.trace("npc task: 完成 %d client=%d（余 %d）", taskID, pl.Conn1, len(pl.roleState.TaskAccepted))
 	}
+	s.guideFinish(pl, task) // 引导链尾交掉：办结新手引导、排收尾影像（guideexit.go）
 	s.sendRoleSave(pl)
 	s.condChanged(pl, condSrcRec("Task_Completed"), condSrcRec("Task_Accepted")) // 身份线 / 剧情段 / 待交的自动提交
 	if next != 0 {
@@ -867,9 +899,13 @@ func npcTaskStubbed(task taskdata.Task) bool {
 	return task.IsGuide
 }
 
-// npcTaskAutoStepKind 当前步的自动推进方式：特殊步到步即过；杀怪步与无
-// 对话的事件交互步定时占位。两者都受占位开关约束。
-func npcTaskAutoStepKind(task taskdata.Task, step taskdata.Step) (immediate, scheduled bool) {
+// npcTaskAutoStepKind 当前步的自动推进方式：刷得出真怪的杀怪步不自动推进（杀了才
+// 记进度，taskspawn.go）；其余占位对象里，特殊步到步即过，杀怪步与无对话的事件
+// 交互步定时占位。两者都受占位开关约束。
+func (s *Server) npcTaskAutoStepKind(pl *Player, task taskdata.Task, step taskdata.Step) (immediate, scheduled bool) {
+	if step.Subtype == taskdata.StepHunter && s.taskSpawnable(pl, task, step) {
+		return false, false
+	}
 	if !npcTaskStubbed(task) {
 		return false, false
 	}
@@ -908,7 +944,7 @@ func (s *Server) npcTaskAutoSteps(pl *Player, taskID uint32) {
 		if npcTaskStepDone(track, step) {
 			return // 末步已记满、等玩家提交：没有可自动推进的步
 		}
-		immediate, scheduled := npcTaskAutoStepKind(task, step)
+		immediate, scheduled := s.npcTaskAutoStepKind(pl, task, step)
 		if (immediate || scheduled) && s.npcTaskMovieDefer(pl, taskID) {
 			return // 接取影像（剧情副本）在播：影像结束后接着推
 		}
@@ -966,7 +1002,7 @@ func (s *Server) npcTaskStubTick(pl *Player, taskID uint32) {
 		if !ok || npcTaskStepDone(track, step) {
 			return
 		}
-		if _, scheduled := npcTaskAutoStepKind(task, step); !scheduled {
+		if _, scheduled := s.npcTaskAutoStepKind(pl, task, step); !scheduled {
 			return
 		}
 		if pl.taskMovie != nil {
@@ -1115,9 +1151,10 @@ func (s *Server) normalizeTaskTracks(pl *Player) {
 
 // npcAcceptSceneGuideRoots 新手引导链根的进场自动接取（官服：1340 进场约
 // 15 秒后自动接取）。只认 IsGuide 链根里接取 NPC 摆放在当前场景的任务；
-// 其余链根仍走首谈即接。
+// 其余链根仍走首谈即接。已交过的不再接（引导是一次性的：重登进副本时在做的
+// 链早走过根了），该出图的人（引导已办结却还在副本里，guideexit.go）也不接。
 func (s *Server) npcAcceptSceneGuideRoots(pl *Player) {
-	if !pl.haveRoleState {
+	if !pl.haveRoleState || guideLeaveDue(pl) {
 		return
 	}
 	catalog := s.npcTaskCatalogOf()
@@ -1136,6 +1173,11 @@ func (s *Server) npcAcceptSceneGuideRoots(pl *Player) {
 	}
 	for _, task := range catalog.ChainRootsFor(true) {
 		if !placed[strings.ToLower(task.AcceptNpc)] {
+			continue
+		}
+		done := false
+		s.npcTaskLocked(pl, func() { done = pl.taskCompletedContains(uint32(task.ID)) })
+		if done && !task.Repeatable() {
 			continue
 		}
 		if s.acceptNPCTask(pl, task.ID, "链根进场") {

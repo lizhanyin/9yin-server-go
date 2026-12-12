@@ -1057,6 +1057,29 @@ func TestTaskNormalizeTracksAndSceneRoots(t *testing.T) {
 	if len(fresh.roleState.TaskAccepted) != 1 {
 		t.Fatalf("重复进场接取应幂等: %+v", fresh.roleState.TaskAccepted)
 	}
+	// 已交过的引导链根不再接：引导是一次性的，重登进副本时在做的链早走过根了
+	//（此前会把 1340 再接一遍，任务栏里多出一张走不掉的）。
+	finished := newTaskTestPlayer(t, 296)
+	blankTasks(finished)
+	finished.roleState.TaskCompleted = append(finished.roleState.TaskCompleted, 1340)
+	finished.npcMu.Lock()
+	finished.npcScene = "born_single_01"
+	finished.npcMu.Unlock()
+	s.npcAcceptSceneGuideRoots(finished)
+	if finished.taskAcceptedContains(1340) {
+		t.Fatalf("已交过的引导链根不该再接: %+v", finished.roleState.TaskAccepted)
+	}
+	// 该出图的人（引导已办结却还在副本里——收尾影像在播，guideexit.go）也不接。
+	leaving := newTaskTestPlayer(t, 297)
+	blankTasks(leaving)
+	leaving.roleState.GuideFinished = true
+	leaving.npcMu.Lock()
+	leaving.npcScene = "born_single_01"
+	leaving.npcMu.Unlock()
+	s.npcAcceptSceneGuideRoots(leaving)
+	if leaving.taskAcceptedContains(1340) {
+		t.Fatalf("引导已办结不该再接引导链根: %+v", leaving.roleState.TaskAccepted)
+	}
 	// 断档追踪标志：有进度行但 tracked=false（旧版接取时客户端回报链未
 	// 闭合），进场补 true——m390 重建追踪栏才有任务可显示。
 	breaked := newTaskTestPlayer(t, 26)

@@ -29,8 +29,14 @@ package fssoloworld
 //	                                                    （trigger.go；建号-05-轻功抓包）
 //	OnGuideChoice            { step }                   引导场景里点了选择（4＝初出茅庐、5＝再战
 //	                                                    江湖）。再战江湖整簇（任务接取→复活点→完成
-//	                                                    位→奖励→入江湖）由触发器 guide_skip 配置发放
-//	                                                    （triggerext.go；guide.go 只留流程）
+//	                                                    位→奖励→入江湖→切出生地）由触发器 guide_skip
+//	                                                    配置发放（triggerext.go；guide.go 只留流程）
+//	OnGuideFinish            { }                       新手引导办结（引导链尾交掉约半秒后；
+//	                                                    guideexit.go）。收尾影像、固定发放、出图
+//	                                                    全在触发器配置里（guide_end → guide_end_done）
+//	OnMovieEnd               { movie }                  一场任务影像收尾（客户端 m806 / 位移 /
+//	                                                    超时；taskmovie.go）。「放完影像再给任务」
+//	                                                    的后续挂在它上面：条件 arg movie=影像号
 //	OnCloneEnter             { dir, level }             进本成功（切图已排队；clonelua.go 双路
 //	                                                    发射：总线＋clone/<目录> Lua 回调）
 //	OnCloneNpcKilled         { configID }               副本内 NPC 死亡（推进判定之前）
@@ -57,6 +63,8 @@ const (
 	eventOnNeiGongPointsChanged = "OnNeiGongPointsChanged"
 	eventOnLearnWuXue           = "OnLearnWuXue"
 	eventOnGuideChoice          = "OnGuideChoice"
+	eventOnGuideFinish          = "OnGuideFinish"
+	eventOnMovieEnd             = "OnMovieEnd"
 	eventOnCloneEnter           = "OnCloneEnter"
 	eventOnCloneNpcKilled       = "OnCloneNpcKilled"
 	eventOnCloneStageCleared    = "OnCloneStageCleared"
@@ -68,7 +76,7 @@ const (
 // playerEvents player 类上九阴侧会发的全部事件（触发器的「<族>」泛源按这张表
 // 订阅；新增事件在这里登记一行）。
 var playerEvents = []string{eventOnEntry, eventOnReady, eventOnLearnNeiGong, eventOnNeiGongPointsChanged,
-	eventOnLearnWuXue, eventOnGuideChoice,
+	eventOnLearnWuXue, eventOnGuideChoice, eventOnGuideFinish, eventOnMovieEnd,
 	eventOnCloneEnter, eventOnCloneNpcKilled, eventOnCloneStageCleared,
 	eventOnCloneColCleared, eventOnClonePass, eventOnCloneLeave}
 

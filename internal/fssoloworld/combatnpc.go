@@ -615,6 +615,9 @@ func (s *Server) npcRespawn(f *npcFighter, deathSeq int) {
 // npcAggroTick 主动索敌（每秒）：战斗类 NPC 的警戒半径内有在线玩家即
 // 进入战斗。半径：主动怪取摆放 WakeupRange，其余取战斗行 AlarmRange（分米），
 // 都没有则不主动索敌（monster.go npcAggroRadius）。任务影像中的玩家不参与。
+// 除了场景里的常驻怪，本人生成的任务怪（taskspawn.go）同样索敌——迟谷那一步
+// 就是「头目出现在湖滩」、玩家进它的警戒范围它就打过来；木桩 / 踢馆怪 / 脚本
+// 对象不在此列（照旧只在被打时还手）。
 func (s *Server) npcAggroTick() {
 	if !combatEnabled() || !npcAIEnabled() {
 		return // 仇恨属于 NPC AI：NINEYIN_NPC_AI=off 的 A/B 开关关着时索敌也停
@@ -631,21 +634,29 @@ func (s *Server) npcAggroTick() {
 		}
 		pos := pl.roleState.Position
 		for _, spawn := range s.sceneNPCCatalog(scene).spawns {
-			if !attackable(spawn) || spawn.Combat == nil {
-				continue
-			}
-			radius := s.npcAggroRadius(spawn)
-			if radius <= 0 {
-				continue
-			}
-			dx, dz := pos[0]-float64(spawn.X), pos[2]-float64(spawn.Z)
-			if dx*dx+dz*dz > radius*radius {
-				continue
-			}
-			if f := s.fighterFor(scene, spawn); !f.isDead() && f.logicState() == logicNormal {
-				s.npcWake(f, persistKey(pl.Conn1, pl.Conn2))
-			}
+			s.npcTryAggro(scene, spawn, pl, pos)
 		}
+		for _, spawn := range s.dynamic.taskSpawnsOf(persistKey(pl.Conn1, pl.Conn2), scene) {
+			s.npcTryAggro(scene, spawn, pl, pos)
+		}
+	}
+}
+
+// npcTryAggro 怪的警戒半径内有这个玩家就把它叫起来（已死 / 已在战斗逻辑态的不动）。
+func (s *Server) npcTryAggro(scene string, spawn npcfeed.Spawn, pl *Player, pos [4]float64) {
+	if !attackable(spawn) || spawn.Combat == nil {
+		return
+	}
+	radius := s.npcAggroRadius(spawn)
+	if radius <= 0 {
+		return
+	}
+	dx, dz := pos[0]-float64(spawn.X), pos[2]-float64(spawn.Z)
+	if dx*dx+dz*dz > radius*radius {
+		return
+	}
+	if f := s.fighterFor(scene, spawn); !f.isDead() && f.logicState() == logicNormal {
+		s.npcWake(f, persistKey(pl.Conn1, pl.Conn2))
 	}
 }
 

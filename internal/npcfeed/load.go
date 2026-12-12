@@ -80,6 +80,8 @@ func LoadStore(root string) (map[string]TemplateRow, map[string]CombatRow, error
 func ResetStore() {
 	storeOnce = sync.Once{}
 	storeRoot, templates, combat, storeErr = "", nil, nil, nil
+	levelStatsOnce = sync.Once{} // 等级标准表是从同一份战斗表归纳的，一并清
+	levelStatsRoot, levelStats, levelStatsErr = "", nil, nil
 }
 
 // loadStoreSource 按指定来源装载模板与战斗表（A/B 对拍直接调；LoadStore

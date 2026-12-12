@@ -69,11 +69,14 @@ func (s *Server) taskKillProgress(killer *Player, f *npcFighter, sink *frameSink
 		sink.afterFlush(owner.flush)
 		sink = owner
 	}
+	// 任务帧出口在整段 npcTaskLocked 期间都指着这个汇：段里的推进把任务帧并进汇；段尾的
+	// 任务刷怪对账（taskspawn.go）也据此把刷 / 撤推到汇下发之后——此刻直发会抢在还没冲
+	// 出去的死亡帧与任务帧前面。
+	restore := taskFramesVia(killer, sink)
 	s.npcTaskLocked(killer, func() {
 		if len(killer.roleState.TaskTracks) == 0 {
 			return
 		}
-		defer taskFramesVia(killer, sink)()
 		catalog := s.npcTaskCatalogOf()
 		target := entergen.Identity{ObjectID: f.spawn.ObjectID, OwnerID: f.spawn.OwnerID}
 		var hit []uint32
@@ -109,6 +112,7 @@ func (s *Server) taskKillProgress(killer *Player, f *npcFighter, sink *frameSink
 			s.trace("npc task: 击杀 %s 给了任务物品，记进任务 %v client=%d", configID, got, killer.Conn1)
 		}
 	})
+	restore()
 }
 
 // taskUseItemProgress 用物挂钩（msg31 这一件办成、效果帧发出之后调；itemuse.go

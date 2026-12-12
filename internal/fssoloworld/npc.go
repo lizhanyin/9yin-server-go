@@ -105,6 +105,15 @@ type npcCatalog struct {
 	// 世界目录恒空。
 	heldMu sync.RWMutex
 	held   map[uint32]struct{}
+	// taskSpawns 任务触发摆放（npcfeed/taskspawn.go），按步骤域行号索引
+	// （taskspawn.go：引导任务杀怪步现生成怪）。静态目录把它们闸在外面；
+	// nil＝没装载 / 没有。实例目录不带。
+	taskSpawns map[int][]npcfeed.TaskSpawn
+}
+
+// taskSpawnsFor 某一步骤域行号的任务触发摆放（nil 安全）。
+func (c *npcCatalog) taskSpawnsFor(step int) []npcfeed.TaskSpawn {
+	return c.taskSpawns[step]
 }
 
 // isHeld 对象在未揭示集里。
@@ -150,6 +159,7 @@ var (
 // （可见集/场景/巡逻首拍时刻）。场景键经 resolveSceneDir 解析为权威摆放
 // 目录（变体目录字典序陷阱见其注释），npcScene 存目录名。
 func (s *Server) sceneNPCEnter(pl *Player, scene string, origin [4]float64) [][]byte {
+	s.taskSpawnDrop(pl)                // 旧场景的任务刷怪会话作废（taskspawn.go；怪随下面一行注销）
 	s.releasePlayerDummies(pl)         // 旧场景的木桩随场景消失（gmdummy.go）
 	s.releasePlayerBots(pl)            // 旧场景的 AI 玩家一并清除（botlogin.go；机器人自己的物化不持有机器人，幂等）
 	s.lifeLeaveScene(pl)               // 采集 / 钓鱼会话随场景作废（lifegather.go；机器人无会话，幂等）
@@ -392,14 +402,46 @@ func (s *Server) sceneNPCCatalog(key string) *npcCatalog {
 		s.tracePatrolRoutesMissing(mappathDir)
 	}
 	catalog.spawns, catalog.stats = spawns, stats
-	s.trace("npc catalog: 场景 %s 摆放 %d 联查 %d 战斗命中 %d 闸拦 %d → 物化 %d 条（怪 %d；巡逻 walkers=%d stand=%d missingPath=%d far=%d）",
-		dir, stats.Placements, stats.Resolved, stats.CombatHit, stats.Skipped, len(spawns), stats.Monsters,
+	catalog.taskSpawns = s.loadTaskSpawns(dir)
+	s.trace("npc catalog: 场景 %s 摆放 %d 联查 %d 战斗命中 %d 闸拦 %d → 物化 %d 条（怪 %d；任务触发摆放 %d 条；巡逻 walkers=%d stand=%d missingPath=%d far=%d）",
+		dir, stats.Placements, stats.Resolved, stats.CombatHit, stats.Skipped, len(spawns), stats.Monsters, catalog.taskSpawnCount(),
 		catalog.bind.Walkers, catalog.bind.Stand, catalog.bind.MissingPath, catalog.bind.FarOrShort)
 	for _, sample := range stats.Samples {
 		s.trace("npc catalog: 样本 %s", sample)
 	}
 	npcCatalogCache[strings.ToLower(key)] = catalog
 	return catalog
+}
+
+// loadTaskSpawns 场景的任务触发摆放（npcfeed/taskspawn.go），按步骤域行号索引。
+// 装载失败留痕、这个场景不刷任务怪（杀怪步回到占位推进）——NPC 是增强下发，
+// 不阻塞进场。
+func (s *Server) loadTaskSpawns(dir string) map[int][]npcfeed.TaskSpawn {
+	list, samples, err := npcfeed.LoadTaskSpawns(npcfeed.ResolveRoot(), dir)
+	if err != nil {
+		s.trace("npc catalog: 场景 %s 任务触发摆放不可用（不刷任务怪）: %v", dir, err)
+		return nil
+	}
+	var byStep map[int][]npcfeed.TaskSpawn
+	for _, ts := range list {
+		if byStep == nil {
+			byStep = map[int][]npcfeed.TaskSpawn{}
+		}
+		byStep[ts.StepID] = append(byStep[ts.StepID], ts)
+	}
+	for _, sample := range samples {
+		s.trace("npc catalog: 任务摆放样本 %s", sample)
+	}
+	return byStep
+}
+
+// taskSpawnCount 任务触发摆放条数。
+func (c *npcCatalog) taskSpawnCount() int {
+	n := 0
+	for _, list := range c.taskSpawns {
+		n += len(list)
+	}
+	return n
 }
 
 // sceneInstanceCatalog 副本实例键的目录：先查缓存，未命中时克隆原型目录

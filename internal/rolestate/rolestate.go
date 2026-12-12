@@ -192,6 +192,12 @@ type RoleState struct {
 	// RelivePositon 复活点串（"<场景>,<x>,<y>,<z>,<朝向>,<键>"；跳过引导
 	// 进江湖时落到鸡鸣驿）。空＝未设（档案取外服常量）。
 	RelivePositon string `json:"relivePositon,omitempty"`
+	// GuideFinished 新手引导已办结（初出茅庐线引导链尾交掉那一刻置位；
+	// fssoloworld/guideexit.go）。之后人还留在新手副本＝收尾影像在播 / 出图
+	// 在途 / 断线重登——就绪收尾据此补办出图（按出生地发回家任务与车夫任务、
+	// 切进出生地）。建号种子里链尾本来就是完成位，「1346 已交」分不出引导
+	// 做没做完，所以单独记。
+	GuideFinished bool `json:"guideFinished,omitempty"`
 
 	// ---- 离线江湖域（offline.go；设计书 docs/combat/离线系统模型设计书）----
 
@@ -1375,12 +1381,24 @@ func BirthSectionOf(book string) string {
 	return DefaultBirthSection
 }
 
-// ReliveOfScene 场景配置路径 → 复活点串（location.ini 同场景首个
-// ReliveCJ 节；串方言 "4,x,y,z,朝向,ui_pos_<节名>"——首段 4 与键名形态
-// 对官服男号抓包串 4,693.908,...,ui_pos_ReliveCJ100101，坐标是节表值
-// （与抓包值有偏差，节表口径先发、真机对拍后校）。缺席 false（调用方
-// 保底）。
-func ReliveOfScene(scene string) (string, bool) {
+// relivePinned 官服抓包实证的出生地复活点节（场景 resource → 节名）。同场景
+// 的复活点节有好几个，出生地节里没有指向其中哪一个的键，官服怎么取无从查
+// 数据——成都建号抓包取的是 ReliveCJ101702（完整引导-女 #12785），不是节序
+// 首个：按抓包钉住。没钉的出生地取节序首个（鸡鸣驿官服串
+// ui_pos_ReliveCJ100101 与首节一致）。表里还有一节写岔的（ReliveCJ101606
+// 的 Scene 写成 city05_LuoYang，按 resource 会并进成都、节序还排在最前）。
+var relivePinned = map[string]string{"city05": "ReliveCJ101702"}
+
+// ReliveOfScene 场景配置路径 → 复活点串（location.ini 同场景的 ReliveCJ 节；
+// 串方言 "<场景号>,x,y,z,朝向,ui_pos_<节名>"——首段是场景号（官服抓包：
+// 鸡鸣驿 4,693.908,...,ui_pos_ReliveCJ100101、成都
+// 17,915.753,...,ui_pos_ReliveCJ101702），由调用方给（rolestate 不装场景
+// 表）；键名对官服两串，坐标是节表值（与抓包值有偏差，节表口径先发、真机
+// 对拍后校）。场景号缺席（负数）或节缺席 false（调用方保底）。
+func ReliveOfScene(scene string, sceneID int) (string, bool) {
+	if sceneID < 0 {
+		return "", false
+	}
 	birth := roleStateAssets.birth
 	res := resourceOfScene(scene) // 场景等价按 resource：裸目录/带后缀两写法互认
 	names := make([]string, 0, 4)
@@ -1395,8 +1413,11 @@ func ReliveOfScene(scene string) (string, bool) {
 	}
 	sort.Strings(names)
 	name := names[0]
+	if pinned := relivePinned[strings.ToLower(res)]; birth[pinned+".Location"] != "" {
+		name = pinned
+	}
 	pos := parseLocation(birth[name+".Location"])
-	return fmt.Sprintf("4,%g,%g,%g,%g,ui_pos_%s", pos[0], pos[1], pos[2], pos[3], name), true
+	return fmt.Sprintf("%d,%g,%g,%g,%g,ui_pos_%s", sceneID, pos[0], pos[1], pos[2], pos[3], name), true
 }
 
 // sectionLanding 出生点/出生地节 → 场景与坐标。found=false 表示节缺席

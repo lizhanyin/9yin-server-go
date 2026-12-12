@@ -7,6 +7,8 @@ package npcfeed
 // TaskSubId（任务触发生成）、SubSceneNo+战斗类（活动/分线态战斗怪）
 // 不注册——不物化、不进目录。怪物族摆放（monster.go，2026-12-02 起）的
 // SubSceneNo 不分战斗类与否一律不注册；怪物族接在其余类别之后分配对象号。
+// TaskSubId 那一类 2026-12-12 起由 taskspawn.go 另行装载（不进静态目录），
+// 玩法面按玩家的任务步骤现生成。
 
 import (
 	"fmt"
@@ -258,35 +260,18 @@ func BuildCatalogDirScene(root, dir string, sceneID int) ([]Spawn, Stats, *Scene
 			appendSample(&stats, fmt.Sprintf("%s:%s 被闸（EventNpc/TaskSubId/SubSceneNo）", p.File, p.ID))
 			continue
 		}
-		spawn := Spawn{
-			X: float32(p.X), Y: float32(p.Y), Z: float32(p.Z),
-			Orient:   float32(p.AY),
-			ConfigID: p.ID, File: p.File,
-			Script:      tpl.Script,
-			PathID:      strings.TrimSpace(p.Attrs["PathId"]),
-			BornAction:  bornActionOf(p.Attrs, tpl.Attrs),
-			Template:    tpl.Attrs,
-			CloneMode:   attrInt(p.Attrs, "CloneMode"),   // 副本难度过滤（0=没写=全档；clonescene.go）
-			NpcProgress: attrInt(p.Attrs, "NpcProgress"), // 副本阶段刻度（0=没写=常驻）
-			Scale:       placementScale(p.Attrs),         // 摆放缩放（缺省 1；预显示挡板行用）
-		}
-		if monsterFiles[p.File] {
-			applyMonster(&spawn, p, tpl)
+		spawn, _ := spawnOf(p, templates, combat)
+		if spawn.Monster {
 			stats.Monsters++
 		}
-		if IsChestScript(tpl.Script) {
-			applyChest(&spawn, p)
+		if spawn.Chest {
 			stats.Chests++
 		}
-		if IsGatherScript(tpl.Script, tpl.Attrs) {
-			applyGather(&spawn, p)
+		if spawn.Gather {
 			stats.Gathers++
 		}
-		if fightID := strings.TrimSpace(tpl.Attrs["FightID"]); fightID != "" {
-			if row, hit := combat[fightID]; hit {
-				spawn.Combat = &row
-				stats.CombatHit++
-			}
+		if spawn.Combat != nil {
+			stats.CombatHit++
 		}
 		spawns = append(spawns, spawn)
 		stats.Resolved++
@@ -318,6 +303,44 @@ func BuildCatalogDirScene(root, dir string, sceneID int) ([]Spawn, Stats, *Scene
 		spawns[i].ObjectID, spawns[i].OwnerID = objectID, ownerID
 	}
 	return spawns, stats, alloc, nil
+}
+
+// spawnOf 摆放行联查模板 / 战斗行 → 待物化的 Spawn：怪物族 / 宝箱 / 野生采集物的
+// 行字段（applyMonster / applyChest / applyGather）一并落上。模板缺席或没有资源
+// 列返回 ok=false。注册闸门（eligible）与对象号由调用方管——静态目录
+// （BuildCatalogDirScene）与任务触发摆放（taskspawn.go）同走这一段。
+func spawnOf(p Placement, templates map[string]TemplateRow, combat map[string]CombatRow) (Spawn, bool) {
+	tpl, ok := templates[p.ID]
+	if !ok || tpl.Attrs["Resource"] == "" {
+		return Spawn{}, false
+	}
+	spawn := Spawn{
+		X: float32(p.X), Y: float32(p.Y), Z: float32(p.Z),
+		Orient:   float32(p.AY),
+		ConfigID: p.ID, File: p.File,
+		Script:      tpl.Script,
+		PathID:      strings.TrimSpace(p.Attrs["PathId"]),
+		BornAction:  bornActionOf(p.Attrs, tpl.Attrs),
+		Template:    tpl.Attrs,
+		CloneMode:   attrInt(p.Attrs, "CloneMode"),   // 副本难度过滤（0=没写=全档；clonescene.go）
+		NpcProgress: attrInt(p.Attrs, "NpcProgress"), // 副本阶段刻度（0=没写=常驻）
+		Scale:       placementScale(p.Attrs),         // 摆放缩放（缺省 1；预显示挡板行用）
+	}
+	if monsterFiles[p.File] {
+		applyMonster(&spawn, p, tpl)
+	}
+	if IsChestScript(tpl.Script) {
+		applyChest(&spawn, p)
+	}
+	if IsGatherScript(tpl.Script, tpl.Attrs) {
+		applyGather(&spawn, p)
+	}
+	if fightID := strings.TrimSpace(tpl.Attrs["FightID"]); fightID != "" {
+		if row, hit := combat[fightID]; hit {
+			spawn.Combat = &row
+		}
+	}
+	return spawn, true
 }
 
 // spawnRank 目录分区序：其余 NPC 0（含静态档里本来就有的宝箱 / 采集物行——对象号
