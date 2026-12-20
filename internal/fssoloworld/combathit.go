@@ -198,6 +198,15 @@ func (s *Server) resolveSkillHit(pl *Player, def skilldata.Definition, cast skil
 	if !active || pl.State != PlOnline {
 		return
 	}
+	s.summonAtHit(pl, def, cast, index == len(plan.times)) // 末击那一拍召分身的招（summon.go）；在索敌之前——打空照样出
+	st.mu.Lock()
+	st.beat, st.beats = index, len(plan.times) // 触发表 firsthit / lasthit（bufftrigger_ext.go）
+	st.mu.Unlock()
+	defer func() {
+		st.mu.Lock()
+		st.beat, st.beats = 0, 0
+		st.mu.Unlock()
+	}()
 	lua := s.combatLua()
 	// 技能脚本钩子：命中之前（返回 0 = 不再结算）。
 	if hook := lua.vm.Function(def.LuaScript, "skill_before_hit"); hook != nil {
@@ -228,11 +237,23 @@ func (s *Server) resolveSkillHit(pl *Player, def skilldata.Definition, cast skil
 		return
 	}
 
-	players := s.skillPlayerTargets(pl, def, cast)
-	targets := s.skillTargetsLimit(pl, def, cast, hitRoom(def, len(players)))
+	s.landSkillHits(pl, def, cast, plan, index, skillObj, pl.roleState.Position, nil)
+}
+
+// landSkillHits 一击落地：索敌 → 逐个结算 → m205 命中簇 → 掉血 / 生存值帧 → 末击收招（帧序见
+// resolveSkillHit）。玩家出招与技能召唤物（summon.go）共用：origin＝范围技的索敌圆心（玩家是自己
+// 当前位，召唤物是它站的地方）；skillObj＝这一招的技能辅助对象；actor＝替 pl 出手的召唤物（nil＝
+// pl 亲自出手）：对外的帧里攻方写召唤物，结算与只发给本人的帧还是 pl 的；用的招不在 pl 的技能行
+// 里，首击不发 CurTargetCount。
+func (s *Server) landSkillHits(pl *Player, def skilldata.Definition, cast skillCast, plan hitPlan, index int,
+	skillObj uint64, origin [4]float64, actor *npcFighter) {
+	st := &pl.combat
+	players := s.skillPlayerTargetsAt(pl, def, cast, origin)
+	targets := s.skillTargetsLimit(pl, def, cast, hitRoom(def, len(players)), origin)
 	sink := s.sinkFor(pl)
+	sink.actor = actor
 	stagger := plan.staggers(index)
-	if index == 1 {
+	if index == 1 && actor == nil {
 		view, row := skillView(pl, def)
 		count := int32(len(players) + len(targets))
 		// 记下这一行此刻下发的值（自身落点按它判 CurTargetCount 要不要发，selfland.go）；本分支
@@ -254,7 +275,7 @@ func (s *Server) resolveSkillHit(pl *Player, def skilldata.Definition, cast skil
 	var after []func()
 	var struck []*Player
 	for _, victim := range players {
-		if s.hitPlayer(pl, def, victim, plan.hurt, len(players)+len(targets), skillObj, stagger, control, at, sink, &after) {
+		if valid, _ := s.hitPlayer(pl, def, victim, plan.hurt, len(players)+len(targets), skillObj, stagger, control, at, sink, &after); valid {
 			struck = append(struck, victim)
 		}
 	}
@@ -266,6 +287,7 @@ func (s *Server) resolveSkillHit(pl *Player, def skilldata.Definition, cast skil
 	var hit []landing
 	for _, f := range targets {
 		sub := s.sinkFor(pl)
+		sub.actor = actor
 		if landed, killed := s.hitNPC(pl, def, f, plan.hurt, len(players)+len(targets), skillObj, stagger, control, at, sub); landed {
 			hit = append(hit, landing{f: f, sink: sub, killed: killed})
 		} else {
@@ -295,7 +317,12 @@ func (s *Server) resolveSkillHit(pl *Player, def skilldata.Definition, cast skil
 	for _, item := range hit {
 		sink.absorb(item.sink)
 	}
-	values := []entergen.CustomValue{sink.playerObject(), entergen.CustomString(def.ID)}
+	// 召唤物替出手：对外的公共帧（m205）按「谁看得见召唤物」广播。打着怪时怪已经是广播主体，不再
+	// 叠加（看得见两者的会收两份）。
+	if actor != nil && len(sink.subjects) == 0 {
+		sink.subject(actor)
+	}
+	values := []entergen.CustomValue{sink.actorObject(), entergen.CustomString(def.ID)}
 	for _, victim := range struck {
 		values = append(values, playerValue(victim))
 	}
@@ -389,12 +416,13 @@ func (s *Server) skillTargets(pl *Player, def skilldata.Definition, cast skillCa
 	if def.HitCount > 0 {
 		room = def.HitCount
 	}
-	return s.skillTargetsLimit(pl, def, cast, room)
+	return s.skillTargetsLimit(pl, def, cast, room, pl.roleState.Position)
 }
 
 // skillTargetsLimit 同 skillTargets；范围技的 NPC 名额由 room 定（-1 不限——pvp.go
-// hitRoom：人数上限先紧着玩家目标，余下的给 NPC）。
-func (s *Server) skillTargetsLimit(pl *Player, def skilldata.Definition, cast skillCast, room int) []*npcFighter {
+// hitRoom：人数上限先紧着玩家目标，余下的给 NPC），以 origin 为圆心（技能召唤物站在别处
+// 出招，summon.go）。
+func (s *Server) skillTargetsLimit(pl *Player, def skilldata.Definition, cast skillCast, room int, origin [4]float64) []*npcFighter {
 	pl.npcMu.Lock()
 	scene := pl.npcScene
 	pl.npcMu.Unlock()
@@ -410,7 +438,6 @@ func (s *Server) skillTargetsLimit(pl *Player, def skilldata.Definition, cast sk
 		}
 		return nil
 	}
-	origin := pl.roleState.Position
 	var out []*npcFighter
 	// 摆放表 + 本人生成的运行时对象（GM 训练木桩）一并索敌（gmdummy.go）。
 	// 先按位置筛、命中才建战斗体：fighterFor 会为每条可打摆放懒建战斗体，
@@ -480,6 +507,9 @@ func (s *Server) hitNPC(pl *Player, def skilldata.Definition, f *npcFighter, hur
 	st := &pl.combat
 	key := uint64(f.spawn.ObjectID) | uint64(f.spawn.OwnerID)<<32
 	now := combatNow()
+	// 招式类别的克制（skillclass.go；用户 2026-12-20 裁决）：实招命中正在出虚招的怪——打断。怪不招架，
+	// 没有虚招破架那一条。
+	control, counter := s.classControl(control, def, npcVictim(f), false)
 	st.mu.Lock()
 	f.mu.Lock()
 	if f.dead {
@@ -534,16 +564,18 @@ func (s *Server) hitNPC(pl *Player, def skilldata.Definition, f *npcFighter, hur
 		sink.engageFrames(f, first, entered, added, row, key, now)
 		// 闪避：抓包 226.276（锁定技另配 <技能>_dodge 动作、m707[14]）。
 		sink.pubCustom(24, sink.npcValue(f), entergen.CustomInt(7), entergen.CustomInt(1),
-			sink.playerObject(), entergen.CustomString(def.ID), entergen.CustomString(targetName),
+			sink.actorObject(), entergen.CustomString(def.ID), entergen.CustomString(targetName),
 			entergen.CustomString(pl.Name), entergen.CustomInt(100))
 		if def.Script == skilldata.ScriptLock {
 			dodge := def.Lock.DodgeAction
 			if dodge == "" {
 				dodge = def.ID + "_dodge"
 			}
-			sink.pubCustom(20, sink.npcValue(f), entergen.CustomString(dodge), sink.playerObject())
+			sink.pubCustom(20, sink.npcValue(f), entergen.CustomString(dodge), sink.actorObject())
 			sink.custom(707, entergen.CustomInt(useSkillResultDodged))
 		}
+		// 事件触发（bufftrigger.go）：我这一招被闪开，miss 事件。
+		s.fireTriggers(sink, triggerEvent{event: bufftrigger.EventMiss, owner: pl, other: npcHandle(f), skill: def.ID, dmg: def.DamageType})
 		return false, false
 	}
 
@@ -614,28 +646,31 @@ func (s *Server) hitNPC(pl *Player, def skilldata.Definition, f *npcFighter, hur
 	}
 	if killed {
 		sink.npcDeathClearFrames(f, clearState, wasCasting)
-		sink.pubCustom(24, sink.npcValue(f), entergen.CustomInt(29), sink.playerObject(),
+		sink.pubCustom(24, sink.npcValue(f), entergen.CustomInt(29), sink.actorObject(),
 			entergen.CustomString(targetName), entergen.CustomString(pl.Name))
 		// 受击动作由技能自己的帧序先行下发的（闪击通道波，skillflash.go）这里
 		// 不再补发。
 		if !spec.hurtSent {
-			sink.pubCustom(18, sink.npcValue(f), entergen.CustomString("hurt_half"), entergen.CustomInt(0), sink.playerObject())
+			sink.pubCustom(18, sink.npcValue(f), entergen.CustomString("hurt_half"), entergen.CustomInt(0), sink.actorObject())
 		}
 	} else if stagger && !(spec.firstOnly && !debut) {
 		// 受击动作：首次交手必发（把 NPC 从出生姿态里拉出来）；其余按技能
 		// 事件包——每击发，或只靠 m24 40 的受击特效。
-		sink.pubCustom(18, sink.npcValue(f), entergen.CustomString("hurt_half"), entergen.CustomInt(0), sink.playerObject())
+		sink.pubCustom(18, sink.npcValue(f), entergen.CustomString("hurt_half"), entergen.CustomInt(0), sink.actorObject())
 	}
 	st.mu.Lock()
 	sink.comboFrames(&st.live, record)
 	st.mu.Unlock()
 	if !killed {
 		// 命中附带的受控（control.go）：载体 buff → State → 打断 → 首击的命中硬直 buff → 位移。
-		s.applyHitControl(sink, npcVictim(f), control, playerHandle(pl), pl, pl.roleState.Position, playerValue(pl), pos, false)
+		s.applyHitControl(sink, npcVictim(f), control, playerHandle(pl), pl, pl.roleState.Position, sink.actorObject(), pos, false)
+		if counter {
+			s.counterHit(sink, npcVictim(f), playerHandle(pl)) // 实招打断了怪正在出的虚招（skillclass.go）
+		}
 	}
 	if stagger && spec.effect != "" {
 		sink.pubCustom(24, sink.npcValue(f), entergen.CustomInt(40),
-			entergen.CustomString(spec.effect), sink.playerObject())
+			entergen.CustomString(spec.effect), sink.actorObject())
 	}
 	if killed {
 		if spec.deathMark {
@@ -647,6 +682,7 @@ func (s *Server) hitNPC(pl *Player, def skilldata.Definition, f *npcFighter, hur
 		s.taskKillProgress(pl, f, sink) // 任务杀怪步记进度（taskobjective.go）
 	}
 	// 事件触发（bufftrigger.go）：攻方的 hit，帧排在本击的命中簇之后；目标已死的不再给它挂状态。
+	// 破防位（CondGuardBreak）在这条链上恒为假：怪不招架，虚招破架只在打玩家的命中链上成立（pvp.go hitPlayer）。
 	other := npcHandle(f)
 	if killed {
 		other = script.NullHandle
@@ -830,6 +866,10 @@ func playerCombatProps(pl *Player, s *Server) map[string]float64 {
 	props["HP"], props["MaxHP"] = float64(st.live.hp), float64(st.live.maxHP)
 	props["MP"], props["MaxMP"] = float64(st.mp), float64(playerMaxMP(pl))
 	props["SP"], props["MaxSP"] = float64(st.live.sp), float64(st.live.maxSP)
+	if st.castShotSeq != 0 && st.castShotSeq == st.castSeq { // 0＝没打空过（没出过招时施放序号也是 0）
+		// 暗器打空的那一招：命中照受理时记下的暗器伤害结算（skill.go planSkillCast）。
+		props["MinShotDamage"], props["MaxShotDamage"] = st.castShotMin, st.castShotMax
+	}
 	st.mu.Unlock()
 	return props
 }

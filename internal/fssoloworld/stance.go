@@ -62,6 +62,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/lizhanyin/9yin-server-go/internal/bufftrigger"
 	"github.com/lizhanyin/9yin-server-go/internal/entergen"
 	"github.com/lizhanyin/9yin-server-go/internal/mpq/res"
 	"github.com/lizhanyin/9yin-server-go/internal/rule"
@@ -91,26 +92,12 @@ func stanceMainBuffOf(catalog *skilldata.Catalog, skill string) (string, bool) {
 	if catalog == nil {
 		return "", false
 	}
-	for _, candidate := range stanceBuffCandidates(skill) {
+	for _, candidate := range skilldata.SameNameBuffCandidates(skill) {
 		if catalog.BuffExists(candidate) {
 			return candidate, true
 		}
 	}
 	return "", false
-}
-
-// stanceBuffCandidates 招式的架招 buff 候选名，按优先序。
-func stanceBuffCandidates(skill string) []string {
-	out := []string{"buf_" + skill}
-	if base, ok := strings.CutPrefix(skill, "wuji_"); ok {
-		out = append(out, "buf_"+base+"_wj", "buf_"+base)
-	}
-	for _, form := range []string{"_hide", "_sky"} {
-		if base, ok := strings.CutSuffix(skill, form); ok {
-			out = append(out, "buf_"+base)
-		}
-	}
-	return out
 }
 
 // ---- 出架招：判定帧 ----
@@ -323,13 +310,14 @@ func (k *frameSink) rotateAfter(mark, follow int) {
 // 没有时长的挂不了——挂上就是永久的。效果（属性包 / 技能参数包）由通用通路带出，叠层按
 // 层数放大。
 func (s *Server) grantFollowUpBuff(sink *frameSink, target script.Handle, id string, level int, caster script.Handle) int {
-	return s.grantFollowUpBuffFor(sink, target, id, level, caster, 0)
+	return s.grantFollowUpBuffFor(sink, target, id, level, caster, 0, 0)
 }
 
 // grantFollowUpBuffFor 同 grantFollowUpBuff；durMS > 0 覆写时长（事件触发表的 DurMS 列，
-// bufftrigger.go），0 取逐级行 LifeTime。
+// bufftrigger.go），0 取逐级行 LifeTime；overlay > 0 覆写叠加上限（订正行的 Overlay 列：逐级行没写叠层、
+// 描述写了「可叠加 N 层」的），0 取逐级行 OverlayCount。
 func (s *Server) grantFollowUpBuffFor(sink *frameSink, target script.Handle, id string, level int, caster script.Handle,
-	durMS int) int {
+	durMS, overlay int) int {
 	lua := s.combatLua()
 	if lua.skills == nil {
 		return 0
@@ -345,12 +333,16 @@ func (s *Server) grantFollowUpBuffFor(sink *frameSink, target script.Handle, id 
 	if !rollBuffRatio(def.EffectRatio) {
 		return 0
 	}
+	stacks := def.OverlayCount
+	if overlay > 0 {
+		stacks = overlay
+	}
 	life := time.Duration(durMS) * time.Millisecond
 	if life <= 0 {
 		life = time.Duration(def.LifeTimeMS) * time.Millisecond
 	}
 	if life == 0 {
-		if def.OverlayCount == 0 {
+		if stacks == 0 {
 			s.trace("stance follow-up buff %s: 逐级行没有 LifeTime、也不叠层，挂不了", id)
 			return 0
 		}
@@ -366,18 +358,25 @@ func (s *Server) grantFollowUpBuffFor(sink *frameSink, target script.Handle, id 
 		}
 	})
 	buff := combatBuff{id: def.ID, level: level, category: def.Category, lua: def.LuaScript, caster: caster,
-		overlay: def.OverlayCount}
+		overlay: stacks}
 	buffStaticOf(&buff, def)
 	_, buff.casterName, _ = s.identOf(caster)
-	if def.OverlayCount > 0 {
+	if stacks > 0 {
 		buff.stacks = 1
 	}
-	if current != nil && def.OverlayCount > 0 {
+	if current != nil && stacks > 0 {
 		if current.slot != 0 {
 			buff.slot = current.slot
 		}
-		buff.stacks = min(current.stacks+1, def.OverlayCount) // 叠到上限后只刷新到期
+		buff.stacks = min(current.stacks+1, stacks) // 叠到上限后只刷新到期
 		s.stackBuff(sink, target, buff, life)
+		if buff.stacks > current.stacks && target.Kind == script.KindPlayer {
+			if pl := s.playerByKey(target.ID); pl != nil {
+				// 事件触发（bufftrigger.go）：载体叠层的 stack——层数真涨了才算（叠满后只刷新到期的不算）。
+				s.fireCarrierEvent(sink, triggerEvent{event: bufftrigger.EventStack, owner: pl, other: buff.caster},
+					triggerCarrier{id: buff.id, level: buff.level, buff: true, caster: buff.caster})
+			}
+		}
 		return buff.stacks
 	}
 	if current != nil {

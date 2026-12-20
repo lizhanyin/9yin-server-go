@@ -27,7 +27,7 @@ import (
 // BuffTrigger 描述里的一处触发。
 type BuffTrigger struct {
 	Event   string // hit / behit / parry / cast / dodge；空 = 没认出事件
-	Chance  int    // 100 = 没提几率；-1 = 提了没给数值
+	Chance  int    // 100 = 没提几率；负数 = 提了没给数值的档（ChanceWord*）
 	Cond    string // 机器条件（mp<40 一类；逗号分隔），空 = 无条件
 	CondRaw string // 机器判不了的条件原文（进了 Why）
 	CDMS    int    // 文本里的冷却（「200秒冷却」「每4秒最多触发一次」「25秒调息」）
@@ -329,7 +329,7 @@ func classifyBuffTrigger(t BuffTrigger) []BuffTrigger {
 		f, _ := strconv.ParseFloat(m[1], 64)
 		t.Chance = int(f + 0.5)
 	} else if bdChanceAny.MatchString(body) {
-		t.Chance = -1
+		t.Chance = chanceGradeOf(body, bdChanceAny)
 	}
 	if unparriedRe.MatchString(effect) {
 		t.Cond = joinCond(t.Cond, "unparried")
@@ -396,7 +396,7 @@ func classifyBuffTrigger(t BuffTrigger) []BuffTrigger {
 	return finalize(t)
 }
 
-// finalize 收口：带条件、几率没给数值的关着（原因与别的并写）；没点名状态、也没有直接
+// finalize 收口：带条件的关着；几率没给数值的也关着写上原因（生成器按档从配置表取到百分比后去掉这一段）；没点名状态、也没有直接
 // 回复的写明效果定不了。
 func finalize(t BuffTrigger) []BuffTrigger {
 	t.Cond = strings.ReplaceAll(t.Cond, "，", ",") // joinCond 并机器条件用的是全角逗号，表里只认半角

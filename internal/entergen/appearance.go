@@ -536,6 +536,13 @@ func appearanceProps(ctx Context) []IndexedProperty {
 			}
 		}
 	}
+	// 没结算的离线时段：官服 0x0D 尾带 OffLineTime＝离线小时数（f64；大号登陆2
+	// #268 末尾），就绪簇结算后单发清零（fssoloworld/offlineprize.go）。
+	if off := state.Offline; off != nil && off.DownUnix != 0 {
+		if prop, ok := OfflineTimeProp(float64(time.Now().Unix()-off.DownUnix) / 3600); ok {
+			props = append(props, prop)
+		}
+	}
 	return withKeybindArchiveProps(props, keybindArchiveProps(state))
 }
 

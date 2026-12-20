@@ -183,7 +183,7 @@ func TestShadowTickStationLoop(t *testing.T) {
 	// 奖励点：5 分钟步进。
 	off := shadow.roleState.Offline
 	off.PointAt = start.Add(-offlinePointStep).Unix()
-	s.shadowAccrue(shadow, off, start.Add(time.Second))
+	s.shadowAccrue(off, start.Add(time.Second))
 	if off.Points == 0 {
 		t.Fatal("奖励点应累积")
 	}

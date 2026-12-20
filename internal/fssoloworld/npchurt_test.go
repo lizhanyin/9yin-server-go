@@ -282,6 +282,7 @@ func TestGuideDartPinnedDamage(t *testing.T) {
 	inGuide := func() *combatFixture {
 		f := newCombatFixture(t, 16, map[string]string{"MaxLife": "1000"})
 		f.pl.roleState.Resource = guideScene
+		wearAmmo(f.pl, 60) // 暗器普攻出一次招扣一枚：得先穿一叠（ammostack.go）
 		return f
 	}
 	// notPinned 「没固定」的判据：帧里没有固定 50 的命中帧，掉血在 1–49 之间（这个夹具的公式值
@@ -297,6 +298,7 @@ func TestGuideDartPinnedDamage(t *testing.T) {
 	// 致死的一击记配置值：46 血的怪一镖打死，帧里是 50。
 	f := newCombatFixture(t, 16, map[string]string{"MaxLife": "46"})
 	f.pl.roleState.Resource = guideScene
+	wearAmmo(f.pl, 60)
 	if got := cast(f); !strings.Contains(got, hit50) || !strings.Contains(got, "allprop(npc:HPRatio=0,HitHPRatio=0,Dead=1,LastObject=o:0/0)") {
 		t.Fatalf("致死的一击应记 50 并跟死亡帧:\n got: %s", got)
 	}
@@ -311,6 +313,7 @@ func TestGuideDartPinnedDamage(t *testing.T) {
 	// 不在新手副本：走公式（这个夹具的飞镖公式值是个位数，远不到 50）。
 	f = newCombatFixture(t, 16, map[string]string{"MaxLife": "1000"})
 	f.pl.roleState.Resource = "other_scene"
+	wearAmmo(f.pl, 60)
 	if got := cast(f); !notPinned(f, got) {
 		t.Fatalf("别的场景的飞镖照旧走公式:\n got: %s\n HP=%d", got, f.hp())
 	}

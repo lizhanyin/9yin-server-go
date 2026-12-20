@@ -181,6 +181,30 @@ func TestMoveItemSwapAndBagMove(t *testing.T) {
 	if !moved {
 		t.Fatalf("背包挪格失败: %+v", pl.roleState.BagItems)
 	}
+
+	// 源行是多件的非暗器装备（gm item 发的）：只抽 1、行还在源格，退件得另找空格——落回
+	// 源格就跟没删的源行挤在同一格（可堆叠暗器整叠穿上，不走这一支：ammostack_test.go）。
+	pl.roleState.BagItems = append(pl.roleState.BagItems, rolestate.BagItem{
+		Slot: 5, ConfigID: "cloth_stacktest", Amount: 3, ViewID: 2, Seq: 9})
+	s.handleMoveItem(pl, moveMsg(121, 5, 1, 3))
+	at5, retired := 0, false
+	for _, item := range pl.roleState.BagItems {
+		if item.Slot == 5 {
+			at5++
+		}
+		if item.ConfigID == "cloth_b0005" && item.Slot != 5 {
+			retired = true
+		}
+	}
+	if worn := pl.roleState.Equips[0]; len(pl.roleState.Equips) != 1 || worn.ConfigID != "cloth_stacktest" {
+		t.Fatalf("多件行换装后装备列: %+v", pl.roleState.Equips)
+	}
+	if row := pl.roleState.BagItems[len(pl.roleState.BagItems)-2]; row.Slot != 5 || row.Amount != 2 {
+		t.Fatalf("源行应只抽 1 件: %+v", pl.roleState.BagItems)
+	}
+	if at5 != 1 || !retired {
+		t.Fatalf("退件不该跟没删的源行挤在同一格: %+v", pl.roleState.BagItems)
+	}
 }
 
 // frameContains 帧字节包含子串（GBK 路径/ConfigID 断言用）。

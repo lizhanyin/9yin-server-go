@@ -56,7 +56,12 @@
 	<Property ID="ParryRunAddFactor" Value="-0.7" desc="持架时 RunSpeedAdd 的比例（−70%）"/>
 	<Property ID="ParryUpSpeedDelta" Value="-1" desc="持架时 ParryUpSpeedAdd 的战斗态差"/>
 	<Property ID="ParryUpSpeedIdleDelta" Value="-3" desc="持架时 ParryUpSpeedAdd 的非战斗态差"/>
-	<Property ID="ParryDrainRatioPerSecond" Value="0.01" desc="战斗中持架每秒扣掉的招架值（上限的 1%）"/>
+	<Property ID="ParryDrainRatioPerSecond" Value="0.01" desc="持架流失每层每秒扣掉的招架值（上限的 1%）"/>
 	<Property ID="ParryPenetration" Value="0.1" desc="招架穿透比：多行伤害聚合路径里后加的平加同样吃招架"/>
 	<Property ID="SitcrossFullRecoverySeconds" Value="10" desc="打坐回满节拍数：每跳回复 ceil(上限 / 它)"/>
+	<Property ID="ParryConsumeDelay" MS="5000" desc="持架多久没挡下攻击就开始流失招架值"/>
+	<Property ID="ParryConsumeStackEvery" MS="5000" desc="持架流失每多久加一层"/>
+	<Property ID="ParryConsumeMaxStacks" Value="5" desc="持架流失最多几层"/>
+	<Property ID="FeintBreakParryMS" MS="3000" desc="虚招命中举架的人＝破架（伤害照实际算）：之后不能格挡多久"/>
+	<Property ID="ParryExhaustedCantParryMS" MS="10000" desc="招架值耗尽＝破架：之后不能格挡多久"/>
 </Object>

@@ -180,6 +180,24 @@ func TestLoadRealTables(t *testing.T) {
 			t.Fatalf("%s = %+v, want 一处破架 3 秒", skill, rows)
 		}
 	}
+	// 横冲势（2026-12-18 按状态定义对照补的加行）：生成器没认出「造成其…眩晕」，订正表补眩晕 3 秒，
+	// 载体是这一招自带的横冲势。
+	if rows := cat.Controls("wx_jh_jzj01", 1); len(rows) != 1 || rows[0].Kind != "stun" || rows[0].DurMS != 3000 ||
+		rows[0].Buff != "buf_wx_jh_jzj01_01" || rows[0].Source != "manual" {
+		t.Fatalf("wx_jh_jzj01 = %+v, want 眩晕 3 秒", rows)
+	}
+	// 黄泉恶水（2026-12-18 裁决：「若命中存在黄泉标记的敌方…昏迷」以标记为条件）：产物里无条件的击晕行被订正表
+	// 顶成关着的——这一招不再有可生效的控制行。
+	if rows := cat.Controls("CS_single_hqes", 1); len(rows) != 0 {
+		t.Fatalf("CS_single_hqes 的击晕以黄泉标记为条件，不该无条件生效: %+v", rows)
+	}
+	closed := false
+	for _, e := range cat.All("CS_single_hqes", 1) {
+		closed = closed || (e.Kind == "stun" && !e.Enabled && e.Cond != "" && e.Source == "manual")
+	}
+	if !closed {
+		t.Fatalf("CS_single_hqes 的击晕行应由订正表关着写明条件: %+v", cat.All("CS_single_hqes", 1))
+	}
 	if total, overrides, _ := cat.Count(); total < 3 || overrides < 3 {
 		t.Fatalf("行数 %d（订正 %d）", total, overrides)
 	}

@@ -232,7 +232,7 @@ func (s *Server) shadowInfoOf(pl *Player) *entergen.ShadowInfo {
 	if job, ok := catalog.Job(off.JobID); ok {
 		if w, has := catalog.WorkClothOf(job); has {
 			cloth := w.Male
-			if pl.roleState.Sex == 1 {
+			if pl.roleState.Sex == 2 { // 建号性别 1 男 / 2 女（roles.go）；没记的（0）当男的
 				cloth = w.Female
 			}
 			info.WorkCloth = cloth
@@ -345,6 +345,8 @@ func (s *Server) storeLoadEnter(id1 uint32, p []byte) bool {
 	// 普攻登录自愈：快捷栏普攻条目改 func/normal_attack、错穿在武器槽的暗器挪到 23 槽
 	//（normalattack.go）。
 	s.normalAttackLoginPrepare(pl)
+	// 可堆叠暗器登录自愈：包里的散行并叠、挤在同一格的挨开（ammostack.go）。
+	s.ammoStackLoginRepair(pl)
 	// 绑定登录自愈：已穿件 / 包里的拾取绑定件补 BindStatus（itembind.go）。
 	s.bindLoginPrepare(pl)
 	// 风物志登录自愈：背包里的卡牌道具收进收集集、穿戴表剔目录外卡号（card.go；记录表在
@@ -481,13 +483,13 @@ func (s *Server) clientReady(pl *Player) {
 		// 大轻功高阶池三帧（qinggong.go；ActiveQGSkillRec 整块在进场帧里紧跟 QingGongRec，
 		// 官服登录位，不在这里）。
 		qgRows := s.pushQingGongVitals(pl)
-		// 离线江湖：修炼收尾（重启丢了化身也没漏结算）→ 结算折算待领清单＋
-		// 三张记录表整推＋113 领奖窗（offlineprize.go；离线 ≥1 小时才有窗口）。
+		// 离线江湖：修炼收尾（重启丢了化身也没漏结算）→ 三张记录表整推 → 离线
+		// 结算簇（历练转化＋官服帧序）→ 113 领奖窗（offlineprize.go；离线 ≥1 小时
+		// 才折算奖励）。
 		s.offlineTrusteeFinalize(&pl.roleState)
 		// 离线修炼这一下若恰好把内功抬到新手保护的门槛（freshman.go）：进场帧已经发出去了，
 		// 本人 436 跟着补清（没过门槛零帧）。
 		s.syncFreshManProtect(pl)
-		s.offlineSettle(pl, time.Now())
 		offRows := s.offlineLoginPush(pl, time.Now())
 		s.trace("ready native %d frames client=%d letters=%d titles=%d origins=%d cardRows=%d qgRows=%d offRows=%d",
 			len(frames), pl.Conn1, letters, titles, origins, cardRows, qgRows, offRows)

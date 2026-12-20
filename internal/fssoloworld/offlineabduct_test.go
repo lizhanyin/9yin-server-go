@@ -3,6 +3,7 @@
 package fssoloworld
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/lizhanyin/9yin-server-go/internal/entergen"
@@ -111,6 +112,37 @@ func TestAbductSaleAndSlave(t *testing.T) {
 	}
 	if shadow.roleState.Offline.JobID != "LX_001_020" {
 		t.Fatalf("奴工活 = %s（应 LX_001_020）", shadow.roleState.Offline.JobID)
+	}
+}
+
+// 离线工作服按建号性别分（1 男 / 2 女，没记的 0 当男的）。2026-12-19 审查：shadowInfoOf 写反了（男号拿到女装、
+// 女号拿到男装）。夹具 born04 → LX_001_001 的工作服是 FBjianghu024（男装 b_ 模型、女装 g_ 模型）。
+// 卖身为奴那处同样写反了、一并改了，但没验：数据里 CvtJobSaleBoy 与 CvtJobSaleGirl 是同一张表（LX_001_020），
+// 分不出男女。
+func TestOfflineWorkClothBySex(t *testing.T) {
+	s, _, _ := newOfflineTestPlayer(t, 273, "born04")
+	for i, c := range []struct {
+		name, want, other string
+		sex               int
+	}{{"猎物庚", `obj\char\b_`, `obj\char\g_`, 0}, {"猎物辛", `obj\char\b_`, `obj\char\g_`, 1}, {"猎物壬", `obj\char\g_`, `obj\char\b_`, 2}} {
+		shadow := armFeeShadow(t, s, c.name)
+		shadow.roleState.Sex = c.sex
+		cloth := s.shadowInfoOf(shadow).WorkCloth
+		if len(cloth) == 0 {
+			t.Skipf("夹具的 %s 没有工作服", shadow.roleState.Offline.JobID)
+		}
+		has := map[string]bool{}
+		for _, model := range cloth {
+			if strings.HasPrefix(model, c.want) {
+				has["want"] = true
+			}
+			if strings.HasPrefix(model, c.other) {
+				has["other"] = true
+			}
+		}
+		if !has["want"] || has["other"] {
+			t.Errorf("第 %d 例（性别 %d）的工作服 = %v，应只有 %s 开头的", i, c.sex, cloth, c.want)
+		}
 	}
 }
 

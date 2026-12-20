@@ -53,7 +53,6 @@ var (
 	companionRetarget   = rule.Float("Companion", "Retarget", "Value", 1.0, "目的地挪了超过它才改目的地（推断：免得队长每步都重发）")
 	companionDropBehind = rule.Float("Companion", "DropBehind", "Value", 2.0, "传送 / 换图落在队长身后几米")
 	companionStep       = rule.Duration("Companion", "Step", "MS", 250*time.Millisecond, "位置推进节拍")
-	companionSlowStep   = rule.Duration("Companion", "SlowStep", "MS", time.Second, "队伍状态节拍")
 )
 
 // companionStatus 伙伴在干什么。
@@ -100,8 +99,6 @@ type companionEntity struct {
 	turn       float32            // 上一条行走记录的转向号（中途进场的观看者补发时用）
 	watchers   map[uint64]*Player // 客户端上有它的对象的在线玩家
 	pulseOn    bool
-	nextSlow   time.Time // 最早下一次每秒拍（队伍状态）
-	sent       map[string]string
 }
 
 // companionOf 取伙伴实体。第一次取时按档案落在回程点；档案的场景解析不出＝nil（缺席）。
@@ -130,7 +127,7 @@ func (s *Server) companionProfile() companiondata.Profile {
 
 // companionInit 按档案建实体：落在回程点，满血蓝。
 func (s *Server) companionInit(p companiondata.Profile) {
-	c := &companionEntity{profile: p, watchers: map[uint64]*Player{}, sent: map[string]string{}}
+	c := &companionEntity{profile: p, watchers: map[uint64]*Player{}}
 	if err := p.Validate(); err != nil {
 		s.trace("companion: 档案不可用，伙伴缺席: %v", err)
 	} else {
@@ -491,8 +488,8 @@ func (s *Server) companionSendHome(c *companionEntity) {
 
 // ---- 心跳 ----
 
-// companionPulse 伙伴的一拍（挂在战斗时钟上）：跟着 / 走着时每 250ms 推位置；在队里时
-// 每秒推一次队伍状态。没事做心跳就停，下一次带它 / 进队再起。
+// companionPulse 伙伴的一拍（挂在战斗时钟上）：跟着 / 走着时每 250ms 推位置。没事做心跳就
+// 停，下一次带它再起（队伍状态另走 team.go 的每秒一拍）。
 func (s *Server) companionPulse() {
 	c := s.companion
 	if c == nil {
@@ -500,12 +497,7 @@ func (s *Server) companionPulse() {
 	}
 	c.pulseOn = false
 	s.companionFollowStep(c)
-	now := combatNow()
-	if c.team != nil && !now.Before(c.nextSlow) {
-		c.nextSlow = now.Add(companionSlowStep)
-		s.companionTeamTick(c)
-	}
-	if c.moving || c.status == companionFollowing || c.status == companionWaiting || c.team != nil {
+	if c.moving || c.status == companionFollowing || c.status == companionWaiting {
 		c.pulseOn = true
 		s.after(companionStep, s.companionPulse)
 	}

@@ -608,7 +608,7 @@ func (s *Server) tiguanLeave(pl *Player) {
 // （队伍属性块归 team.go），否则清空。
 func tiguanCaptainReset(pl *Player) string {
 	if pl.team != nil {
-		return pl.team.captainName
+		return pl.team.captain.Name
 	}
 	return ""
 }

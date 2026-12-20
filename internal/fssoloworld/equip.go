@@ -185,8 +185,14 @@ func (s *Server) equipmentRow(configID, equipType string) bool {
 	return ok
 }
 
-// stackOrAddBagItem 入包单件：同 configID 同页有未满行 → 叠堆（上限 =
-// 行值/物品目录 MaxAmount；未标不设限），否则新行。返回行帧。
+// bagRowStackable 背包行可堆叠：不是逐件成行的装备 / 宝物，或是可堆叠暗器——暗器是装备行
+// 里唯一能叠的一族（ammostack.go），穿脱 / 挪格 / 整理三处共用。
+func (s *Server) bagRowStackable(configID, equipType string) bool {
+	return !s.equipmentRow(configID, equipType) || s.ammoStackMax(configID, equipType, 0) > 0
+}
+
+// stackOrAddBagItem 入包：可堆叠物（含整叠脱下的暗器）同 configID 同页的未满行先并
+// （上限 = 行值 / 物品目录 MaxAmount），并不完的余量另起一行。返回行帧。
 //
 // 装备 / 宝物不叠：每件有自己的词条与 UID，并入同模板行就把实例丢了——脱下的
 // 翡翠墨玉璜曾并进包里那一行成 Amount=2（目录 MaxAmount=2 算「还能叠」；没标
@@ -198,33 +204,40 @@ func (s *Server) stackOrAddBagItem(pl *Player, item rolestate.BagItem) ([][]byte
 }
 
 // stackOrAddBagItemRaw stackOrAddBagItem 的入包主体（风物志收集钩子在包装层）。
+// 已绑的不并进未绑行：绑定位记在行上，并过去就丢了（未绑并进已绑是官服口径，itemarrange.go）。
 func (s *Server) stackOrAddBagItemRaw(pl *Player, item rolestate.BagItem) ([][]byte, error) {
 	st := &pl.roleState
-	if item.Amount == 1 && !s.equipmentRow(item.ConfigID, item.EquipType) {
-		limit := item.MaxAmount
-		if limit == 0 {
-			if entry, ok := s.itemCatalogOf().Lookup(item.ConfigID); ok {
-				limit = entry.MaxAmount
-			}
-		}
-		for i := range st.BagItems {
-			if st.BagItems[i].ConfigID != item.ConfigID || st.BagItems[i].ViewID != item.ViewID {
+	var frames [][]byte
+	if s.bagRowStackable(item.ConfigID, item.EquipType) {
+		s.bagRowCanAbsorb(&item, 0) // 行上没记上限的补记目录值（add=0 只补记）
+		for i := 0; i < len(st.BagItems) && item.Amount > 0; i++ {
+			row := &st.BagItems[i]
+			if row.ConfigID != item.ConfigID || row.ViewID != item.ViewID ||
+				(row.Bind == 0 && item.Bind != 0) || !s.bagRowCanAbsorb(row, 0) {
 				continue
 			}
-			capacity := st.BagItems[i].MaxAmount
-			if capacity <= 0 {
-				capacity = limit
+			take := item.Amount
+			if row.MaxAmount > 0 {
+				take = min(take, row.MaxAmount-row.Amount)
 			}
-			if capacity > 0 && st.BagItems[i].Amount >= capacity {
-				continue // 该行已满：不可堆叠物逐件成行
+			if take <= 0 {
+				continue // 该行已满
 			}
-			st.BagItems[i].Amount++
-			return entergen.BagItemPushFrames(st.BagItems[i])
+			row.Amount += take
+			item.Amount -= take
+			push, err := entergen.BagItemPushFrames(*row)
+			if err != nil {
+				return frames, err
+			}
+			frames = append(frames, push...)
 		}
-		item.MaxAmount = limit
+	}
+	if item.Amount <= 0 {
+		return frames, nil // 全并进别的行了
 	}
 	st.BagItems = append(st.BagItems, item)
-	return entergen.BagItemPushFrames(item)
+	push, err := entergen.BagItemPushFrames(item)
+	return append(frames, push...), err
 }
 
 // pushEquipSlotModel op10 模型单值帧（官服方言：空槽显式回推裸身 000 族
@@ -294,22 +307,45 @@ func (s *Server) moveUnequip(pl *Player, srcSlot, dstView, dstSlot int32) {
 		return
 	}
 	equip := st.Equips[index]
-	slot := s.resolveBagSlot(pl, st, viewID, int(dstSlot), equip.ConfigID, "equip move 脱装")
-	if slot == 0 {
-		return
+	amount := max(equip.Amount, 1)
+	// 拖到同一种可堆叠暗器的那一行上＝叠堆，目标格非空不算：整叠叠得下就并进那一行；叠不完、或已绑的
+	// 不能并进未绑行，按自动落位走（并入未满行，余量落空格）。
+	merge := -1
+	if i := bagRowIndex(st, viewID, int(dstSlot)); i >= 0 && st.BagItems[i].ConfigID == equip.ConfigID &&
+		s.bagRowStackable(equip.ConfigID, equip.EquipType) {
+		if s.bagRowCanAbsorb(&st.BagItems[i], amount) && !(st.BagItems[i].Bind == 0 && equip.Bind != 0) {
+			merge = i
+		} else {
+			dstSlot = 0
+		}
+	}
+	slot := 0
+	if merge < 0 {
+		if slot = s.resolveBagSlot(pl, st, viewID, int(dstSlot), equip.ConfigID, "equip move 脱装"); slot == 0 {
+			return
+		}
 	}
 	st.Equips = append(st.Equips[:index], st.Equips[index+1:]...)
-	push, err := s.stackOrAddBagItem(pl, rolestate.BagItem{
-		Slot:       slot,
-		ConfigID:   equip.ConfigID,
-		ItemType:   s.itemTypeWithCatalog(equip.ItemType, equip.ConfigID),
-		Amount:     1,
-		ViewID:     viewID,
-		Seq:        equip.Seq,
-		UID:        equip.UID,
-		EquipType:  equip.EquipType, // 装备行渲染闸：脱下入包仍须真值
-		ItemTraits: equip.ItemTraits,
-	})
+	// 整叠穿在槽上的暗器整叠回包（并入同 ID 的未满行，并不完的余量落在空格）。
+	var push [][]byte
+	var err error
+	if merge >= 0 {
+		st.BagItems[merge].Amount += amount
+		push, err = entergen.BagItemPushFrames(st.BagItems[merge])
+	} else {
+		push, err = s.stackOrAddBagItem(pl, rolestate.BagItem{
+			Slot:       slot,
+			ConfigID:   equip.ConfigID,
+			ItemType:   s.itemTypeWithCatalog(equip.ItemType, equip.ConfigID),
+			Amount:     amount,
+			MaxAmount:  equip.MaxAmount,
+			ViewID:     viewID,
+			Seq:        equip.Seq,
+			UID:        equip.UID,
+			EquipType:  equip.EquipType, // 装备行渲染闸：脱下入包仍须真值
+			ItemTraits: equip.ItemTraits,
+		})
+	}
 	if err != nil {
 		s.trace("equip move: 脱装入包帧编码失败 %s: %v", equip.ConfigID, err)
 		return
@@ -365,10 +401,22 @@ func (s *Server) moveEquip(pl *Player, srcView, srcSlot, dstSlot int32) {
 		s.trace("equip move: %s 不可穿：%s 拒收 client=%d", item.ConfigID, reason, pl.Conn1)
 		return
 	}
+	// 可堆叠暗器整叠穿上（官服 #5549 / #5550：背包行整行删、装备行带 Amount / MaxAmount）；别的
+	// 多件行（gm item 发的）仍抽 1。
+	ammoMax := s.ammoStackMax(item.ConfigID, equipType, item.MaxAmount)
+	stacked := item.Amount > 1 && ammoMax == 0
+	// 退件落位：源行整行挪走就回源格；源行还在（抽 1）得另找空格——落回源格会跟没删的堆叠行
+	// 挤在同一格。包满则整单拒收（还没动账）。
+	retSlot := int(srcSlot)
+	if _, occupied := equipAt(st, slot); stacked && occupied {
+		if retSlot = s.resolveBagSlot(pl, st, viewID, 0, item.ConfigID, "equip move 退件"); retSlot == 0 {
+			return
+		}
+	}
 	// 穿上即绑（itembind.go）：装备绑定的件穿上后 BindStatus=1，纸娃娃行帧自带；
 	// 脱下入包随件携带——客户端不再按「装备后绑定」弹确认窗。
 	s.bindOnWear(st, index, &item)
-	// 占槽换装：原槽件先摘下（稍后退回源格）。
+	// 占槽换装：原槽件先摘下（稍后退回背包）。
 	var swapped *rolestate.EquipItem
 	for i := range st.Equips {
 		if st.Equips[i].Slot == slot {
@@ -379,7 +427,6 @@ func (s *Server) moveEquip(pl *Player, srcView, srcSlot, dstSlot int32) {
 		}
 	}
 	// 源行扣件（堆叠件抽 1，抽空清行）。
-	stacked := item.Amount > 1
 	if stacked {
 		st.BagItems[index].Amount--
 	} else {
@@ -397,10 +444,11 @@ func (s *Server) moveEquip(pl *Player, srcView, srcSlot, dstSlot int32) {
 	}
 	if swapped != nil {
 		push, err := s.stackOrAddBagItem(pl, rolestate.BagItem{
-			Slot:       int(srcSlot),
+			Slot:       retSlot,
 			ConfigID:   swapped.ConfigID,
 			ItemType:   s.itemTypeWithCatalog(swapped.ItemType, swapped.ConfigID),
-			Amount:     1,
+			Amount:     max(swapped.Amount, 1),
+			MaxAmount:  swapped.MaxAmount,
 			ViewID:     viewID,
 			Seq:        swapped.Seq,
 			UID:        swapped.UID,
@@ -423,6 +471,9 @@ func (s *Server) moveEquip(pl *Player, srcView, srcSlot, dstSlot int32) {
 		Seq:        item.Seq,
 		UID:        item.UID,
 		ItemTraits: item.ItemTraits,
+	}
+	if ammoMax > 0 {
+		worn.Amount, worn.MaxAmount = item.Amount, ammoMax
 	}
 	st.Equips = append(st.Equips, worn)
 	// 穿戴帧组（2433 参考端 pushWearFrames 序）：槽位清 → 纸娃娃行（含
@@ -468,9 +519,9 @@ func (s *Server) moveInsideBag(pl *Player, srcView, srcSlot, dstView, dstSlot in
 		return
 	}
 	item := st.BagItems[index]
-	// 同 configID 同页目标格 → 纯叠堆（并入后不得超堆叠上限——超限按
-	// 普通挪格走）。装备 / 宝物不叠（逐件成行，见 stackOrAddBagItem）。
-	if dstSlot != 0 && !s.equipmentRow(item.ConfigID, item.EquipType) {
+	// 可堆叠物同 configID 同页目标格 → 纯叠堆（并入后不得超堆叠上限——超限按
+	// 普通挪格走）。逐件成行的装备 / 宝物不叠（见 stackOrAddBagItem）。
+	if dstSlot != 0 && s.bagRowStackable(item.ConfigID, item.EquipType) {
 		for i := range st.BagItems {
 			if i == index {
 				continue

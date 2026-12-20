@@ -2,8 +2,8 @@ package fssoloworld
 
 // companion_test.go 江湖伙伴（companion.go / companionteam.go；参考服 internal/bot 的口径，
 // 用户裁决＝按参考服做独立实体、不用 AI 玩家）：进程级单例文档实体——成都回程点站着，同场景
-// 玩家进场收它的玩家外形建档（0x28 Type=2）；445 名字对上立即入队（team_rec 行 1＋m395＋
-// 人数 2，同图不自动跟随）；311 离队保留队；444 / 312 / 下线它回回程点；跟随按参考服的距离
+// 玩家进场收它的玩家外形建档（0x28 Type=2）；445 名字对上立即入队（team_rec 行 1＋
+// 人数 2＋7309＋m396 [1]，同图不自动跟随）；311 离队保留队；444 / 312 / 下线它回回程点；跟随按参考服的距离
 // 阈值走 0x21 位移记录；带队换图跟着过去；档案可用 NINEYIN_COMPANION 覆盖；GM 读数与动作。
 
 import (
@@ -170,7 +170,8 @@ func companionGM(t *testing.T, f *companionFixture, args ...string) string {
 
 // ---- 投影 ----
 
-// 回程点场景解析不出＝伙伴缺席：不建实体、445 / 311 / 进场都零帧零队、GM 报缺席。
+// 回程点场景解析不出＝伙伴缺席：不建实体、445 / 311 / 进场都不建队（445 那个名字当真人找，
+// 名册里没有只回 7910）、GM 报缺席。
 func TestCompanionAbsent(t *testing.T) {
 	f := withCompanion(t)
 	prev := companionSceneDir
@@ -182,8 +183,8 @@ func TestCompanionAbsent(t *testing.T) {
 	f.s.presenceEnter(f.pl)
 	f.say(t, 445, companionName)
 	f.say(t, 311, companionName)
-	if f.pl.team != nil || len(f.take()) != 0 {
-		t.Fatalf("缺席时不建队、零帧: team=%v", f.pl.team)
+	if tips := teamTips(f.take()); f.pl.team != nil || len(tips) != 1 || tips[0] != "7910" {
+		t.Fatalf("缺席时不建队、445 只回一条 7910: team=%v 提示 %v", f.pl.team, tips)
 	}
 	if out := companionGM(t, f); !strings.Contains(out, "伙伴缺席") {
 		t.Fatalf("GM 应报缺席: %q", out)
@@ -268,10 +269,10 @@ func TestCompanionInvite(t *testing.T) {
 	c := s.companionOf()
 	s.companionEnter(pl)
 	f.take()
-	// 名字对不上。
+	// 名字对不上伙伴：当真人找，名册里没有 → 只回 7910，不建队。
 	f.say(t, 445, "路人甲")
-	if pl.team != nil || len(f.take()) != 0 {
-		t.Fatalf("名字对不上不应建队: team=%v", pl.team)
+	if tips := teamTips(f.take()); pl.team != nil || len(tips) != 1 || tips[0] != "7910" {
+		t.Fatalf("名字对不上不应建队: team=%v 提示 %v", pl.team, tips)
 	}
 	// 伙伴不在邀请人的场景。
 	pl.npcScene = presenceScene
@@ -291,7 +292,7 @@ func TestCompanionInvite(t *testing.T) {
 	}
 	rows, dels := companionTeamRows(t, sent)
 	wantRows := []companionRow{
-		{row: 0, name: "测试侠", scene: ""}, // 队长行的 c1 是建队后 0x13 补写的
+		{row: 0, name: "测试侠", scene: `ini\scene\city05_ChengDu`},
 		{row: 1, name: companionName, scene: `ini\scene\city05_ChengDu`, pos: 1},
 	}
 	if len(dels) != 0 || len(rows) != len(wantRows) {
@@ -305,22 +306,59 @@ func TestCompanionInvite(t *testing.T) {
 	if got := companionMemberCount(sent); got != 2 {
 		t.Errorf("TeamMemberCount 终值 = %d, want 2", got)
 	}
+	if !teamTipHas(sent, "7309", companionName) {
+		t.Error("应提示「伙伴加入队伍」7309")
+	}
+	// m395 只有建队簇那一条（官服：后来者走 m396 [1]，从不发第二条 m395）；m396＝队长的
+	// [2]（建队）＋伙伴的 [1]（入队），伙伴那条带它的现值。
 	joins := entryCustomFrames(sent, 395)
-	if len(joins) != 2 { // 队长（建队簇）＋伙伴
-		t.Fatalf("m395 应两条: %d", len(joins))
+	if len(joins) != 1 || joins[0].Values[2].Text != "测试侠" {
+		t.Fatalf("m395 应只有建队簇那一条: %+v", joins)
 	}
-	last := joins[len(joins)-1].Values
-	if last[1].Int32 != 0 || last[2].Text != companionName || last[3].Float32 != float32(companionHome[0]) ||
-		last[4].Float32 != float32(companionHome[2]) || last[5].Int32 != 100 || last[6].Int32 != 100 || last[7].Float32 != 0 {
-		t.Errorf("伙伴的 m395: %+v", last)
+	status := entryCustomFrames(sent, 396)
+	if len(status) != 2 || status[0].Values[1].Int32 != 2 || status[0].Values[2].Text != "测试侠" ||
+		status[1].Values[1].Int32 != 1 || status[1].Values[2].Text != companionName {
+		t.Fatalf("m396 应是队长的 [2] 与伙伴的 [1]: %+v", status)
 	}
-	if got := entryCustomFrames(sent, 396); len(got) != 1 { // 只有建队簇里队长那一条
-		t.Errorf("入队不应给伙伴推 m396（m395 已带状态）: %d 条", len(got))
+	if last := status[1].Values; last[4].Float32 != float32(companionHome[0]) ||
+		last[6].Float32 != float32(companionHome[2]) || last[8].Int32 != 100 {
+		t.Errorf("伙伴的 m396: %+v", last)
 	}
 	// 幂等：再发一次零帧。
 	f.say(t, 445, companionName)
 	if got := f.take(); len(got) != 0 || !pl.team.companion {
 		t.Fatalf("重复 445 应幂等: %d 帧", len(got))
+	}
+}
+
+// 队里带着伙伴时真人入队：新人的行插在伙伴之前（行 1、伙伴挪到行 2），他那份名单里自己
+// 是零值，下一拍不多推；伙伴行的状态记录跟着行号走。
+func TestCompanionTeamRealJoin(t *testing.T) {
+	f := withCompanion(t)
+	s, pl := f.s, f.pl
+	s.players.SetupPlayerName(pl.Conn1, pl.Conn2, pl.Name) // 应答按名字回找邀请人（登录时登记；夹具是直接赋的名）
+	s.companionEnter(pl)
+	f.say(t, 445, companionName)
+	f.take()
+	b, fb := teamPlayer(t, s, 62, "徐傠囃辭睼", 321, 713)
+	_, sentB := teamRecruit(t, s, pl, b, f.frames, fb)
+	team := pl.team
+	if team == nil || team.rowOf(b) != 1 || !team.companion || team.rows() != 3 || len(team.sent) != 3 ||
+		team.sent[2].Name != companionName || team.sent[1].Name != b.Name {
+		t.Fatalf("新人应占行 1、伙伴在末行: 行 %d 行数 %d 已发 %+v", team.rowOf(b), team.rows(), team.sent)
+	}
+	list := entryCustomFrames(sentB, 395)
+	if len(list) != 1 || len(list[0].Values) != 2+7*3 || list[0].Values[9].Text != b.Name ||
+		list[0].Values[10].Float32 != 0 || list[0].Values[12].Int32 != 0 || list[0].Values[16].Text != companionName ||
+		list[0].Values[17].Float32 != float32(companionHome[0]) {
+		t.Errorf("新人的名单：自己零值、伙伴带现值: %+v", list)
+	}
+	if st := entryCustomFrames(sentB, 396); len(st) != 1 || st[0].Values[1].Int32 != 1 || st[0].Values[2].Text != b.Name {
+		t.Errorf("新人应只收自己那条 m396 [1]: %+v", st)
+	}
+	teamAdvance(f.clock, s, teamStep)
+	if n := len(entryCustomFrames(f.take(), 396)) + len(entryCustomFrames(teamTake(fb), 396)); n != 0 {
+		t.Errorf("状态没变不应推 m396: %d 条", n)
 	}
 }
 
@@ -716,8 +754,8 @@ func TestCompanionSceneChange(t *testing.T) {
 		t.Errorf("TeamMemberCount 终值 = %d, want 2", got)
 	}
 	joins := entryCustomFrames(sent, 395)
-	if len(joins) != 1 || joins[0].Values[2].Text != companionName {
-		t.Errorf("应重推伙伴的 m395: %+v", joins)
+	if len(joins) != 1 || joins[0].Values[2].Text != "测试侠" || joins[0].Values[9].Text != companionName {
+		t.Errorf("应重推全员名单 m395: %+v", joins)
 	}
 	// 重入后的第一拍队伍状态：行 1 / m395 刚带过的两名成员状态不原样再推一遍 m396。
 	f.tick(1)
@@ -862,6 +900,8 @@ func TestCompanionInviteNoStrayTeam(t *testing.T) {
 // 在队时每秒一拍：队员的坐标变了才推 m396，没变不推。
 func TestCompanionTeamTick(t *testing.T) {
 	f := companionAttachedAway(t)
+	f.tick(4) // 跨过到位后的第一个每秒拍（那一拍记下的才是终点）
+	f.take()
 	f.tick(5) // 跨过两个每秒拍
 	status := entryCustomFrames(f.take(), 396)
 	if len(status) != 0 {

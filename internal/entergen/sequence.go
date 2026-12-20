@@ -35,9 +35,18 @@ func PreReadyFrames(ctx Context, now time.Time) ([][]byte, error) {
 	// 先于客户端登录期的 107 转储）。客户端每收一帧 705 会强制
 	// camera_value/game_control_mode=0，须赶在场景加载的控制初始化之前
 	// 到达；无档零帧（客户端保持本地配置，首份转储落库作基线）。
+	// S2C 683 自动填充暗器开关排在 705 前（官服登录段位 #79 → #83；shotautofill.go）：
+	// 跟 705 一起发；没档但开关开着的也发（客户端登录段只认这一帧恢复勾选框）。
 	customizing, err := CustomizingFrame(ctx.State)
 	if err != nil {
 		return nil, err
+	}
+	if customizing != nil || ShotWeaponAutoFillOn(ctx.State) {
+		autoFill, err := ShotWeaponAutoFillFrame(ctx.State)
+		if err != nil {
+			return nil, err
+		}
+		frames = append(frames, autoFill)
 	}
 	if customizing != nil {
 		frames = append(frames, customizing)

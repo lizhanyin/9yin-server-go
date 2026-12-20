@@ -2,6 +2,7 @@ package entergen
 
 import (
 	"encoding/binary"
+	"math"
 	"testing"
 	"time"
 
@@ -121,5 +122,34 @@ func TestOfflineInteractRows(t *testing.T) {
 	}
 	if frames := OfflineInteractRebuildFrames(1, 2, 0, nil, now); len(frames) != 0 {
 		t.Fatalf("空日志帧数 = %d", len(frames))
+	}
+}
+
+// TestAppearanceTailOffLineTime 没结算的离线时段：0x0D 尾带 OffLineTime＝离线小时数
+// （f64，线型码 6；官服大号登陆2 #268 末尾）；已结算（下线时刻已清）不带。
+func TestAppearanceTailOffLineTime(t *testing.T) {
+	ctx := testContext(t)
+	ctx.State.Offline = &rolestate.OfflineState{DownUnix: time.Now().Add(-150 * time.Minute).Unix()}
+	frame, err := AppearanceFrame(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	entry, ok := clientdata.PlayerPropertyAny("OffLineTime")
+	if !ok || entry.TypeCode != 6 {
+		t.Fatalf("official2433 表应有 OffLineTime（double）：%+v %v", entry, ok)
+	}
+	if len(frame) < 10 || binary.LittleEndian.Uint16(frame[len(frame)-10:]) != entry.Index {
+		t.Fatalf("0x0D 尾应是 OffLineTime：% x", frame[len(frame)-16:])
+	}
+	if hours := math.Float64frombits(binary.LittleEndian.Uint64(frame[len(frame)-8:])); hours < 2.49 || hours > 2.51 {
+		t.Fatalf("OffLineTime = %v（应约 2.5 小时）", hours)
+	}
+	ctx.State.Offline.DownUnix = 0
+	bare, err := AppearanceFrame(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(bare) != len(frame)-10 {
+		t.Fatalf("已结算不应带 OffLineTime：%d vs %d", len(bare), len(frame))
 	}
 }

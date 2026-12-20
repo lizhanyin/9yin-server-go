@@ -33,6 +33,9 @@ type npcBrain struct {
 	sink  *frameSink // 这一拍要发的帧（懒建；目标玩家是受众）
 	calm  string     // 非空＝这一拍脱战，值是原因
 	again bool       // 500ms 后再决策
+	// parryAt 这一拍起手时受击者自动举架簇要插进帧汇的位置（m20 之前；-1＝这一拍没起手）。
+	// 举架要拿玩家的会话锁，不能在 f.mu 里做，解锁后由 npcThinkTree 补（autoparry.go）。
+	parryAt int
 }
 
 // npcThinkTree 行为树决策一拍：整拍持 f.mu；收尾按原来的次序——解锁 → 脱战，或
@@ -43,7 +46,7 @@ func (s *Server) npcThinkTree(f *npcFighter) {
 	if f.tree == nil {
 		f.tree = npcMeleeTree()
 	}
-	br := &npcBrain{s: s, f: f, pl: pl, now: now}
+	br := &npcBrain{s: s, f: f, pl: pl, now: now, parryAt: -1}
 	f.tree.Tick(br, now)
 	f.mu.Unlock()
 	if br.calm != "" {
@@ -54,6 +57,9 @@ func (s *Server) npcThinkTree(f *npcFighter) {
 		s.after(npcChaseStep, func() { s.npcThink(f) })
 	}
 	if br.sink != nil {
+		if br.parryAt >= 0 {
+			s.autoParryRaiseInto(pl, br.sink, br.parryAt)
+		}
 		br.sink.flush()
 	}
 }
@@ -212,6 +218,8 @@ func nbCast(br *npcBrain) behavior.Status {
 	sink.npcProp(f, "CurSkillTarget", entergen.ObjectValue(ident.objectID, ident.ownerID))
 	sink.add(entergen.LocationFrame(f.spawn.ObjectID, f.spawn.OwnerID,
 		float32(f.pos[0]), float32(f.pos[1]), float32(f.pos[2]), float32(f.pos[3])), nil, false)
+	// 受击者开了自动招架：举架簇排在 m20 之前（官服挑战包 143.494）；解锁后在 npcThinkTree 里补。
+	br.parryAt = len(sink.frames)
 	sink.pubCustom(20, sink.npcValue(f), entergen.CustomString(ref.action), sink.playerObject(),
 		entergen.CustomInt(0), entergen.CustomFloat32(0))
 	plan := br.s.skillHitPlan(ref.action, ref.def)

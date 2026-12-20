@@ -23,6 +23,8 @@ package fssoloworld
 //	293 攻击保护 [293, 项, 勾]（落档；本人 0x10 IsProtect*，不广播；pkmode.go）；
 //	305 返回选择角色 [305, 1 预检|0 确认]（预检不应答；确认＝角色离场＋0x04
 //	    角色清单，连接不断；selectreturn.go）；
+//	289 就近疗伤预检（零参）→ S2C 155；290 复活 / 救治 [290, 类型, …]（回城 / 原地 /
+//	    痊愈 / 就近、救治重伤的人、呼叫救助；relive.go）；
 //	972 单机引导步骤 [972, 4|5]（新手副本黑幕窗点选：初出茅庐／再战江湖，
 //	    guide.go）；
 //	950 新手帮助步骤完成 [950, 0, "<下一步>"]（回写 HelpStepID，guide.go）；
@@ -66,6 +68,9 @@ const (
 	clientCustomNewRide         int32 = 266 // 新坐骑（激活/勾选/宝箱/上马，mount.go）
 	clientCustomRideSkill       int32 = 961 // 骑术技能（坐骑快捷栏，mount.go）
 	clientCustomCheckedSelect   int32 = 305 // 返回选择角色 [305, 1 预检|0 确认]（selectreturn.go）
+	clientCustomReliveCheck     int32 = 289 // 就近疗伤预检（零参）→ S2C 155（relive.go）
+	clientCustomRelive          int32 = 290 // 复活 / 救治 [290, 类型, check, value]（relive.go）
+	clientCustomShotAutoFill    int32 = 272 // 自动填充暗器开关 [272, 0|1]（CLIENT_CUSTOMMSG_AUTO_EQUIP_SHOTWEAPON，ammostack.go）
 )
 
 // 梳妆阁（attire.go / attirecollect.go / attirecopy.go）：保存形象 / 显示档位 / 右键图纸
@@ -153,6 +158,7 @@ func (s *Server) clientActivity(pl *Player, frame []byte) bool {
 			s.notePlayerMotion(pl, state)
 		}
 		s.itemReadInterruptOnMotion(pl) // 读条中途走动 / 腾空：打断（itemuse.go；被定在原地时只记了停步，不会触发）
+		s.autoParryOnMotion(pl)         // 自动举的架：走动 / 腾空即收（autoparry.go）
 		// 绑票：携带被绑者走到买家身边自动成交（offlineabduct.go）。
 		s.offlineAbductSaleCheck(pl)
 		return true
@@ -202,6 +208,11 @@ func (s *Server) dispatchCustom(pl *Player, message entergen.CustomInbound) {
 		//（equip.go，官服穿/脱真机方言）。
 		if s.requireRoleState(pl, id) {
 			s.handleMoveItem(pl, message)
+		}
+	case clientCustomShotAutoFill:
+		// msg272 自动填充暗器开关 [272, 0|1]：存档，零应答（官服 完整引导-女 #1174；ammostack.go）。
+		if s.requireRoleState(pl, id) {
+			s.handleAutoEquipShotWeapon(pl, message)
 		}
 	case clientCustomUseItem:
 		// msg31 使用道具：读条流 → 效果（武学书学习/钱袋）→ 扣件
@@ -330,6 +341,15 @@ func (s *Server) dispatchCustom(pl *Player, message entergen.CustomInbound) {
 		// msg305 返回选择角色 [305, 1 预检|0 确认]（selectreturn.go）：预检不应答
 		// （官服口径，客户端等满 10 秒自行确认）；确认＝角色离场 + 0x04 角色清单。
 		s.handleCheckedSelectRole(pl, message)
+	case clientCustomReliveCheck:
+		// msg289 就近疗伤预检（零参）：倒着就回 S2C 155，客户端弹就近复活的确认框（relive.go）。
+		s.handleReliveCheck(pl)
+	case clientCustomRelive:
+		// msg290 复活 / 救治 [290, 类型, …]：回城 / 原地 / 痊愈 / 就近复活、救治重伤的人、
+		// 呼叫救助（relive.go）。
+		if s.requireRoleState(pl, id) {
+			s.handleRelive(pl, message)
+		}
 	case clientCustomUseSkill:
 		// msg211 技能施放：受理/超距/冷却/MP 闸门与帧簇（skill.go）。
 		s.handleSkillCast(pl, message)
@@ -476,6 +496,9 @@ func (s *Server) dispatchCustom(pl *Player, message entergen.CustomInbound) {
 		// msg54 手动格挡（含非战斗态）：三属性权威帧，不碰 LogicState
 		//（parry.go；2026-11-24 官服抓包逐帧复核）。
 		s.handleParryState(pl, message)
+	case clientCustomParryType:
+		// msg218 招架类型 [218, 2, 类型]：手动招架 / 自动招架（autoparry.go；挑战包 141.885）。
+		s.handleParryType(pl, message)
 	case clientCustomChangeWarning:
 		// m292 Z 拔刀 / 收刀（零参）：翻 LogicState 0↔2，单属性帧应答
 		//（warning.go；官服「切换武器与招架」定版）。
@@ -536,9 +559,11 @@ func (s *Server) dispatchCustom(pl *Player, message entergen.CustomInbound) {
 		s.trace("custom message unhandled client=%d id=134 (captain reset)", pl.Conn1)
 	case clientCustomTeamTypeSet, clientCustomTeamCreate, clientCustomTeamLeave,
 		clientCustomTeamSetPickQual, clientCustomTeamSetPickMode, clientCustomTeamDestroy,
-		clientCustomTeamInvite, clientCustomTeamKickout:
-		// msg309/310/312/314/315/444 组队六命令（team.go；资料\队伍.pcapng 定版）＋
-		// msg445/311 邀请 / 踢出（只认江湖伙伴，companionteam.go）。
+		clientCustomTeamInvite, clientCustomTeamKickout, clientCustomTeamChangeCaptain,
+		clientCustomTeamMemberSet, clientCustomTeamSetSign, clientCustomRequestAnswer:
+		// 组队命令（team.go；资料\队伍.pcapng 单人包＋双开包定版）：建队 / 退队 / 解散 /
+		// 团队 / 分配方式 / 品质下限＋邀请 445 / 应答 101 / 踢出 311 / 转让 313 / 成员设置
+		// 308 / 队标 326；445 / 311 也认江湖伙伴（companionteam.go）。
 		s.handleTeamCommand(pl, id, message)
 	case clientCustomTiguan, clientCustomTiguanRoll:
 		// msg865 踢馆 [865,子令,…] / msg868 [868,1] 压轮盘（tiguan.go；参考服自推口径）。
@@ -653,6 +678,12 @@ func (s *Server) handleCustomizingUpload(pl *Player, message entergen.CustomInbo
 		return
 	}
 	pl.roleState.Customizing = rolestate.BinaryString(config)
+	// 开关字段跟着串的 [33] auto_equip_shotweapon 同步：两处是同一个开关（entergen.CustomizingAutoFill，
+	// 客户端 272 → 107 成对发）——字段与串不一致时以刚落库的串为准，存档里不留两个说法。
+	if fill := entergen.CustomizingAutoFill(pl.roleState.Customizing); fill != pl.roleState.AutoEquipShotWeapon {
+		pl.roleState.AutoEquipShotWeapon = fill
+		s.trace("auto fill shotweapon: 随配置串 [33] 同步为 %t client=%d", fill, pl.Conn1)
+	}
 	s.sendRoleSave(pl)
 	s.trace("saved customizing config %d bytes client=%d", len(config), pl.Conn1)
 }

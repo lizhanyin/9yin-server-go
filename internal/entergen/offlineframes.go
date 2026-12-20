@@ -49,6 +49,17 @@ func OfflineJobRowFrame(objectID, ownerID uint32, jobID string, sceneID int, wor
 	})
 }
 
+// OfflineTimeProp OffLineTime＝离线小时数（f64）。线型 double（线型码 6）不在按名
+// 解析面里，这里按名全表取下标；镜像方言没有这一位时 ok=false（调用方零帧）。
+// 官服：0x0D 尾带离线小时数、就绪簇结算后单发 0（大号登陆2 #268 / #1749）。
+func OfflineTimeProp(hours float64) (IndexedProperty, bool) {
+	entry, ok := clientdata.PlayerPropertyAny("OffLineTime")
+	if !ok {
+		return IndexedProperty{}, false
+	}
+	return IndexedProperty{Index: entry.Index, Name: entry.Name, Value: Float64Value(hours)}, true
+}
+
 // OfflineJobClearFrames 331 清表（rows＝客户端当前行数）。
 func OfflineJobClearFrames(objectID, ownerID uint32, rows int) [][]byte {
 	return RecordClearFrames(objectID, ownerID, RecordOffLineJob, rows)

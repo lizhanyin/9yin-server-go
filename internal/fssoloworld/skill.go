@@ -45,6 +45,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/lizhanyin/9yin-server-go/internal/bufftrigger"
 	"github.com/lizhanyin/9yin-server-go/internal/entergen"
 	"github.com/lizhanyin/9yin-server-go/internal/npcfeed"
 	"github.com/lizhanyin/9yin-server-go/internal/rule"
@@ -108,10 +109,18 @@ type combatState struct {
 	lastTaoLu string // 上一次受理技能的套路（换套路共享冷却闸）
 	curSkill  string // 进行中的技能（空 = 无）
 	castSkill string // 本次施放的技能号（命中引擎清了 curSkill 之后收招钩子还要它；luaskill.go）
+	prevCast  string // 上一次受理的技能号（触发表「再次施展」recast，bufftrigger_ext.go；v1.8）
+	lastCast  string // 最近一次受理的技能号（收招后不清；下一次受理时进 prevCast）
+	beat      int    // 这一招打到第几击 / 共几击（resolveSkillHit 期间；触发表 firsthit / lasthit）
+	beats     int
 	curTarget uint64 // 最近一次下发的 CurSkillTarget（0 = None）
 	castSeq   int    // 施放序号（收招定时器防串）
 	locked    bool   // CantMove/CantParry 置位中（锁定义簇 / 冲锋在途）
 	staged    *stagedRush
+	// castShotSeq / castShotMin / castShotMax 暗器打空的那一招（ammostack.go）：受理时记下面板上的
+	// Min/MaxShotDamage，同一施放序号的命中照它结算——行在受理时就删了，命中在之后才掷。
+	castShotSeq              int
+	castShotMin, castShotMax float64
 
 	// tgtCount 各招上次下发的技能行 CurTargetCount（官服只在值变时发：队伍.pcapng A 线全量 31 帧
 	// 逐一吻合；自身落点用它判「首次」——selfland.go。普通技照旧每次首击都发，只在这里记值）。
@@ -561,7 +570,7 @@ func (s *Server) handleSkillCast(pl *Player, message entergen.CustomInbound) {
 		s.breakQingGongForSkill(pl)
 	}
 	if len(frames) > 0 {
-		s.sendFrames(pl, frames)
+		s.sendCastFrames(pl, cast, frames, followUp != nil)
 	}
 	if followUp != nil {
 		followUp()
@@ -592,7 +601,7 @@ func (s *Server) handleItemSkillCast(pl *Player, message entergen.CustomInbound)
 		s.breakQingGongForSkill(pl) // 大轻功施技打断：只在受理后（同 handleSkillCast）
 	}
 	if len(frames) > 0 {
-		s.sendFrames(pl, frames)
+		s.sendCastFrames(pl, cast, frames, followUp != nil)
 	}
 	if followUp != nil {
 		followUp()
@@ -715,6 +724,16 @@ func (s *Server) planSkillCast(pl *Player, def skilldata.Definition, cast skillC
 		b.custom(707, entergen.CustomInt(useSkillResultBase+useSkillResultHPLess))
 		return b.done()
 	}
+	// 暗器扣件：要从身上那叠暗器扣件的招式（ammostack.go ammoCost），暗器槽没叠 / 不够就拒
+	// （客户端按 CanUse 自己拦键，这里堵改过的客户端；零应答同冷却）。
+	ammoIdx, ammoLeft := -1, 0
+	if cost := ammoCost(pl, def); cost > 0 {
+		if ammoIdx = ammoWorn(&pl.roleState); ammoIdx < 0 || pl.roleState.Equips[ammoIdx].Amount < cost {
+			s.trace("skill %s rejected: 暗器不够 client=%d", def.ID, pl.Conn1)
+			return b.done()
+		}
+		ammoLeft = pl.roleState.Equips[ammoIdx].Amount - cost
+	}
 	// 目标与射程。目标不在服务端目录时位置回落 m211 自报位（朝向无从得知，
 	// 保持 0）。
 	target := s.resolveSkillTarget(pl, &cast)
@@ -734,10 +753,11 @@ func (s *Server) planSkillCast(pl *Player, def skilldata.Definition, cast skillC
 	}
 	// 攻击门（pvp.go）点玩家的单体技、当前模式打不了 → 清扫帧之后只回提示（官服
 	// 2513.293：m1 [2,"8550"] → m1 [2,"9084"]）。范围技不拦（无官服样本，按「照常受理、
-	// 结算时逐个目标过门」处理）。
+	// 结算时逐个目标过门」处理）。v1.13：伤害技、和命中控制表里有对着目标生效的行的照拦；纯增益的非伤害技（治疗、易容这类）
+	// 点人不拦，不然给队友挂状态的行（aimed）在和平模式下受理不了（hostileControl，control.go）。
 	if def.HitShape.Kind == 0 {
 		if other := s.playerTargetByKey(pl, cast.targetKey()); other != nil {
-			if tips := s.pvpAttackTipsLocked(pl, st, other); len(tips) > 0 {
+			if tips := s.pvpAttackTipsLocked(pl, st, other); len(tips) > 0 && (def.IsDamage == 1 || s.hostileControl(pl, def.ID)) {
 				for _, tip := range tips {
 					b.custom(1, entergen.CustomInt(2), entergen.CustomString(tip))
 				}
@@ -837,7 +857,7 @@ func (s *Server) planSkillCast(pl *Player, def skilldata.Definition, cast skillC
 		b.prop("CurSkillCanNoLimit", entergen.ByteValue(1))
 	}
 	if def.Script == skilldata.ScriptLock {
-		b.custom(284)
+		b.custom(lockSkillNoticeMessage)
 		if !isChannel {
 			// 锁定技受理即交手（官服技能包 157.836）：三件套紧随 m284，首击只
 			// 刷新关系行（combatcore.go lockEngageLocked）。闪击通道技的受理簇
@@ -884,9 +904,27 @@ func (s *Server) planSkillCast(pl *Player, def skilldata.Definition, cast skillC
 	if spec := hitSpecOf(def.ID).selfBuff; spec != nil && !isChannel {
 		s.grantSelfBuffLocked(b, st, pl, *spec)
 	}
+	st.prevCast, st.lastCast = st.lastCast, def.ID
 	st.lastTaoLu, st.curSkill, st.castSkill = def.TaoLu, def.ID, def.ID // curTarget 由 skillTarget 维护
 	st.castSeq++
 	seq := st.castSeq
+
+	// 暗器扣件：帧排在交手 / 冷却 / 蓝怒帧之后、位置帧与 m20 之前（官服 #5921）。打到 0 的那一次
+	// 不发 Amount 帧，槽 23 的行直接删（状态在这里改，删行那一组帧在受理簇发出之后补）。
+	if ammoIdx >= 0 {
+		pl.roleState.Equips[ammoIdx].Amount = ammoLeft
+		if ammoLeft > 0 {
+			b.add(entergen.ObjectPropertyFrame(uint32(equipViewWire), uint32(entergen.EquipSlotShotWeapon), 1,
+				[]entergen.IndexedProperty{entergen.NamedProperty("Amount", entergen.Int32Value(int32(ammoLeft)))}))
+		} else {
+			// 行一删，暗器自带的 Min/MaxShotDamage 就离开面板了，可这一招的命中在受理之后才掷（公式
+			// 374 / 251 / 44 直接读这两位）——记下受理时的值，本招的命中照它结算（playerCombatProps
+			// 按施放序号认；ammostack.go）。
+			shot := s.playerPanel(pl)
+			st.castShotSeq, st.castShotMin, st.castShotMax = seq, shot["MinShotDamage"], shot["MaxShotDamage"]
+			pl.roleState.Equips = append(pl.roleState.Equips[:ammoIdx], pl.roleState.Equips[ammoIdx+1:]...)
+		}
+	}
 
 	// m20 动作名 = 招式表查表键（连招段按技能各自轮转）；闪击通道技取招式
 	// 表该招的首段动作（qzj_07_1，与技能 id 不同名）。
@@ -937,6 +975,10 @@ func (s *Server) planSkillCast(pl *Player, def skilldata.Definition, cast skillC
 	s.trace("skill %s accepted dist=%.2f mp=%d client=%d", def.ID, distance, st.mp, pl.Conn1)
 	return b.frames, func() {
 		s.broadcastEngagement(pl, engage)
+		if ammoIdx >= 0 && ammoLeft == 0 && !s.ammoAutoFill(pl) {
+			s.ammoStackExhausted(pl) // 暗器那叠打空、没得自动填充：槽 23 删行＋脱下帧组＋落档（ammostack.go）
+		}
+		s.summonAtCast(pl, def, cast) // 起手同刻召分身的招（summon.go）
 		// 闪击通道技：波次由通道引擎驱动（逐波索敌 + c71），不走招式表判定帧。
 		// 技能脚本 prepare 钩子 + 600 SKILL_BEGIN 命令（luaskill.go）。
 		s.skillLuaPrepare(pl, def, cast)
@@ -1072,6 +1114,10 @@ func (s *Server) finishCast(pl *Player, seq int, locked bool) {
 			if def, ok := s.skillDefinition(pl, finished); ok {
 				s.skillLuaFinish(pl, def, false)
 			}
+			// 事件触发（bufftrigger.go）：收招的 finish，「连击结束后」这类行。
+			sink := s.sinkFor(pl)
+			s.fireTriggers(sink, triggerEvent{event: bufftrigger.EventFinish, owner: pl, skill: finished})
+			sink.flush()
 		})
 	}
 }
@@ -1104,6 +1150,7 @@ func (s *Server) combatTick() {
 		}
 		maxMP := playerMaxMP(pl)
 		var regen [][]byte
+		shocked := false
 		if st.live.logic == logicSitcross {
 			// 打坐回复接管本拍：站立回复的小数累积不参与。
 			regen, st.mpCredit, st.hpCredit = s.sitTickLocked(pl, st, maxMP), 0, 0
@@ -1125,6 +1172,12 @@ func (s *Server) combatTick() {
 			st.mpCredit, st.mp = credit, mp
 			if mp != before {
 				regen = mpFrame(pl.wireIdent(), mp)
+			}
+			// 重伤：内力流失（relive.go；官服本人线路 复活.pcapng 260.524 起约每秒一拍）——救治中
+			// 不流。这一拍流尽的，流失帧排在休克簇之前（下面的 shocked）。
+			if st.live.down == logicInjury && st.live.cureBy == nil {
+				regen = append(regen, drainInjuryMP(pl, st, injuryDrainStep(maxMP))...)
+				shocked = st.mp == 0
 			}
 			// 站立回血（体魄公式；战斗中量级可忽略——与面板 Add 列同速）。回血吃淤血线
 			// （pvp.go）：血回到线上就停；脱战后（没有战斗活动、不在战斗态）淤血线跟着这一
@@ -1169,14 +1222,24 @@ func (s *Server) combatTick() {
 		}
 		st.mu.Unlock()
 		s.sendFrames(pl, rage)
+		if shocked {
+			// 内力流尽 → 休克（这一拍的流失帧在前、休克簇在后；剩下的回复 / 招架耐力对倒着的人
+			// 没有东西）。
+			s.sendFrames(pl, regen)
+			s.shockPlayer(pl)
+			continue
+		}
 		s.sendFrames(pl, regen)
 		// 血 / 怒变了的那几项经 0x2D 给对端（没变零帧；peermirror.go）。
 		s.vitalsMirror(pl, nil)
-		// 招架耐力：战斗中持架持续消耗、招架中不回复（parryvalue.go）；扣到 0 自动松架
-		//（松开簇跟在 ParryValue 帧之后；每拍兜底）。脱架后每秒 +1 回到上限
-		//（combatcore.go；抓包 226.834 起每秒 +1 回到上限）。
-		if frames := s.parryDrain(pl); len(frames) > 0 {
-			s.sendFrames(pl, frames)
+		// 招架耐力：持架流失（parryvalue.go：举架 5 秒没挡下攻击起每秒扣、层层递增），招架中不回复。
+		// 流失吃到 0 的那一拍直接接破架收尾（末拍 m24 26 排在松架簇之后，官服队伍包 2981.132）；
+		// 被挡下的某一击打到 0 的由每拍兜底收。脱架后每秒 +1 回到上限（combatcore.go；抓包
+		// 226.834 起每秒 +1 回到上限）。
+		frames, final := s.parryDrain(pl)
+		s.sendFrames(pl, frames)
+		if final > 0 {
+			s.parryExhausted(pl, final)
 		}
 		s.releaseParryIfExhausted(pl)
 		if frames := s.parryRegen(pl); len(frames) > 0 {

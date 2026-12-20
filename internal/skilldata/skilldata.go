@@ -203,6 +203,49 @@ type Definition struct {
 // NeedsTarget 是否需要选择对象目标（TargetType 含「选择对象」位且非自身可选）。
 func (d Definition) NeedsTarget() bool { return d.TargetType&4 != 0 && d.TargetType&2 == 0 }
 
+// SelfLandTarget 以自己为目标、不带范围的自身目标普技（非伤害、非架招）：不带目标出招时判定帧落在
+// 出招人身上，挂同名 buff（fssoloworld/selfland.go）。触发生成器据此不给这类招式出「出招即挂」的行。
+func (d Definition) SelfLandTarget() bool {
+	return d.Script == ScriptNormal && d.TargetType&2 != 0 && d.IsDamage == 0 &&
+		d.EffectType != SkillEffectTypeStance && d.HitShape.Kind == 0
+}
+
+// selfLandSkip 同名 buff 不落在出招人自己身上的（2026-12-19 把引擎会挂同名 buff 的 459 招按状态自己的说明与
+// 属性包逐招核过，进度 §212）。引擎的自身落点与触发生成器同看这一份——引擎不挂的，生成器关着写「不对号」：
+// 既不写「不用开」，也不按「无条件自身增益」出出招行（出了就是从触发表这边把它挂回去）。
+//
+//	给敌人的负面   buf_CS_tm_ywt08 冤魂缠足（引爆陷阱后敌人的减速限轻功）、buf_wx_jh_yxjf02 箫史乘龙(神速)
+//	               （命中后敌人移速 −50%）、buf_zf_jh_06_02 势如破竹（被打到的人内外防降低）、
+//	               buf_CS_tm_fgzyc05 潜踪蹑迹（武技那招挂的是它：烟雾里敌人那一份，己方的是 …a）
+//	不是招式直接给的那一个   buf_CS_jh_ncd06 落疏雨（「最近一次施展过的招式为【】」60 秒标记，盾是 _01）；
+//	               buf_CS_jh_jsz06 敬思（10 秒的场，受到伤害降低 15% 的是 _1）；
+//	               buf_wuji_CS_dm_fmgf07 镇魔（武技：心魔 / 挖宝 / 禁地里拿一层业炎换的，招式直接给的是虎伏）
+//
+// 状态说明写旧了、属性包对得上招式描述的照挂（螳螂展翅 buf_wx_jh_tlq07：说明写身法，包是 StrAdd 10）。
+var selfLandSkip = map[string]bool{
+	"buf_CS_tm_ywt08": true, "buf_wx_jh_yxjf02": true, "buf_zf_jh_06_02": true, "buf_CS_tm_fgzyc05": true,
+	"buf_CS_jh_ncd06": true, "buf_CS_jh_jsz06": true, "buf_wuji_CS_dm_fmgf07": true,
+}
+
+// SelfLandBuffSkipped 这一层同名 buff 不落在出招人自己身上。按状态号判：形态行（_hide / _sky）落的
+// 是主招的状态，按招式号判会绕过去。
+func SelfLandBuffSkipped(buffID string) bool { return selfLandSkip[buffID] }
+
+// SameNameBuffCandidates 招式的同名 buff 候选名，按优先序：buf_<招式>；wuji_ 前缀的再看 buf_<去掉前缀>_wj、
+// buf_<去掉前缀>；形态行（_hide / _sky）再看主招的。架招与自身落点共用。
+func SameNameBuffCandidates(skill string) []string {
+	out := []string{"buf_" + skill}
+	if base, ok := strings.CutPrefix(skill, "wuji_"); ok {
+		out = append(out, "buf_"+base+"_wj", "buf_"+base)
+	}
+	for _, form := range []string{"_hide", "_sky"} {
+		if base, ok := strings.CutSuffix(skill, form); ok {
+			out = append(out, "buf_"+base)
+		}
+	}
+	return out
+}
+
 // Catalog 一份构建产物的只读目录。
 type Catalog struct {
 	dir      string
@@ -383,6 +426,13 @@ func (c *Catalog) SkillIDByStaticData(staticData int) (string, bool) {
 // SkillEffectTypeStance 招式类别「架招」（静态包 EffectType：0 无类别 / 1 实招 /
 // 2 虚招 / 3 架招）。
 const SkillEffectTypeStance = 3
+
+// SkillEffectTypeSolid 招式类别「实招」：实招命中正在出虚招的人，对方的出招被打断（fssoloworld/skillclass.go）。
+const SkillEffectTypeSolid = 1
+
+// SkillEffectTypeFeint 招式类别「虚招」：命中举架的人＝破招架（伤害照实际算、之后不能格挡；也是事件触发表
+// 的条件 broke——技能描述里的「破防成功」都指它；fssoloworld/skillclass.go，用户 2026-12-20 裁决）。
+const SkillEffectTypeFeint = 2
 
 // StanceSkillIDs 架招招式的 ConfigID 全集（静态行 EffectType=3）：经 StaticToId 映射
 // 得到的招式，加上 wuji_<招式>（武技）这类对象行自带 StaticData、不在映射表里的变体

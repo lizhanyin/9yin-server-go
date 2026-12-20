@@ -4,8 +4,12 @@ package fssoloworld
 
 import (
 	"encoding/binary"
+	"fmt"
+	"math"
+	"strings"
 	"testing"
 
+	"github.com/lizhanyin/9yin-server-go/internal/clientdata"
 	"github.com/lizhanyin/9yin-server-go/internal/entergen"
 )
 
@@ -51,6 +55,7 @@ func (g *guideSink) framesOf(t *testing.T) [][]byte {
 type customVal struct {
 	kind byte
 	i32  int32
+	f64  float64
 	text string
 }
 
@@ -215,6 +220,24 @@ func decodeCustomFrame(frame []byte) ([]customVal, bool) {
 			}
 			out = append(out, customVal{kind: 3, i32: int32(binary.LittleEndian.Uint64(frame[off:]))})
 			off += 8
+		case 4: // f32
+			if off+4 > len(frame) {
+				return nil, false
+			}
+			out = append(out, customVal{kind: 4, f64: float64(math.Float32frombits(binary.LittleEndian.Uint32(frame[off:])))})
+			off += 4
+		case 5: // f64（113 的 offTime）
+			if off+8 > len(frame) {
+				return nil, false
+			}
+			out = append(out, customVal{kind: 5, f64: math.Float64frombits(binary.LittleEndian.Uint64(frame[off:]))})
+			off += 8
+		case 8: // object
+			if off+8 > len(frame) {
+				return nil, false
+			}
+			out = append(out, customVal{kind: 8})
+			off += 8
 			case 6: // 窄串（u32 长度前缀含结尾 NUL——CustomMessageFrame 同形）
 				if off+4 > len(frame) {
 					return nil, false
@@ -227,8 +250,80 @@ func decodeCustomFrame(frame []byte) ([]customVal, bool) {
 				out = append(out, customVal{kind: 6, text: string(frame[off : off+n-1])})
 				off += n
 		default:
-			return nil, false // 本用例只读 int / 串
+			return nil, false // 本用例只读 int / 浮点 / 串 / object
 		}
 	}
 	return out, true
+}
+
+// offlineFrameTags 收帧池按序打标签（帧序断言用）：0x1E → "m<号>[:首个窄串]"，
+// 本人 0x10 → 属性名（多属性按帧内序 + 连接），其余帧略过。
+func offlineFrameTags(t *testing.T, pl *Player, sink *guideSink) []string {
+	t.Helper()
+	id := pl.wireIdent()
+	var tags []string
+	for _, frame := range sink.framesOf(t) {
+		if values, ok := decodeCustomFrame(frame); ok && len(values) > 0 && values[0].kind == 2 {
+			tag := fmt.Sprintf("m%d", values[0].i32)
+			for _, v := range values[1:] {
+				if v.kind == 6 {
+					tag += ":" + v.text
+					break
+				}
+			}
+			tags = append(tags, tag)
+			continue
+		}
+		if len(frame) >= 14 && frame[0] == 0x10 && frame[1] == 0 &&
+			binary.LittleEndian.Uint32(frame[2:]) == id.objectID && binary.LittleEndian.Uint32(frame[6:]) == id.ownerID {
+			tags = append(tags, strings.Join(playerPropNames(t, frame), "+"))
+		}
+	}
+	return tags
+}
+
+// playerPropNames 本人 0x10 帧的属性名（帧内序；[op][target][obj][own][u16 个数]
+// 之后是属性区）。不用 decodePropsAt：double 线型（OffLineTime——按名解析面不含
+// 线型码 6，entry.Type 为 0）在那边会 Fatal。
+func playerPropNames(t *testing.T, frame []byte) []string {
+	t.Helper()
+	var names []string
+	body := frame[12:]
+	for i, n := 0, int(binary.LittleEndian.Uint16(frame[10:])); i < n; i++ {
+		entry, ok := clientdata.PropertyByIndex(int(binary.LittleEndian.Uint16(body)))
+		if !ok {
+			t.Fatalf("属性号 %d 不在表里", binary.LittleEndian.Uint16(body))
+		}
+		body = body[2:]
+		size := map[int]int{1: 1, 2: 2, 3: 4, 4: 8, 5: 4, 6: 8, 9: 8}[entry.TypeCode]
+		if entry.TypeCode == 7 || entry.TypeCode == 8 {
+			size = 4 + int(binary.LittleEndian.Uint32(body))
+		}
+		if size == 0 {
+			t.Fatalf("%s 线型 %d 不会解", entry.Name, entry.TypeCode)
+		}
+		body = body[size:]
+		names = append(names, entry.Name)
+	}
+	return names
+}
+
+// offlineTimeValue 收帧池里最后一帧只带 OffLineTime 的本人 0x10 的值（f64）；没有
+// 返回 NaN。
+func offlineTimeValue(t *testing.T, pl *Player, sink *guideSink) float64 {
+	t.Helper()
+	id := pl.wireIdent()
+	out := math.NaN()
+	entry, ok := clientdata.PlayerPropertyAny("OffLineTime")
+	if !ok {
+		return out
+	}
+	for _, frame := range sink.framesOf(t) {
+		if len(frame) == 22 && frame[0] == 0x10 &&
+			binary.LittleEndian.Uint32(frame[2:]) == id.objectID && binary.LittleEndian.Uint32(frame[6:]) == id.ownerID &&
+			binary.LittleEndian.Uint16(frame[12:]) == entry.Index {
+			out = math.Float64frombits(binary.LittleEndian.Uint64(frame[14:]))
+		}
+	}
+	return out
 }

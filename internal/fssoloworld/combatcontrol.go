@@ -78,6 +78,12 @@ func rollBuffRatio(ratio int) bool {
 // takeBuff 从目标身上摘下指定 ConfigID 的 buff，摘除簇入汇（不发）：m169 摘帧、
 // 玩家本人的槽串清空与属性位重推（只给它自己，与 grantBuff 的挂载簇同一口径）。
 func (s *Server) takeBuff(sink *frameSink, target script.Handle, id string) {
+	s.takeBuffShared(sink, target, id, false)
+}
+
+// takeBuffShared 同 takeBuff；public 时玩家目标的 m169 摘帧本人与对端都收（救治的标记，
+// relive.go）——救治者客户端靠目标身上还有没有标记判能不能再救。
+func (s *Server) takeBuffShared(sink *frameSink, target script.Handle, id string, public bool) {
 	var removed *combatBuff
 	s.withBuffs(target, func(list *[]combatBuff) {
 		for i := range *list {
@@ -99,7 +105,11 @@ func (s *Server) takeBuff(sink *frameSink, target script.Handle, id string) {
 		for _, frame := range own {
 			sink.playerPrivate(pl, frame, nil)
 		}
-		sink.playerPrivate(pl, m169, nil)
+		if public {
+			sink.player(pl, m169, nil)
+		} else {
+			sink.playerPrivate(pl, m169, nil)
+		}
 	} else {
 		sink.pub(m169, nil)
 	}

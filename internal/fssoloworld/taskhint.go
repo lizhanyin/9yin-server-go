@@ -41,12 +41,15 @@ package fssoloworld
 //	          m344 [normal_anqi_attack, skill]（#5603）→ m1 [2, Borninfo_1343_11]
 //	          （#5604）→ NPC 标记
 //	步骤 561   记录格×4 → m344 ["", 5]（#2737）→ m371 [voice_xushijia_help]
+//	步骤 523   记录格 ×3 → m1 [2, Borninfo_1343_31] → m371 [voice_pofang_help] → 下一行
+//	          flags（#6501..#6507；1343 灭火办成，taskprop.go——横幅与帮助窗在下一行
+//	          flags 之前，与其余样本的「记录格×4 之后」不同）
 //	接取横幅  m1 [2, Borninfo_<任务>_11]：1341 #2848、1342 #4422、1343 #5604、
 //	          1344 #7232——接取簇的记录行之后、NPC 标记之前
 //
 // 未接（官服触发条件不在任务数据里）：voice_zhaojia_help（#3878，1341 木桩
-// 练习中）、voice_neigongtiao_help（#6289）/ voice_pofang_help（#6506，1343
-// 破防练习）、voice_qizhen_help（#10704，任务 1597 对话 496 发 qizhen_0101）。
+// 练习中）、voice_neigongtiao_help（#6289，1343 护院战）、voice_qizhen_help
+// （#10704，任务 1597 对话 496 发 qizhen_0101）。
 
 import (
 	"fmt"
@@ -129,8 +132,8 @@ type taskPlayAnimation struct {
 // (128,-86)和赵子亟会合」）。官服四个样本都在接取簇的记录行之后、NPC 标记
 // 之前（完整引导-女 #2848 1341、#4422 1342、#5604 1343、#7232 1344）；1345／
 // 1346 的 _11 行抓包没走到，按键名同规则收（文案在表里）。其余 _1N／_2N 行
-// （村民逃出、头目出现、火势变小…）属于战斗场景脚本的事件，本服没有那些
-// 场景，不发。
+// （村民逃出、火势变小…）属于战斗场景脚本的事件，本服没有那些场景，不发；
+// 1343 的 _31（头目出现）跟着灭火那一步走，见 taskHintStepDone。
 //
 // 没有横幅时玩家的体感是「学完技能后没后续」：1341 的两个杀怪步占位即过、
 // 1342 已接取并给 NPC 3032 打了标记，但没有任何一帧告诉玩家要去村门口找
@@ -142,6 +145,20 @@ var taskHintBorninfo = map[int]string{
 	1344: "Borninfo_1344_11",
 	1345: "Borninfo_1345_11",
 	1346: "Borninfo_1346_11",
+}
+
+// taskStepDoneHint 杀怪步记满后的提示：屏幕横幅 → 帮助窗。
+type taskStepDoneHint struct {
+	borninfo string
+	helper   string
+}
+
+// taskHintStepDone 杀怪步记满后的提示（键＝猎杀行号）。Borninfo 其余 _1N／_2N 行（村民
+// 逃出、火势变小…）是战斗场景脚本里的事件，本服没有那些事件、不发；_31 是 1343 灭火
+// 办成那一下的「头目出现」，跟着这一步走。官服 1343 的 523（#6505 / #6506）：m1 [2,
+// Borninfo_1343_31]（「敌人头目韩枫在村口出现，杀死他！」）→ m371 [voice_pofang_help]。
+var taskHintStepDone = map[int]taskStepDoneHint{
+	523: {borninfo: "Borninfo_1343_31", helper: "voice_pofang_help"},
 }
 
 // taskHintLearned 学会武学后的提示（按武学 ID）。
@@ -261,6 +278,22 @@ func (s *Server) npcTaskStepHint(pl *Player, out *taskFrames, taskID int, step t
 		return
 	}
 	s.npcTaskHintEmit(pl, out, hint, fmt.Sprintf("任务 %d 步骤 %s ", taskID, step.Scene))
+}
+
+// npcTaskStepDoneHint 脚本步（猎杀目标 cantsuccess）记满后的提示：横幅 → 帮助窗，在记录格
+// 两次 flags 写之后、下一行 flags 之前（官服 1343 的 523 #6505–#6507）。有表项才发；返回
+// 是否发了（发了的步骤不再走 npcTaskStepHint）。非引导链任务不发。调用方持 taskMu。
+func (s *Server) npcTaskStepDoneHint(pl *Player, out *taskFrames, task taskdata.Task, step taskdata.Step) bool {
+	hint, ok := taskHintStepDone[step.Index]
+	if !ok || !task.IsGuide || !taskHintsEnabled() {
+		return false
+	}
+	if hint.borninfo != "" {
+		out.add(entergen.TaskBorninfoFrame(hint.borninfo))
+		s.trace("npc task hint: 步骤横幅 %s（任务 %d 步骤 %d）client=%d", hint.borninfo, task.ID, step.Index, pl.Conn1)
+	}
+	s.npcTaskHintEmit(pl, out, hintOf(hint.helper, ""), fmt.Sprintf("任务 %d 步骤 %d ", task.ID, step.Index))
+	return true
 }
 
 // npcTaskLearnedHint 学会一件武学后的引导提示，紧跟学会簇（官服

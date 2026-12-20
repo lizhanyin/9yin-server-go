@@ -410,8 +410,8 @@ func (s *Server) sceneNPCCatalog(key string) *npcCatalog {
 	catalog.taskSpawns = s.loadTaskSpawns(dir)
 	routes, portalSkipped := s.loadScenePortals(root, dir)
 	catalog.portals = routes
-	s.trace("npc catalog: 场景 %s 摆放 %d 联查 %d 战斗命中 %d 闸拦 %d → 物化 %d 条（怪 %d；任务触发摆放 %d 条；巡逻 walkers=%d stand=%d missingPath=%d far=%d；走近传送门 %d 条，关门 / 无传送包 %d）",
-		dir, stats.Placements, stats.Resolved, stats.CombatHit, stats.Skipped, len(spawns), stats.Monsters, catalog.taskSpawnCount(),
+	s.trace("npc catalog: 场景 %s 摆放 %d（子场景副本并掉 %d）联查 %d 战斗命中 %d 闸拦 %d → 物化 %d 条（怪 %d；任务触发摆放 %d 条；巡逻 walkers=%d stand=%d missingPath=%d far=%d；走近传送门 %d 条，关门 / 无传送包 %d）",
+		dir, stats.Placements, stats.SubSceneDups, stats.Resolved, stats.CombatHit, stats.Skipped, len(spawns), stats.Monsters, catalog.taskSpawnCount(),
 		catalog.bind.Walkers, catalog.bind.Stand, catalog.bind.MissingPath, catalog.bind.FarOrShort, len(catalog.portals), portalSkipped)
 	for _, sample := range stats.Samples {
 		s.trace("npc catalog: 样本 %s", sample)

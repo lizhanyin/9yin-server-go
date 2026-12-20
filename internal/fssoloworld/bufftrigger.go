@@ -16,11 +16,21 @@ package fssoloworld
 //	dodge  我闪避开     同上两处（result.Miss）
 //	cast   我出招       受理之后（luaskill.go skillLuaPrepare，与 600 SKILL_BEGIN 同刻）
 //
+// v1.8（2026-12-19，设计书 §十四）加的七个事件，条件词、作用对象与动作列的扩展面在 bufftrigger_ext.go：
+//
+//	expire   载体到期   我身上这个 buff 自然到期（combatbuff.go expireBuff；被清除的不算）
+//	stack    载体叠层   我身上这个叠层 buff 又叠了一层（stance.go stackBuff）
+//	miss     被闪避     我这一招被对方闪开（pvp.go hitPlayer / combathit.go hitNPC）
+//	break    被打断     我的出招被受控打断（control.go applyControlOne）
+//	knock    被位移     我被击退 / 击飞 / 拉近 / 击倒（同上）
+//	qinggong 用轻功     我用轻功起飞（moveecho.go notePlayerMove）
+//	finish   收招       我这一招自然收招（skill.go finishCast）
+//
 // 载体：身上挂着的 buff（combatBuff）、运行内功的常驻 buff（书上的 BuffID × BufferLevel，
 // 它不是真 combatBuff）、hit / cast 时的这一招（招式自己的行：命中所挂的状态等）。
 //
-// 一行的次序：条件 → 冷却 → 计次 → 几率 → 动作 → 起冷却。几率没掷中不起冷却。计次（Count）
-// 记的是条件成立的事件次数，计满那一次才掷几率，没掷中这一轮就过去了（计数已归零）。
+// 一行的次序见 fireCarrier。计次（Count）记的是条件成立的事件次数，计满那一次才掷几率，
+// 没掷中这一轮就过去了（计数已归零）。
 //
 // Lua 兜底：行写 Lua= 时不走通用动作，调脚本的 on_trigger（triggerLua）。行上还写了
 // Calc 的（伤害动作）先把伤害算好（triggerDamage：按那一条伤害计算行走招式命中的同一条
@@ -40,7 +50,6 @@ import (
 	"github.com/lizhanyin/9yin-server-go/internal/bufftrigger"
 	"github.com/lizhanyin/9yin-server-go/internal/entergen"
 	"github.com/lizhanyin/9yin-server-go/internal/script"
-	"github.com/lizhanyin/9yin-server-go/internal/skilldesc"
 )
 
 // extraDamageSource 伤害动作的兜底脚本（bufftrigger.ExtraDamageLua）的随 exe 份；脚本根里
@@ -80,20 +89,24 @@ type triggerEvent struct {
 	event   string
 	owner   *Player
 	other   script.Handle
-	skill   string // hit / cast：自己这一招；behit / parry / dodge：攻击者的招（不知道就空）
-	dealt   int    // 这一击的实际掉血
+	aimed   script.Handle // cast：出招选中的那一个人（不过攻击门；v1.13）；其余事件是零值
+	skill   string        // hit / cast：自己这一招；behit / parry / dodge：攻击者的招（不知道就空）
+	dealt   int           // 这一击的实际掉血
 	parried bool
+	broke   bool // 这一击破防（CondGuardBreak；用户 2026-12-20 裁决：虚招命中举架的人＝破架，那一击不按招架算；skillclass.go）；只在打玩家的命中链上带
 	crit    bool
 	dmg     int // 这一招（自己的或对手的）的伤害系：0 外功 / 1 刚 / 2 柔 / 3 阴 / 4 阳。shortcut: 取招式静态包的
 	// DamageType，不跟伤害计算包里逐行的伤害系——多段异系的招按整招算，要对拍出官服按段判再改
 }
 
-// triggerCarrier 一个载体：ID 与它的等级（buff 的档 / 招式的等级）。buff 为真是身上的 buff
-// （脚本对象可现建），否则是招式。
+//	triggerCarrier 一个载体：ID 与它的等级（buff 的档 / 招式的等级）。buff 为真是身上的 buff
+//
+// （脚本对象可现建），否则是招式。caster 是这个 buff 是谁挂的（Target=caster 用；招式载体是零值）。
 type triggerCarrier struct {
-	id    string
-	level int
-	buff  bool
+	id     string
+	level  int
+	buff   bool
+	caster script.Handle
 }
 
 // fireTriggers 在事件点对 owner 枚举载体并触发行。帧进 sink（各命中链自己的汇）。
@@ -108,35 +121,58 @@ func (s *Server) fireTriggers(sink *frameSink, ev triggerEvent) {
 		return
 	}
 	s.luaObjs.triggerDepth++
-	defer func() { s.luaObjs.triggerDepth-- }()
 	for _, c := range carriers {
-		for _, t := range cat.For(c.id, c.level, ev.event) {
-			if !s.triggerCondOK(pl, t, ev) || s.triggerCooling(pl, c.id, t) || !s.triggerCounted(pl, c.id, t) {
-				continue
-			}
-			if t.Chance < 100 && triggerChanceRoll()*100 >= float64(t.Chance) {
-				continue
-			}
-			s.triggerApply(sink, ev, t, c)
-			s.triggerArmCooldown(sink, pl, c, t)
+		s.fireCarrier(sink, ev, c)
+	}
+	s.flushPendingTriggers()
+	s.luaObjs.triggerDepth--
+}
+
+// fireCarrier 一个载体上的一次事件。一行的次序：条件 → 消耗够不够 → 冷却 → 计次 → 几率 → 有没有落点 →
+// 扣消耗 →（延时）动作 → 起冷却。几率没掷中、没有落点（对手类的行没有对手方、范围里没人）的不起冷却、
+// 不扣消耗、不计数。计次（Count）记的是条件成立的事件次数，计满那一次才掷几率，没掷中这一轮就过去了
+// （计数已归零）。
+func (s *Server) fireCarrier(sink *frameSink, ev triggerEvent, c triggerCarrier) {
+	pl := ev.owner
+	for _, t := range s.triggers().For(c.id, c.level, ev.event) {
+		if !s.triggerCondOK(pl, t, ev) || (t.Cost != "" && !s.triggerAfford(pl, t.Cost)) ||
+			s.triggerCooling(pl, c.id, t) || !s.triggerCounted(pl, c.id, t) {
+			continue
 		}
+		if t.Chance < 100 && triggerChanceRoll()*100 >= float64(t.Chance) {
+			continue
+		}
+		targets, any := s.triggerTargets(ev, t, c)
+		if !any {
+			continue // 没有落点（出招没选目标、范围里没人）：不算触发，不扣消耗、不计数、不起冷却
+		}
+		if t.Cost != "" {
+			s.triggerPay(sink, pl, t.Cost)
+		}
+		if t.DelayMS > 0 {
+			s.triggerDelay(ev, t, c, targets)
+		} else {
+			s.triggerApply(sink, ev, t, c, targets)
+		}
+		s.triggerArmCooldown(sink, pl, c, t)
 	}
 }
 
-// triggerCarriers owner 身上有行的载体：hit / cast 先看这一招，再看身上的 buff（架招 buff
-// 的格挡触发归 stance.go），最后是运行内功的常驻 buff。同一个 ID 只算一次。
+// triggerCarriers owner 身上有行的载体：hit / cast / miss / break / finish 先看这一招，再看身上的 buff
+// （架招 buff 的格挡触发归 stance.go），最后是运行内功的常驻 buff。同一个 ID 只算一次。
 func (s *Server) triggerCarriers(pl *Player, ev triggerEvent, cat *bufftrigger.Catalog) []triggerCarrier {
 	var out []triggerCarrier
 	seen := map[string]bool{}
-	add := func(id string, level int, buff bool) {
+	add := func(id string, level int, buff bool, caster script.Handle) {
 		if id == "" || seen[id] || !cat.Has(id) {
 			return
 		}
 		seen[id] = true
-		out = append(out, triggerCarrier{id: id, level: max(level, 1), buff: buff})
+		out = append(out, triggerCarrier{id: id, level: max(level, 1), buff: buff, caster: caster})
 	}
-	if ev.event == bufftrigger.EventHit || ev.event == bufftrigger.EventCast {
-		add(ev.skill, castSkillLevel(pl, ev.skill), false)
+	switch ev.event {
+	case bufftrigger.EventHit, bufftrigger.EventCast, bufftrigger.EventMiss, bufftrigger.EventBreak, bufftrigger.EventFinish:
+		add(ev.skill, castSkillLevel(pl, ev.skill), false, script.NullHandle)
 	}
 	st := &pl.combat
 	st.mu.Lock()
@@ -148,10 +184,10 @@ func (s *Server) triggerCarriers(pl *Player, ev triggerEvent, cat *bufftrigger.C
 		if ev.event == bufftrigger.EventParry && states[buffs[i].id] {
 			continue
 		}
-		add(buffs[i].id, buffs[i].level, true)
+		add(buffs[i].id, buffs[i].level, true, buffs[i].caster)
 	}
 	if book := runningBookOf(&pl.roleState); book != nil {
-		add(book.BuffID, book.BuffLevel, true)
+		add(book.BuffID, book.BuffLevel, true, script.NullHandle)
 	}
 	return out
 }
@@ -169,6 +205,12 @@ func (s *Server) triggerCondOK(pl *Player, t bufftrigger.Trigger, ev triggerEven
 	hp, maxHP, mp, maxMP := st.live.hp, st.live.maxHP, st.mp, playerMaxMP(pl)
 	st.mu.Unlock()
 	for _, cond := range conds {
+		if handled, ok := s.condExt(pl, cond, ev); handled { // v1.8 的条件词（bufftrigger_ext.go）
+			if !ok {
+				return false
+			}
+			continue
+		}
 		switch {
 		case cond == bufftrigger.CondUnparried:
 			if ev.parried {
@@ -192,6 +234,18 @@ func (s *Server) triggerCondOK(pl *Player, t bufftrigger.Trigger, ev triggerEven
 			}
 		case strings.HasPrefix(cond, bufftrigger.CondBuff):
 			if !s.buffOn(playerHandle(pl), cond[len(bufftrigger.CondBuff):]) {
+				return false
+			}
+		case cond == bufftrigger.CondGuardBreak:
+			if !ev.broke {
+				return false
+			}
+		case cond == bufftrigger.CondTargetDown, cond == bufftrigger.CondTargetAir:
+			if !s.targetPosture(ev.other, cond == bufftrigger.CondTargetDown) {
+				return false
+			}
+		case strings.HasPrefix(cond, bufftrigger.CondTargetBuff):
+			if !s.buffOn(ev.other, cond[len(bufftrigger.CondTargetBuff):]) {
 				return false
 			}
 		default:
@@ -221,9 +275,9 @@ func (s *Server) triggerCondOK(pl *Player, t bufftrigger.Trigger, ev triggerEven
 
 // ---- 冷却 ----
 
-// triggerCDKey 冷却表的键：载体 + 行。
+// triggerCDKey 冷却 / 计次表的键：载体 + 行（行的键带上全部动作列，v1.8）。
 func triggerCDKey(carrier string, t bufftrigger.Trigger) string {
-	return strings.Join([]string{carrier, t.Event, t.Target, t.Add, t.Lua}, "\x00")
+	return carrier + "\x00" + t.RuleKey()
 }
 
 // triggerCooling 冷却中：冷却状态在身，或引擎内冷却没到。
@@ -269,7 +323,7 @@ func (s *Server) triggerArmCooldown(sink *frameSink, pl *Player, c triggerCarrie
 	if t.CD != "" && s.combatLua().skills != nil {
 		level := max(c.level, 1)
 		if def, err := s.combatLua().skills.Buff(t.CD, level); err == nil {
-			s.grantFollowUpBuffFor(sink, playerHandle(pl), t.CD, level, playerHandle(pl), 0)
+			s.grantFollowUpBuffFor(sink, playerHandle(pl), t.CD, level, playerHandle(pl), 0, 0)
 			ms = max(ms, def.LifeTimeMS)
 		}
 	}
@@ -297,25 +351,66 @@ func (s *Server) buffOn(target script.Handle, id string) bool {
 	return found
 }
 
+// targetPosture 对方的姿态：倒地（被击倒的受控在身，或重伤 / 休克）、在空中。空中态只认玩家
+// （位移镜像）；NPC 与拿不到的按不成立。shortcut: NPC 的空中态、击倒以外的倒地没跟，遇到再补。
+func (s *Server) targetPosture(target script.Handle, down bool) bool {
+	if !target.Valid() {
+		return false
+	}
+	if down {
+		knocked := false
+		s.withBuffs(target, func(list *[]combatBuff) {
+			for i := range *list {
+				knocked = knocked || ((*list)[i].ctrl != nil && (*list)[i].ctrl.kind == "knockdown")
+			}
+		})
+		if knocked {
+			return true
+		}
+	}
+	if target.Kind != script.KindPlayer {
+		return false
+	}
+	pl := s.playerByKey(target.ID)
+	if pl == nil {
+		return false
+	}
+	if down {
+		return playerDownState(pl) != 0
+	}
+	return s.playerAirState(pl)
+}
+
 // ---- 动作 ----
 
-// triggerApply 一行的通用动作：挂状态（给 self 或对手方）、直接回血 / 回内力。
-func (s *Server) triggerApply(sink *frameSink, ev triggerEvent, t bufftrigger.Trigger, c triggerCarrier) {
+// triggerApply 一行的通用动作，按落点（targets，triggerTargets 定的）各做一份：挂状态（Add，起始层数见
+// Stacks）、摘状态（Remove）、按种类控制（Ctrl）；回血 / 回内力只给载体自己。作用对象：self（缺省）/
+// 对手方（victim、attacker 同义）/ v1.8 的 caster、enemies:R、allies:R（bufftrigger_ext.go）。
+func (s *Server) triggerApply(sink *frameSink, ev triggerEvent, t bufftrigger.Trigger, c triggerCarrier, targets []script.Handle) {
 	if t.Lua != "" {
 		s.triggerLua(ev, t, c)
 		return
 	}
 	self := playerHandle(ev.owner)
-	target := self
-	if t.Target != skilldesc.TargetSelf {
-		target = ev.other
-	}
-	if t.Add != "" && target.Valid() {
-		level := t.AddLevel
-		if level == 0 {
-			level = c.level
+	for _, target := range targets {
+		if t.Add != "" {
+			level := t.AddLevel
+			if level == 0 {
+				level = c.level
+			}
+			stacks := s.grantFollowUpBuffFor(sink, target, t.Add, max(level, 1), self, t.DurMS, t.Overlay)
+			if t.Stacks != "" {
+				if want := s.triggerStacksWant(target, t.Stacks); want > stacks {
+					s.retuneStacks(sink, target, t.Add, want)
+				}
+			}
 		}
-		s.grantFollowUpBuffFor(sink, target, t.Add, max(level, 1), self, t.DurMS)
+		if t.Remove != "" {
+			s.triggerRemove(sink, ev, target, t, c)
+		}
+		if t.Ctrl != "" {
+			s.triggerControl(sink, ev, target, t.Ctrl)
+		}
 	}
 	if t.Heal != "" {
 		s.triggerRestore(sink, ev.owner, c.id, t.Heal, false)
@@ -408,10 +503,11 @@ func triggerAmount(amount string, current, limit int) int {
 }
 
 // triggerLua 行指向兜底脚本：on_trigger(self, carrier, event, other, skill, dealt, parried,
-// damage, damage_type)——self 载体所在的人、carrier 载体对象（buff 对象或技能对象）、other
+// damage, damage_type, arg)——self 载体所在的人、carrier 载体对象（buff 对象或技能对象）、other
 // 对手方、skill 对手的招（hit / cast 是自己这一招）、dealt 这一击的掉血、parried 是否被
 // 招架住；行上写了 Calc 的 damage / damage_type 是按那条伤害计算行结算出的附加伤害与伤害
-// 系（triggerDamage），没写是 0。语境玩家是 self（脚本里 nx_* 的施法者）。脚本出错只留痕。
+// 系（triggerDamage），没写是 0；arg 是行上的 Arg 列（一个脚本管多行时靠它分）。语境玩家是
+// self（脚本里 nx_* 的施法者）。脚本出错只留痕。
 func (s *Server) triggerLua(ev triggerEvent, t bufftrigger.Trigger, c triggerCarrier) {
 	lua := s.combatLua()
 	if lua == nil || lua.vm == nil {
@@ -439,7 +535,7 @@ func (s *Server) triggerLua(ev triggerEvent, t bufftrigger.Trigger, c triggerCar
 	s.luaObjs.setContext(self)
 	_, err := fn.Call(script.Ref(self), script.Ref(carrier), script.String(t.Event), script.Ref(ev.other),
 		script.String(ev.skill), script.Int(int64(ev.dealt)), script.Bool(ev.parried),
-		script.Float(damage), script.Int(int64(damageType)))
+		script.Float(damage), script.Int(int64(damageType)), script.String(t.Arg))
 	s.luaObjs.setContext(prev)
 	if err != nil {
 		s.trace("combat: 兜底脚本 %s on_trigger 出错 client=%d: %v", t.Lua, ev.owner.Conn1, err)

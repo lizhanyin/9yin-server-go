@@ -218,6 +218,14 @@ type playerLive struct {
 	// hurtShown 重伤后的受击状态（State=hurt_spitout）还在身上：到点清空（pvp.go
 	// injuryLingerEnd）；休克 / 起身也清。
 	hurtShown bool
+	// downAt 这一次倒地的时刻（重伤起算：救治的有效期从它算，relive.go）。
+	downAt time.Time
+	// cureBy 正在救治我的人（nil＝没有；身上带 buf_hurt_assist）：救治中内力不流失、
+	// 别人打不进结算，读条到点由他把我救起（relive.go cureStart / cureFinish）。
+	cureBy *Player
+	// reliveAt 上一次原地 / 痊愈疗伤的时刻（零值＝本次会话没疗过）：与下一次间隔超过
+	// reliveStreakGap，连续疗伤次数从头算（relive.go）。
+	reliveAt time.Time
 	// peerSeen 上次镜像给对端的公共生存值（线型字节；peermirror.go）。
 	peerSeen map[string]string
 	// attackBack 还击关系表（attack_back_rec）：打过我和最近一次的时刻，正当防卫的凭据

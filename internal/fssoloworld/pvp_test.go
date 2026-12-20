@@ -494,7 +494,7 @@ func TestPvpInjuryThenDeathThenRelive(t *testing.T) {
 		"b:LastObject=a", "b:AutoSelectObject=a", pvpHit("b", "a", 2), "b:HitHPRatio=99", "b:HitHP=999",
 		"m205(a,s:zs_normal_00,b)", "allprop(a:SP=2,FP=3,LastObject=b)",
 		"b:rec114[0.1]=T", "b:rec115[0.1]=T", "b:SP=2", "b:HP=0", pvpHit("b", "a", 1), "b:HitHPRatio=50", "b:HitHP=500",
-		"b:LogicState=121", "b:State=hurt_spitout", "b:CantAttack=1", "m18(b,s:hurt_half,i:0,a)",
+		"b:LogicState=121", "b:State=hurt_spitout", "b:CantAttack=1",
 		"m205(a,s:zs_normal_00,b)", "allprop(a:SP=4,FP=6)")
 	if hp, hitHP, down := f.hp(f.b); hp != 0 || hitHP != 500 || down != logicInjury {
 		t.Fatalf("重伤：血 %d 淤血线 %d 倒地 %d", hp, hitHP, down)
@@ -504,8 +504,9 @@ func TestPvpInjuryThenDeathThenRelive(t *testing.T) {
 	if got := f.cast(f.b, basicAttack, f.a); len(got) != 0 {
 		t.Fatalf("重伤中出招应零应答：%s", strings.Join(got, " | "))
 	}
-	// 重伤后再中一招 → 休克（a 不是正当防卫：b 的还击关系表里 a 的行照刷新——倒地期间
-	// 挨的不正当的打也记，起身后仍可还手）。
+	// 重伤后再中一招 → 休克（官服 复活.pcapng 271.828：伤害转内力流失、蓝见底流尽；a 不是
+	// 正当防卫：b 的还击关系表里 a 的行照刷新——倒地期间挨的不正当的打也记，起身后仍可还手）。
+	f.setMP(f.b, 1)
 	if got := f.cast(f.a, basicAttack, f.b); !strings.Contains(strings.Join(got, " | "), "a:CurSkillID=zs_normal_00") {
 		t.Fatalf("对重伤的人出招应受理：%s", strings.Join(got, " | "))
 	}
@@ -514,14 +515,16 @@ func TestPvpInjuryThenDeathThenRelive(t *testing.T) {
 	pvpCheck(t, "a", f.take(f.a),
 		"view41.1:CurTargetCount=1", "b:LogicState=121", "b:LogicState=121", "a:rec114[0.1]=T", "a:FP=9", "a:SP=6",
 		"m1(i:2,s:30207,w:丁戊己)", "m24(a,i:15,i:1)", "m1(i:1,s:19638)", "m1(i:27,s:90078,s:BaseEvent_1,s:group_karma_2)",
-		"a:rec114-row0", "m24(b,i:29,a,w:丁戊己,w:甲乙丙)", "b:LogicState=120", "m18(b,s:hurt_half,i:0,a)",
-		"m205(a,s:zs_normal_00,b)", "allprop(b:SP=0,HitHPRatio=0,MPRatio=0,CantAttack=0,Dead=1)",
+		"a:rec114-row0", "m205(a,s:zs_normal_00,b)", "allprop(b:SP=0,HitHPRatio=0,MPRatio=0,CantAttack=0,Dead=1)",
+		// 官服攻方线（队伍.pcapng 3131.832）：m24 29 → 受击者 LogicState=120 → m18。本服 m205 在前（攻方
+		// 自己那一汇），后三帧排在清 buff 之后。
+		"m24(b,i:29,a,w:丁戊己,w:甲乙丙)", "b:LogicState=120", "m18(b,s:hurt_half,i:0,a)",
 		"a:CurSkillID=", "a:CurSkillTarget=o:0/0")
 	pvpCheck(t, "b", f.take(f.b),
-		"b:LogicState=121", "b:LogicState=121", "b:rec115[0.1]=T", "m24(b,i:29,a,w:丁戊己,w:甲乙丙)", "b:LogicState=120",
-		"m18(b,s:hurt_half,i:0,a)", "b:SP=0", "b:MPRatio=0", "b:MP=0", "b:Dead=1",
-		"b:CantAttack=0", "b:HitHPRatio=0", "b:HitHP=0",
-		"m205(a,s:zs_normal_00,b)", "allprop(a:SP=6,FP=9)", "a:CurSkillTarget=o:0/0")
+		"b:rec115[0.1]=T", "b:SP=3", "b:MPRatio=0", "b:MP=0",
+		"m24(b,i:19,i:2)", "b:SP=0", "b:Dead=1", "b:CantAttack=0", "b:rec114-row0",
+		"m205(a,s:zs_normal_00,b)", "allprop(a:SP=6,FP=9)",
+		"m24(b,i:29,a,w:丁戊己,w:甲乙丙)", "b:HitHPRatio=0", "b:HitHP=0", "b:LogicState=120", "a:CurSkillTarget=o:0/0")
 	if hp, hitHP, down := f.hp(f.b); hp != 0 || hitHP != 0 || down != logicDied {
 		t.Fatalf("休克：血 %d 淤血线 %d 倒地 %d", hp, hitHP, down)
 	}
@@ -550,15 +553,15 @@ func TestPvpInjuryThenDeathThenRelive(t *testing.T) {
 	if got := f.cast(f.b, basicAttack, f.a); len(got) != 0 {
 		t.Fatalf("休克中出招应零应答：%s", strings.Join(got, " | "))
 	}
-	// gm relive 起身（起身帧无官服样本）：倒地期间留着的关系行删掉 → 血 / 淤血线 / 蓝回满、
-	// Dead=0、CantAttack=0、State=""、LogicState=0；对端收比值与倒地位。
+	// gm relive 起身（帧序照官服 复活.pcapng 280.903：Dead=0 → LogicState=0 → 淤血线 → 血 → 蓝）：
+	// 3 秒内休克、受击状态还没清，补 State=""；关系行休克时已删；对端收比值与倒地位。
 	if got := pvpGm(t, f.s, "relive", "丁戊己"); !strings.Contains(got, "已起身") {
 		t.Fatalf("gm relive 应答：%q", got)
 	}
 	pvpCheck(t, "b", f.take(f.b),
-		"b:rec114-row0", "b:HitHPRatio=100", "b:HitHP=1000", "b:HPRatio=100", "b:HP=1000",
-		fmt.Sprintf("b:MPRatio=100 | b:MP=%d", playerMaxMP(f.b)), "b:Dead=0", "b:CantAttack=0", "b:State=", "b:LogicState=0")
-	pvpHas(t, "c", f.take(f.c), "b:State= | b:LogicState=0",
+		"b:Dead=0", "b:LogicState=0", "b:HitHPRatio=100", "b:HitHP=1000", "b:HPRatio=100", "b:HP=1000",
+		fmt.Sprintf("b:MPRatio=100 | b:MP=%d", playerMaxMP(f.b)), "b:State=")
+	pvpHas(t, "c", f.take(f.c), "b:LogicState=0 | b:State=",
 		"allprop(b:HPRatio=100,HitHPRatio=100,MPRatio=100,Dead=0)") // CantAttack 休克时已回 0，没变不发
 	if hp, hitHP, down := f.hp(f.b); hp != 1000 || hitHP != 1000 || down != 0 {
 		t.Fatalf("起身后：血 %d 淤血线 %d 倒地 %d", hp, hitHP, down)
@@ -573,9 +576,8 @@ func TestPvpInjuryThenDeathThenRelive(t *testing.T) {
 	pvpHas(t, "b", f.take(f.b), "b:SP=2")
 }
 
-// TestPvpInjuryLinger 重伤 3 秒后受击状态清空、怒气归零，人仍是重伤（官服 B 线
-// 3115.148 击成重伤 → 3118.219 State="" → 3118.315 SP=0）。本人线路上的帧没有官服样本，
-// 按对端收到的那两帧发。
+// TestPvpInjuryLinger 重伤 3 秒后受击状态清空，人仍是重伤；怒不归零（官服本人线路 复活.pcapng
+// 262.531 / 314.612：State=""、没有 SP=0——重伤中挨打还在 +1）。
 func TestPvpInjuryLinger(t *testing.T) {
 	f := newPvpFixture(t)
 	f.jianghu(f.a)
@@ -587,8 +589,8 @@ func TestPvpInjuryLinger(t *testing.T) {
 		t.Fatal("重伤 2s 内不该有帧")
 	}
 	f.pump(1100 * time.Millisecond)
-	pvpCheck(t, "b", f.take(f.b), "b:State=", "b:SP=0")
-	pvpCheck(t, "c", f.take(f.c), "b:State=", "allprop(b:SP=0)")
+	pvpCheck(t, "b", f.take(f.b), "b:State=")
+	pvpCheck(t, "c", f.take(f.c), "b:State=")
 	if _, _, down := f.hp(f.b); down != logicInjury {
 		t.Fatalf("3s 后仍是重伤：%d", down)
 	}
@@ -605,6 +607,7 @@ func TestPvpInjuryLinger(t *testing.T) {
 	f.strike()
 	f.drain()
 	f.pump(time.Second)
+	f.setMP(f.b, 1) // 蓝见底：这一击的伤害把它流尽
 	f.cast(f.a, basicAttack, f.b)
 	f.drain()
 	f.pump(4 * time.Second)
@@ -638,8 +641,8 @@ func TestPvpInjuryLingerStale(t *testing.T) {
 		t.Fatalf("起身前排的定时器不该清这一次的受击状态：%s", got)
 	}
 	f.pump(2500 * time.Millisecond) // ≈7.3s：第二次的到点
-	pvpCheck(t, "b", f.take(f.b), "b:State=", "b:SP=0")
-	pvpCheck(t, "c", f.take(f.c), "b:State=", "allprop(b:SP=0)")
+	pvpCheck(t, "b", f.take(f.b), "b:State=")
+	pvpCheck(t, "c", f.take(f.c), "b:State=")
 }
 
 // ---- 正当防卫 ----
@@ -690,12 +693,14 @@ func TestPvpJustifiedDefense(t *testing.T) {
 		"a:SP=1", "a:HP=1", pvpHit("a", "b", 2), "a:HitHPRatio=99", "a:HitHP=999",
 		"m205(b,s:zs_normal_00,a)", "allprop(b:SP=2)",
 		"a:rec114[0.1]=T", "a:SP=2", "a:HP=0", pvpHit("a", "b", 1), "a:HitHPRatio=50", "a:HitHP=500",
-		"a:LogicState=121", "a:State=hurt_spitout", "a:CantAttack=1", "m18(a,s:hurt_half,i:0,b)",
+		"a:LogicState=121", "a:State=hurt_spitout", "a:CantAttack=1",
 		"m205(b,s:zs_normal_00,a)", "allprop(b:SP=4)")
 	// 再击一招 → 休克（官服 B 线 3131.832：文案 30203 → m24 15 → 两条落账提示 → rec114 删行
-	// → rec115 删行 → m24 29 → LogicState=120 → m18 → m205）。
+	// → rec115 删行 → m24 29 → LogicState=120 → m18 → m205；本人线路 复活.pcapng 271.828：
+	// m24 29 排在清 buff 之后、只给本人，LogicState=120 收尾）。
 	f.pump(2 * time.Second)
 	f.drain()
+	f.setMP(f.a, 1) // 蓝见底：这一击的伤害把它流尽
 	if got := f.cast(f.b, basicAttack, f.a); !strings.Contains(strings.Join(got, " | "), "b:CurSkillID=zs_normal_00") {
 		t.Fatalf("对重伤的人出招应受理：%s", strings.Join(got, " | "))
 	}
@@ -704,14 +709,15 @@ func TestPvpJustifiedDefense(t *testing.T) {
 	pvpCheck(t, "b", f.take(f.b),
 		"view41.1:CurTargetCount=1", "a:LogicState=121", "a:LogicState=121", "b:rec114[0.1]=T", "b:SP=6",
 		"m1(i:2,s:30203,w:甲乙丙)", "m24(b,i:15,i:1)", "m1(i:1,s:19638)", "m1(i:27,s:90078,s:BaseEvent_1,s:group_karma_2)",
-		"b:rec114-row0", "b:rec115-row0", "m24(a,i:29,b,w:甲乙丙,w:丁戊己)", "a:LogicState=120",
-		"m18(a,s:hurt_half,i:0,b)", "m205(b,s:zs_normal_00,a)",
-		"allprop(a:SP=0,HitHPRatio=0,MPRatio=0,CantAttack=0,Dead=1)", "b:CurSkillID=", "b:CurSkillTarget=o:0/0")
+		"b:rec114-row0", "b:rec115-row0", "m205(b,s:zs_normal_00,a)",
+		"allprop(a:SP=0,HitHPRatio=0,MPRatio=0,CantAttack=0,Dead=1)",
+		"m24(a,i:29,b,w:甲乙丙,w:丁戊己)", "a:LogicState=120", "m18(a,s:hurt_half,i:0,b)",
+		"b:CurSkillID=", "b:CurSkillTarget=o:0/0")
 	pvpCheck(t, "a", f.take(f.a),
-		"a:LogicState=121", "a:LogicState=121", "m24(a,i:29,b,w:甲乙丙,w:丁戊己)", "a:LogicState=120",
-		"m18(a,s:hurt_half,i:0,b)", "a:SP=0", "a:MPRatio=0", "a:MP=0", "a:Dead=1",
-		"a:CantAttack=0", "a:HitHPRatio=0", "a:HitHP=0",
-		"m205(b,s:zs_normal_00,a)", "allprop(b:SP=6)", "b:CurSkillTarget=o:0/0")
+		"a:SP=3", "a:MPRatio=0", "a:MP=0",
+		"m24(a,i:19,i:2)", "a:SP=0", "a:Dead=1", "a:CantAttack=0", "a:rec114-row0",
+		"m205(b,s:zs_normal_00,a)", "allprop(b:SP=6)",
+		"m24(a,i:29,b,w:甲乙丙,w:丁戊己)", "a:HitHPRatio=0", "a:HitHP=0", "a:LogicState=120", "b:CurSkillTarget=o:0/0")
 	// 击杀后攻方 3s 进警戒态。
 	f.pump(4 * time.Second)
 	pvpHas(t, "b", f.take(f.b), "b:LogicState=2")
@@ -830,7 +836,6 @@ func TestPvpHurtPlayerLocked(t *testing.T) {
 		{100, 100, 100, 0, 2, 2, 0, 99},               // 2→1
 		{100, 100, 100, 0, 1, 1, 0, 100},              // 招架后的 1 点：淤血线不动
 		{3, 100, 100, 0, 6, 3, logicInjury, 50},       // 血打空 → 重伤，淤血线＝上限一半
-		{0, 100, 50, logicInjury, 6, 0, logicDied, 0}, // 重伤后再中一招 → 休克，淤血线 0
 	}
 	for i, c := range cases {
 		live := playerLive{hp: c.hp, maxHP: c.maxHP, hitHP: c.hitHP, down: c.down}
@@ -838,6 +843,11 @@ func TestPvpHurtPlayerLocked(t *testing.T) {
 		if lost != c.lost || down != c.downAfter || live.hp != c.hp-c.lost || live.hitHP != c.hitAfter || live.down != c.downAfter {
 			t.Errorf("case %d: lost %d down %d hp %d hitHP %d downState %d", i, lost, down, live.hp, live.hitHP, live.down)
 		}
+	}
+	// 重伤中挨打：不掉血、不在这里休克（回 0, 0；伤害转成内力流失在 damageVictim），态不变。
+	hurt := playerLive{hp: 0, maxHP: 100, hitHP: 50, down: logicInjury}
+	if lost, down := hurtPlayerLocked(&hurt, 6); lost != 0 || down != 0 || hurt.down != logicInjury || hurt.hitHP != 50 {
+		t.Errorf("重伤中挨打：lost %d down %d 态 %+v", lost, down, hurt)
 	}
 	// 休克的人再挨打：什么都不发生（回 0, 0，不重走休克那一簇）。
 	dead := playerLive{hp: 0, maxHP: 100, hitHP: 0, down: logicDied}
@@ -986,8 +996,8 @@ func TestPvpFallCancelsCastForPeers(t *testing.T) {
 	}
 }
 
-// TestPvpDownedAlwaysLands 重伤中的人不闪避：掷出闪避也算命中、直接休克（官服只有命中
-// 一种；引擎照常掷，躺着的人闪掉一招就永远打不成休克）。
+// TestPvpDownedAlwaysLands 重伤中的人不闪避：掷出闪避也算命中（官服只有命中一种；引擎照常掷，
+// 躺着的人闪掉一招就永远流失不了内力）；蓝见底时这一击流尽休克。
 func TestPvpDownedAlwaysLands(t *testing.T) {
 	f := newPvpFixture(t)
 	f.jianghu(f.a)
@@ -996,13 +1006,14 @@ func TestPvpDownedAlwaysLands(t *testing.T) {
 	f.pump(2 * time.Second)
 	f.drain()
 	combatRoll = func() float64 { return 0 }
+	f.setMP(f.b, 1)
 	if got := f.cast(f.a, basicAttack, f.b); !strings.Contains(strings.Join(got, " | "), "a:CurSkillID=zs_normal_00") {
 		t.Fatalf("对重伤的人出招应受理：%s", strings.Join(got, " | "))
 	}
 	f.drain()
 	f.pump(time.Second)
 	if _, _, down := f.hp(f.b); down != logicDied {
-		t.Fatalf("重伤中中一招应休克：%d", down)
+		t.Fatalf("蓝见底、重伤中中一招应休克：%d", down)
 	}
 	a := f.take(f.a)
 	pvpHas(t, "a", a, "m1(i:2,s:30207,w:丁戊己)")
@@ -1023,7 +1034,8 @@ func TestPvpThirdPartyAggressionOnDowned(t *testing.T) {
 	f.strike()
 	f.pump(2 * time.Second)
 	f.drain()
-	// c（江湖、没被 b 打过）对重伤的 b 出招 → 休克；b 的还击关系表加 c 的行。
+	// c（江湖、没被 b 打过）对重伤的 b 出招（蓝见底，一击流尽）→ 休克；b 的还击关系表加 c 的行。
+	f.setMP(f.b, 1)
 	if got := f.cast(f.c, basicAttack, f.b); !strings.Contains(strings.Join(got, " | "), "c:CurSkillID=zs_normal_00") {
 		t.Fatalf("对重伤的人出招应受理：%s", strings.Join(got, " | "))
 	}
@@ -1058,10 +1070,11 @@ func TestPvpReliveZeroesFocus(t *testing.T) {
 	f.b.parryMu.Unlock()
 	f.pump(2 * time.Second)
 	f.drain()
+	f.setMP(f.b, 1)
 	if got := f.cast(f.a, basicAttack, f.b); !strings.Contains(strings.Join(got, " | "), "a:CurSkillID=zs_normal_00") {
 		t.Fatalf("出招应受理：%s", strings.Join(got, " | "))
 	}
-	f.pump(4 * time.Second) // 第一拍重伤、第二拍休克；重伤的定时器到点空转
+	f.pump(4 * time.Second) // 第一拍重伤、第二拍把蓝流尽休克；重伤的定时器到点空转
 	f.drain()
 	if got := pvpGm(t, f.s, "relive", "丁戊己"); !strings.Contains(got, "已起身") {
 		t.Fatalf("gm relive 应答：%q", got)
@@ -1074,8 +1087,9 @@ func TestPvpReliveZeroesFocus(t *testing.T) {
 	pvpHas(t, "c", f.take(f.c), "allprop(b:FP=0,HPRatio=100,HitHPRatio=100,MPRatio=100,Dead=0)")
 }
 
-// TestPvpDownedPlayerCannotAct 倒地的人：蓝 / 怒不回、进不了打坐、脚本回血不动它、进不了
-// 演武姿态（打坐那道「战斗中拒绝」的门靠脱战计时，倒地时计时已作废，拦不住）。
+// TestPvpDownedPlayerCannotAct 倒地的人：怒不回、内力按流失走（不按回复走；relive.go）、进不了
+// 打坐、脚本回血不动它、进不了演武姿态（打坐那道「战斗中拒绝」的门靠脱战计时，倒地时计时
+// 已作废，拦不住）。
 func TestPvpDownedPlayerCannotAct(t *testing.T) {
 	f := newPvpFixture(t)
 	f.jianghu(f.a)
@@ -1089,9 +1103,15 @@ func TestPvpDownedPlayerCannotAct(t *testing.T) {
 	f.pump(2 * time.Second)
 	f.drain()
 	f.s.combatTick()
-	if got := f.joined(f.b); got != "" {
-		t.Fatalf("倒地的人蓝 / 怒不该回：%s", got)
-	}
+	// 这一拍蓝只流失一档（上限的 1%），没有怒的帧：回复对倒着的人不生效。流失帧〔比值 → 数值 →
+	// m24 19〕（官服本人线路 复活.pcapng 260.524 起约每秒一拍）。
+	maxMP := playerMaxMP(f.b)
+	step := injuryDrainStep(maxMP)
+	pvpCheck(t, "b", f.take(f.b),
+		fmt.Sprintf("b:MPRatio=%d", mpRatio(10-step, maxMP)), fmt.Sprintf("b:MP=%d", 10-step),
+		fmt.Sprintf("m24(b,i:19,i:%d)", step))
+	// 对端只收比值（官服队伍.pcapng 3116.173 起每秒一帧 0x2D MPRatio，没有数值）。
+	pvpCheck(t, "c", f.take(f.c), fmt.Sprintf("allprop(b:MPRatio=%d)", mpRatio(10-step, maxMP)))
 	f.s.handleSitcross(f.b, pvpSitIn())
 	if got := f.joined(f.b); got != "" {
 		t.Fatalf("倒地的人进不了打坐：%s", got)
@@ -1111,8 +1131,9 @@ func TestPvpDownedPlayerCannotAct(t *testing.T) {
 	if got := f.joined(f.b) + f.joined(f.c); got != "" {
 		t.Fatalf("上面几件都不该发帧：%s", got)
 	}
-	// 再中一招 → 休克：脚本加怒 / 战意也加不回来。
+	// 再中一招（蓝见底，一击流尽）→ 休克：脚本加怒 / 战意也加不回来。
 	f.pump(2 * time.Second)
+	f.setMP(f.b, 1)
 	if got := f.cast(f.a, basicAttack, f.b); !strings.Contains(strings.Join(got, " | "), "a:CurSkillID=zs_normal_00") {
 		t.Fatalf("对重伤的人出招应受理：%s", strings.Join(got, " | "))
 	}

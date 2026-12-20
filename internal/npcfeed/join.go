@@ -9,6 +9,8 @@ package npcfeed
 // SubSceneNo 不分战斗类与否一律不注册；怪物族接在其余类别之后分配对象号。
 // TaskSubId 那一类 2026-12-12 起由 taskspawn.go 另行装载（不进静态目录），
 // 玩法面按玩家的任务步骤现生成。
+// 带 SubSceneNo 的副本行（同一条摆放每个子场景实例一份）静态目录只物化一份
+// （subscene.go，2026-12-20）——先于联查与闸门，目录序仍是摆放序。
 
 import (
 	"fmt"
@@ -73,6 +75,19 @@ type Spawn struct {
 	// 间隔回场）。随机组档里的采集物接在宝箱之后（对象号不打扰既有对象），静态档
 	// gathernpc.xml 里的本来就在目录里（对象号不动）。
 	Gather bool
+
+	// Summon 技能召唤物（fssoloworld summon.go：魅影分身）建档帧的附加段；nil＝不是
+	// 召唤物。只进 0x28（0x46）帧。
+	Summon *SummonInfo
+}
+
+// SummonInfo 技能召唤物建档帧的主人两行与出生比值（官服魅影分身建档帧 0x0D：Master=主人名、
+// MasterObj / SummonPlayer=主人对象；Level 不在这里——走战斗行的 Level 覆写）。
+type SummonInfo struct {
+	Master                        string // 主人名（Master，宽串）
+	MasterObjectID, MasterOwnerID uint32 // 主人对象（MasterObj 与 SummonPlayer 同值）
+	// 出生比值（%）；0＝按普通 NPC 发 100。
+	HPRatio, ParryRatio, HitHPRatio int32
 }
 
 // attrInt 摆放行整数控（缺席 / 非数＝0）。
@@ -98,6 +113,8 @@ type Stats struct {
 	Chests     int      // 宝箱条数（Resolved 的子集；chest.go）
 	Gathers    int      // 野生采集物条数（Resolved 的子集；gather.go）
 	Samples    []string // 未解析/被闸样本（≤12 条）
+	// SubSceneDups 并掉的子场景副本行数（subscene.go；不计入 Placements）。
+	SubSceneDups int
 }
 
 // 固定段（场景不在 scenes.ini 时的回落，及 BuildCatalogDir 工具形态）：
@@ -242,6 +259,8 @@ func BuildCatalogDirScene(root, dir string, sceneID int) ([]Spawn, Stats, *Scene
 	if err != nil {
 		return nil, stats, nil, err
 	}
+	// 子场景副本行只留一份（subscene.go）：先于联查与闸门，目录序仍是摆放序。
+	placements, stats.SubSceneDups = dedupeSubScene(placements)
 	templates, combat, err := LoadStore(root)
 	if err != nil {
 		return nil, stats, nil, err

@@ -1,13 +1,241 @@
-// offlineprize_test.go M5：结算折算、113 清单、824 逐项入账、818 当日奖励。
+// offlineprize_test.go M5：结算折算、113 清单、824 逐项入账、818 当日奖励；
+// 进场离线结算簇（官服大号登陆2.pcapng #1741–#1749、#2031–#2034，2026-12-20）。
 package fssoloworld
 
 import (
+	"bytes"
+	"encoding/binary"
 	"testing"
 	"time"
 
 	"github.com/lizhanyin/9yin-server-go/internal/entergen"
 	"github.com/lizhanyin/9yin-server-go/internal/rolestate"
 )
+
+// TestOfflineStampDownPersisted 下线时刻要在存档前落档：leaveWorld 的 0x04 载荷里带
+// downUnix（修前打在存档之后、从没落过库——重登的结算一次都没触发过）。
+func TestOfflineStampDownPersisted(t *testing.T) {
+	s, pl, _ := newOfflineTestPlayer(t, 275, "born04")
+	pl.Name = "下线落档人"
+	saved := make(chan []byte, 4)
+	prevObs := roleSaveObserver
+	roleSaveObserver = func(payload []byte) { saved <- payload }
+	t.Cleanup(func() { roleSaveObserver = prevObs })
+	before := time.Now().Unix()
+	s.leaveWorld(pl, false)
+	select {
+	case payload := <-saved:
+		if !bytes.Contains(payload, []byte(`"downUnix":`)) {
+			t.Fatal("下线存档应带 downUnix")
+		}
+	case <-time.After(time.Second):
+		t.Fatal("离场应存档")
+	}
+	off := pl.roleState.Offline
+	if off == nil || off.DownUnix < before || off.DownUnix > time.Now().Unix() {
+		t.Fatalf("下线时刻没落档：%+v", off)
+	}
+}
+
+// TestOfflineGuideSceneLogoutNotCounted 新手副本里下线不记离线时刻（用户 2026-12-20：
+// 离线收益出了引导场景才开始算）——存档不带 downUnix、不建离线档；重登零离线帧、
+// 历练不转化；已有离线档的老号（出过引导场景）在副本里下线同样不打时刻。
+func TestOfflineGuideSceneLogoutNotCounted(t *testing.T) {
+	s, pl, _ := newOfflineTestPlayer(t, 281, "born04")
+	pl.roleState.Resource = guideScene
+	saved := make(chan []byte, 4)
+	prevObs := roleSaveObserver
+	roleSaveObserver = func(payload []byte) { saved <- payload }
+	t.Cleanup(func() { roleSaveObserver = prevObs })
+	s.leaveWorld(pl, false)
+	select {
+	case payload := <-saved:
+		if bytes.Contains(payload, []byte(`"downUnix"`)) {
+			t.Fatal("新手副本里下线不应落离线时刻")
+		}
+	case <-time.After(time.Second):
+		t.Fatal("离场应存档")
+	}
+	if pl.roleState.Offline != nil {
+		t.Fatalf("新手副本里下线不应建离线档：%+v", pl.roleState.Offline)
+	}
+
+	s2, pl2, sink2 := newOfflineTestPlayer(t, 282, "born04")
+	pl2.roleState.Resource = guideScene
+	pl2.roleState.Offline = &rolestate.OfflineState{} // 老号：以前下线记过、已结算清零
+	pl2.roleState.LiveGrooves[5] = 100000
+	s2.offlineStampDown(pl2)
+	if pl2.roleState.Offline.DownUnix != 0 {
+		t.Fatalf("新手副本里下线不应打时刻：%d", pl2.roleState.Offline.DownUnix)
+	}
+	sink2.reset()
+	s2.offlineLoginPush(pl2, time.Now().Add(48*time.Hour))
+	if tags := offlineFrameTags(t, pl2, sink2); len(tags) != 0 {
+		t.Fatalf("引导场景下线的重登不应有离线帧：%v", tags)
+	}
+	if pl2.roleState.LiveGrooves[5] != 100000 {
+		t.Fatalf("引导场景下线不累计，历练不该转化：%d", pl2.roleState.LiveGrooves[5])
+	}
+}
+
+// TestOfflineLoginSettleOfficialCluster 官服就绪簇：离线 17138 秒 → 171 步 × 槽基速
+// （五级 200、一级 10——不带在线的转化速度加成），普通档 70% 修为 / 30% 潜能当场入账；
+// 帧序 m111 [下线日,1] → LiveGroove → m1 8058 → m349 → Faculty → HoldFaculty →
+// 113（offTime＝f64 小时、数量 int32）→ OffLineTime=0；结算幂等。
+func TestOfflineLoginSettleOfficialCluster(t *testing.T) {
+	s, pl, sink := newOfflineTestPlayer(t, 276, "born04")
+	now := time.Now()
+	off := &rolestate.OfflineState{DownUnix: now.Add(-17138 * time.Second).Unix()}
+	pl.roleState.Offline = off
+	pl.roleState.LiveGrooves[5] = 170511
+	pl.roleState.LiveGrooves[1] = 50
+	pl.roleState.Faculty, pl.roleState.HoldFaculty = 100, 10
+	sink.reset()
+	s.offlineLoginPush(pl, now)
+	if pl.roleState.LiveGrooves[5] != 136311 || pl.roleState.LiveGrooves[1] != 0 {
+		t.Fatalf("离线转化 = %v（应 171 步 × 基速：五级 136311、一级转空）", pl.roleState.LiveGrooves)
+	}
+	if pl.roleState.Faculty != 100+171*140+35 || pl.roleState.HoldFaculty != 10+171*60+15 {
+		t.Fatalf("修为 / 潜能 = %d / %d（应 24075 / 10285）", pl.roleState.Faculty, pl.roleState.HoldFaculty)
+	}
+	if off.DownUnix != 0 || !pl.roleState.LivepointLast.Equal(now) {
+		t.Fatalf("结算应清下线时刻并作废在线步进余数：down=%d last=%v", off.DownUnix, pl.roleState.LivepointLast)
+	}
+	daily := findOfflineCustom(t, sink, serverCustomShowOfflineDaily)
+	if len(daily) != 3 || daily[2].kind != 2 || daily[2].i32 != 1 {
+		t.Fatalf("m111 应是 [下线日, 1] 两参：%+v", daily)
+	}
+	prize := findOfflineCustom(t, sink, serverCustomShowOfflinePrize)
+	if prize == nil {
+		t.Fatal("离线 ≥1 小时应折算并推 113")
+	}
+	if prize[2].kind != 5 || prize[2].f64 != 17138.0/3600 {
+		t.Fatalf("113 offTime = %+v（应 f64 17138/3600 小时）", prize[2])
+	}
+	if prize[5].kind != 2 {
+		t.Fatalf("113 数量应是 int32：%+v", prize[5])
+	}
+	inOrder(t, "就绪簇", offlineFrameTags(t, pl, sink),
+		"m111", "LiveGroove_1", "LiveGroove_5", "m1:8058", "m349", "Faculty", "HoldFaculty", "m113", "OffLineTime")
+	if v := offlineTimeValue(t, pl, sink); v != 0 {
+		t.Fatalf("OffLineTime 应清零：%v", v)
+	}
+	// 幂等：再来一遍不重复转化、不再发 m111 / 转化帧。
+	sink.reset()
+	faculty := pl.roleState.Faculty
+	s.offlineLoginPush(pl, now.Add(time.Second))
+	if pl.roleState.Faculty != faculty || pl.roleState.LiveGrooves[5] != 136311 {
+		t.Fatal("已结算的离线时段不应重复转化")
+	}
+	if findOfflineCustom(t, sink, serverCustomShowOfflineDaily) != nil || findOfflineCustom(t, sink, 349) != nil {
+		t.Fatal("已结算不应再发 m111 / m349")
+	}
+}
+
+// TestOfflineUnderThresholdStillConverts 不满 1 小时：不折算奖励、不推 113，但离线
+// 历练转化照做（官服转化不看奖励门槛）。
+func TestOfflineUnderThresholdStillConverts(t *testing.T) {
+	s, pl, sink := newOfflineTestPlayer(t, 278, "born04")
+	now := time.Now()
+	off := &rolestate.OfflineState{DownUnix: now.Add(-30 * time.Minute).Unix()}
+	pl.roleState.Offline = off
+	pl.roleState.LiveGrooves[5] = 100000
+	sink.reset()
+	s.offlineLoginPush(pl, now)
+	if pl.roleState.LiveGrooves[5] != 96400 || len(off.Prizes) != 0 {
+		t.Fatalf("半小时应只转化 18 步 × 200：groove=%d prizes=%v", pl.roleState.LiveGrooves[5], off.Prizes)
+	}
+	if findOfflineCustom(t, sink, serverCustomShowOfflinePrize) != nil {
+		t.Fatal("不满门槛不应推 113")
+	}
+	inOrder(t, "半小时", offlineFrameTags(t, pl, sink), "m111", "LiveGroove_5", "m1:8058", "m349", "OffLineTime")
+}
+
+// TestShadowAccrueKeepsGrooves 化身打工循环只攒奖励点，不再逐拍转化历练——离线转化
+// 统一在重登结算时按落档的下线时刻算（两边都转会重复入账）。
+func TestShadowAccrueKeepsGrooves(t *testing.T) {
+	s := newNpcTestServer(t)
+	shadow := newShadow(t, s, "只攒点")
+	if !s.shadowArmJob(shadow) {
+		t.Fatal("选活失败")
+	}
+	shadow.roleState.LiveGrooves[5] = 100000
+	off := shadow.roleState.Offline
+	start := time.Now()
+	off.PointAt = start.Add(-2 * offlinePointStep).Unix()
+	s.shadowAccrue(off, start)
+	s.shadowTick(shadow, start) // 打工循环整拍（站位 / 换活 / 攒点 / 存档）同样不转化
+	if shadow.roleState.LiveGrooves[5] != 100000 {
+		t.Fatalf("化身期间不应转化历练：%d", shadow.roleState.LiveGrooves[5])
+	}
+	if off.Points != 2*int64(s.offlineCatalogOf().Cfg().JobPoint) {
+		t.Fatalf("奖励点 = %d（应两步 × 表值）", off.Points)
+	}
+}
+
+// TestOfflineLivePrizePerHourCapped 历练补偿（用户 2026-12-20 裁决）：每小时累积 1 点、上限
+// 100 点——150 小时给 100 点，不再按 offline_config_level 的 LiveGroove 速率。
+func TestOfflineLivePrizePerHourCapped(t *testing.T) {
+	s, pl, _ := newOfflineTestPlayer(t, 279, "born04")
+	now := time.Now()
+	off := &rolestate.OfflineState{DownUnix: now.Add(-150 * time.Hour).Unix()}
+	pl.roleState.Offline = off
+	pl.roleState.JingMaiState.PowerLevel = 200 // 表速率一档是 5890 毫 / 小时——不该再用
+	if !s.offlineSettle(pl, now) || off.Prizes[offlinePrizeLive] != 100000 {
+		t.Fatalf("150 小时的历练补偿 = %v（应封顶 100 点＝100000 毫）", off.Prizes)
+	}
+}
+
+// TestOfflineLoginRowCarriesDailyPrize 结算折出来的当日奖励要进本次推的 332 行：结算在
+// 推表之前改档（审查修的回归——上一版先推表后结算，跨日登录的「领取」按钮出不来）。
+func TestOfflineLoginRowCarriesDailyPrize(t *testing.T) {
+	s, pl, sink := newOfflineTestPlayer(t, 280, "born04")
+	now := time.Now()
+	off := &rolestate.OfflineState{DownUnix: now.Add(-26 * time.Hour).Unix(),
+		CycleStartUnix: now.Add(-26 * time.Hour).Unix(), JobScene: 13}
+	pl.roleState.Offline = off
+	pl.roleState.JingMaiState.PowerLevel = 0
+	sink.reset()
+	s.offlineLoginPush(pl, now)
+	if off.DailyPrize != 383 {
+		t.Fatalf("跨日应折出当日奖励：%d", off.DailyPrize)
+	}
+	rowAt, dailyAt := -1, -1
+	for i, frame := range sink.framesOf(t) {
+		if len(frame) > 12 && frame[0] == 0x11 && binary.LittleEndian.Uint16(frame[10:]) == entergen.RecordOffLineJobLog &&
+			bytes.Contains(frame, []byte("383")) {
+			rowAt = i
+		}
+		if values, ok := decodeCustomFrame(frame); ok && len(values) > 0 &&
+			values[0].kind == 2 && values[0].i32 == serverCustomShowOfflineDaily {
+			dailyAt = i
+		}
+	}
+	if rowAt < 0 {
+		t.Fatal("332 行应带上当日奖励 383")
+	}
+	if dailyAt < rowAt {
+		t.Fatalf("帧序应是 332 行（第 %d 帧）在前、m111（第 %d 帧）在后", rowAt, dailyAt)
+	}
+}
+
+// TestOfflineClaimLiveFrames 领历练的应答＝官服四帧（大号登陆2 #2031–#2034）：
+// m1 8055「您获得历练 N 点」→ m24 [玩家,1,N] → m24 [玩家,40,"huodelilian"] →
+// 0x10 LiveGroove_5=新余额。
+func TestOfflineClaimLiveFrames(t *testing.T) {
+	s, pl, sink := newOfflineTestPlayer(t, 277, "born04")
+	pl.roleState.Offline = &rolestate.OfflineState{Prizes: map[int]int64{offlinePrizeLive: 14019}}
+	sink.reset()
+	s.handleOfflinePrize(pl, offlineInbound(clientCustomGetOfflinePrize, offlinePrizeLive))
+	if pl.roleState.LiveGrooves[5] != 14019 {
+		t.Fatalf("历练 = %d（应 14019 毫）", pl.roleState.LiveGrooves[5])
+	}
+	notice := findOfflineCustom(t, sink, 1)
+	if len(notice) != 4 || notice[2].text != "8055" || notice[3].i32 != 14 {
+		t.Fatalf("应提示 m1 [1,1,8055,14]：%+v", notice)
+	}
+	inOrder(t, "领取历练", offlineFrameTags(t, pl, sink), "m1:8055", "m24", "m24:huodelilian", "LiveGroove_5")
+}
 
 func TestOfflineSettleThresholdAndRows(t *testing.T) {
 	s, pl, _ := newOfflineTestPlayer(t, 240, "born04")
@@ -30,7 +258,7 @@ func TestOfflineSettleThresholdAndRows(t *testing.T) {
 		offlinePrizeFaculty:  594 * 3,
 		offlinePrizeHold:     415 * 3,
 		offlinePrizeSuiYin:   5254 * 3,
-		offlinePrizeLive:     3967 * 3,
+		offlinePrizeLive:     1000 * 3, // 每小时 1 点（裁决），不按表的 LiveGroove 速率
 		offlinePrizeJobMoney: 1234,
 	}
 	for id, amount := range want {
@@ -70,13 +298,13 @@ func TestOfflinePrizeClaim(t *testing.T) {
 	}
 	sink.reset()
 	s.offlinePrizeList(pl, now)
-	// 113 参数：date、offTime=2、cnt、每项三元（抽验打工钱项存在）。
+	// 113 参数：date、offTime＝f64 小时、cnt、每项三元（抽验打工钱项存在）。
 	values := findOfflineCustom(t, sink, serverCustomShowOfflinePrize)
 	if values == nil {
 		t.Fatal("应发 113")
 	}
-	if values[2].i32 != 2 {
-		t.Fatalf("offTime = %d", values[2].i32)
+	if values[2].kind != 5 || values[2].f64 != 2 {
+		t.Fatalf("offTime = %+v（应 f64 2 小时）", values[2])
 	}
 	facultyBefore := pl.roleState.Faculty
 	moneyBefore := pl.roleState.Money

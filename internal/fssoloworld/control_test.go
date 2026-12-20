@@ -241,7 +241,7 @@ func objectPositionUpload(x, y, z, orient float32, kind int32, objectID, ownerID
 func TestControlCatalogLoadsRealTables(t *testing.T) {
 	cat := fullHitEffects(t)
 	total, overrides, missing := cat.Count()
-	if missing || total < 4000 || overrides != 19 {
+	if missing || total < 4000 || overrides != 21 { // 订正表里的行数（2026-12-18 加了横冲势眩晕一行、关了黄泉恶水的击晕一行）
 		t.Fatalf("目录规模不对: 行 %d 订正 %d 产物缺席 %v", total, overrides, missing)
 	}
 	if got := cat.Controls("CS_jh_dldm07", 1); len(got) != 1 || got[0].Kind != "push" || !got[0].Enabled {

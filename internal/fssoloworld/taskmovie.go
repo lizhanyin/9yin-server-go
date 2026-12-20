@@ -231,6 +231,9 @@ func (s *Server) npcTaskMovieEnd(pl *Player, how string) {
 		s.sendToClient(pl, frame)
 	}
 	s.trace("npc task movie: 影像 %d 结束（%s，历时 %s）client=%d", st.movie, how, time.Since(st.started).Round(time.Second), pl.Conn1)
+	if st.movie == guidePowerBurstMovie {
+		s.guidePowerBurst(pl) // 「力量爆发」：buff ＋ 剧本技能（guidestep.go；官服 #11655..#11722）；超时 / 位移收尾同样算
+	}
 	if st.operateGuide {
 		// 开场剧情演出结束 → 操作模式引导 m704（guide.go；官服在选择窗那一
 		// 拍发，本服挪到这里）。超时／位移收尾同样算演出结束。

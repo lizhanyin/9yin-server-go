@@ -28,13 +28,15 @@ type OfflineTrustee struct {
 // OfflineState 离线江湖档。零值＝没进过离线江湖。
 type OfflineState struct {
 	// 下线 / 激活
-	DownUnix     int64  `json:"downUnix,omitempty"`     // 下线时刻（playerLeave 写）
-	StartUnix    int64  `json:"startUnix,omitempty"`    // 化身登场时刻
-	Active       bool   `json:"active,omitempty"`       // 化身在场（重启即失效，A2）
-	JobID        string `json:"jobId,omitempty"`        // 当前打工（LX_001_001）
-	JobScene     int    `json:"jobScene,omitempty"`     // 打工场景号
-	StationIdx   int    `json:"stationIdx,omitempty"`   // 站位游标
-	NextMoveUnix int64  `json:"nextMoveUnix,omitempty"` // 下一拍（去下一站 / 换活）
+	DownUnix int64 `json:"downUnix,omitempty"` // 下线时刻（leaveWorld 存档前写；登录结算后清零——非 0＝有没结算的离线时段）
+	// OffHours 上次结算的离线小时数（113 领奖窗的 offTime，f64；0＝没折算过）
+	OffHours     float64 `json:"offHours,omitempty"`
+	StartUnix    int64   `json:"startUnix,omitempty"`    // 化身登场时刻
+	Active       bool    `json:"active,omitempty"`       // 化身在场（重启即失效，A2）
+	JobID        string  `json:"jobId,omitempty"`        // 当前打工（LX_001_001）
+	JobScene     int     `json:"jobScene,omitempty"`     // 打工场景号
+	StationIdx   int     `json:"stationIdx,omitempty"`   // 站位游标
+	NextMoveUnix int64   `json:"nextMoveUnix,omitempty"` // 下一拍（去下一站 / 换活）
 
 	// 离线修炼（nil＝没设）
 	Trustee *OfflineTrustee `json:"trustee,omitempty"`

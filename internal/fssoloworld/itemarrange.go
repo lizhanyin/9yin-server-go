@@ -85,7 +85,7 @@ func (s *Server) handleArrangeItem(pl *Player, message entergen.CustomInbound) {
 		return order
 	}
 	stackable := func(item rolestate.BagItem) bool {
-		return !s.equipmentRow(item.ConfigID, item.EquipType)
+		return s.bagRowStackable(item.ConfigID, item.EquipType) // 可堆叠暗器也并（ammostack.go）
 	}
 
 	var frames [][]byte

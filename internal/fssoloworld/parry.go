@@ -161,29 +161,57 @@ func (s *Server) sendManualParryAckDuringCast(pl *Player) {
 // 簇。调用方不持 pl.parryMu / combatState.mu。
 func (s *Server) setParrying(pl *Player, parrying bool) {
 	if parrying {
-		st := &pl.combat
-		st.mu.Lock()
-		slot := allocBuffSlotLocked(st, pl, parryBuffName)
-		st.mu.Unlock()
-		pl.parryMu.Lock()
-		pl.parrying, pl.parrySlot, pl.manualParryAck = true, slot, true
-		pl.parryMu.Unlock()
-		s.sendParryStateFrame(pl)
+		s.sendFrames(pl, s.raiseParryFrames(pl, false))
 		return
 	}
+	frames, parrySlot, consumeSlot := s.releaseParryFrames(pl)
+	s.sendFrames(pl, frames) // 先发松开簇：带着槽号去清同一槽的串
+	st := &pl.combat
+	st.mu.Lock()
+	releaseParrySlotsLocked(st, parrySlot, consumeSlot)
+	st.mu.Unlock()
+}
+
+// raiseParryFrames 举架（权威位置位＋官服举架簇，不出线路）：格挡 buff 占第一个空闲
+// BufferInfo 槽，持架流失从这一刻起算（parryvalue.go）。auto＝服务端自动举的（自动
+// 招架，autoparry.go）：簇尾不带 InManualParry=1、回执位不置——官服队伍包 B 线
+// 2910.581、挑战包 143.494。调用方不持 pl.parryMu / combatState.mu。
+func (s *Server) raiseParryFrames(pl *Player, auto bool) [][]byte {
+	st := &pl.combat
+	st.mu.Lock()
+	slot := allocBuffSlotLocked(st, pl, parryBuffName)
+	st.mu.Unlock()
 	pl.parryMu.Lock()
-	slot := pl.parrySlot
-	pl.parrying, pl.manualParryAck = false, false
+	pl.parrying, pl.parrySlot, pl.manualParryAck, pl.autoParry = true, slot, !auto, auto
+	pl.parryConsume = parryConsume{since: combatNow()}
 	pl.parryMu.Unlock()
-	s.sendParryStateFrame(pl) // 先发松开簇：带着槽号去清同一槽的串
+	return s.parryClusterFrames(pl)
+}
+
+// releaseParryFrames 松架（权威位清零＋官服松开簇，不出线路）：架中有持架流失 buff
+// 一并摘（m169(1) → 它的槽串清空，排在格挡 buff 的槽串之前；战斗 i 包 141.043）。
+// 返回帧与要释放登记的两个槽（releaseParrySlotsLocked）。调用方不持 pl.parryMu /
+// combatState.mu。
+func (s *Server) releaseParryFrames(pl *Player) (frames [][]byte, parrySlot, consumeSlot int) {
 	pl.parryMu.Lock()
-	pl.parrySlot = 0
+	pl.parrying = false
 	pl.parryMu.Unlock()
-	if slot != 0 {
-		st := &pl.combat
-		st.mu.Lock()
-		releaseBuffSlotLocked(st, slot, parryBuffName)
-		st.mu.Unlock()
+	frames = s.parryClusterFrames(pl) // 此时 parrying 已清：拿到的是松开簇
+	pl.parryMu.Lock()
+	parrySlot, consumeSlot = pl.parrySlot, pl.parryConsume.slot
+	pl.parrySlot, pl.manualParryAck, pl.autoParry, pl.parryConsume = 0, false, false, parryConsume{}
+	pl.parryMu.Unlock()
+	return frames, parrySlot, consumeSlot
+}
+
+// releaseParrySlotsLocked 松架后释放格挡 buff 与持架流失 buff 的槽登记。调用方持
+// combatState.mu。
+func releaseParrySlotsLocked(st *combatState, parrySlot, consumeSlot int) {
+	if parrySlot != 0 {
+		releaseBuffSlotLocked(st, parrySlot, parryBuffName)
+	}
+	if consumeSlot != 0 {
+		releaseBuffSlotLocked(st, consumeSlot, parryConsumeBuffName)
 	}
 }
 
@@ -221,8 +249,8 @@ func (s *Server) parryStateReport(pl *Player, value int64) bool {
 	return false
 }
 
-// sendParryStateFrame 官服应答簇（逐属性单帧）。按压与松开同一形态、不分战斗
-// 与否——2026-12-03 复核 资料\战斗 下 15 份官服抓包（格挡 / 切换武器与招架 /
+// parryClusterFrames 官服应答簇（逐属性单帧；m169 在内；不出线路）。按压与松开同一形态、
+// 不分战斗与否——2026-12-03 复核 资料\战斗 下 15 份官服抓包（格挡 / 切换武器与招架 /
 // 技能4–6 / 挑战 …，几百次按压）：LogicState=0 / 1 / 2 三种状态下簇形与数值
 // 完全一致；docs/official/非战斗格挡开关与705个性配置字段表.md §三 所引的
 // 2026-11-24 抓包（连按 7 次、LogicState 全程 0）原始帧同样是完整七帧，那里
@@ -230,13 +258,14 @@ func (s *Server) parryStateReport(pl *Player, value int64) bool {
 //
 //	按压 MoveSpeed → RunSpeedAdd → InParry=1 → ParryUpSpeedAdd → BufferInfoN
 //	     槽串 → m169(0,"BuffInParry") → InManualParry=1
-//	松开 m169(1) 簇首 → BufferInfoN 清空 → InParry=0 → MoveSpeed →
-//	     RunSpeedAdd → ParryUpSpeedAdd → InManualParry=0
+//	松开 m169(1) 簇首 → [流失 buff 的 m169(1) → 它的槽串清空] → BufferInfoN 清空 →
+//	     InParry=0 → MoveSpeed → RunSpeedAdd → ParryUpSpeedAdd → InManualParry=0
 //
 // 数值都取玩家面板现值（parrySpeeds / parryUpSpeedValue）：按压时 MoveSpeed、
 // RunSpeedAdd 各减掉白板跑速的 70%，ParryUpSpeedAdd 加档差；松开回现值
 // （官服 4.5/0.6/10 → 1.77/−2.13/−93 → 4.5/0.6/10；新号 3.9/0/0 →
-// 1.17/−2.73/−3 → 3.9/0/0）。
+// 1.17/−2.73/−3 → 3.9/0/0）。服务端自动举的架（自动招架）两头都不带 InManualParry
+// （官服队伍包 B 线 2910.581 举架六帧、2981.132 耗尽松架）。
 //
 // 旧实现按「松开那一刻是否在战斗」选簇（战斗七帧／非战斗四帧）：战斗中按下、
 // 脱战（LogicState=2）后松开走了四帧簇，MoveSpeed / RunSpeedAdd / BufferInfo
@@ -245,66 +274,49 @@ func (s *Server) parryStateReport(pl *Player, value int64) bool {
 //
 // 格挡 buff 占第一个空闲 BufferInfo 槽（官服随号而异，BufferInfo2/4/5 都出现
 // 过），松开清同一槽；没占到槽（24 个全占、或架位不是经按压登记的）两簇都不
-// 带槽串帧。ParryValue 是按值变更推送的耐力 meter（parryRegen），不入簇；全程
-// 不碰 LogicState。
-func (s *Server) sendParryStateFrame(pl *Player) {
+// 带槽串帧。ParryValue 是按值变更推送的耐力 meter（parryRegen / parryDrain），不入簇；
+// 全程不碰 LogicState。
+func (s *Server) parryClusterFrames(pl *Player) [][]byte {
 	pl.parryMu.Lock()
-	parrying := pl.parrying
-	pl.parryMu.Unlock()
-	props := s.parryClusterProps(pl)
-	if parrying {
-		// 槽串之后、InManualParry 之前挂 m169：有槽串帧时排在第 5 位之后，没有时排在第 4 位之后。
-		noticeAt := parryClusterBuffNotice
-		if len(props) == parryClusterBuffNotice+2 {
-			noticeAt++
-		}
-		for i, prop := range props {
-			if i == noticeAt {
-				s.sendParryBuffNotice(pl, true)
-			}
-			s.sendParryProp(pl, prop)
-		}
-		return
-	}
-	s.sendParryBuffNotice(pl, false) // 簇首
-	for _, prop := range props {
-		s.sendParryProp(pl, prop)
-	}
-}
-
-// parryClusterBuffNotice 按压簇（不带槽串帧时 5 帧）里 m169 挂载帧的位置：排在
-// ParryUpSpeedAdd 之后；带槽串帧时顺延到它之后。
-const parryClusterBuffNotice = 4
-
-// parryClusterProps 官服应答簇的属性帧（不含 m169；帧序见 sendParryStateFrame）。按压与
-// 松开同一形态、不分战斗与否；数值取面板现值。不发帧——按压 / 松开直发，出招受理链
-// （parry.go releaseParryOnCastLocked）把它排进受理簇。槽串帧在簇里的位置随按压 /
-// 松开而异，所以 m169 由调用方按上面的位置自己插。
-func (s *Server) parryClusterProps(pl *Player) []entergen.IndexedProperty {
-	pl.parryMu.Lock()
-	parrying, slot := pl.parrying, pl.parrySlot
+	parrying, slot, auto, consume := pl.parrying, pl.parrySlot, pl.autoParry, pl.parryConsume
 	pl.parryMu.Unlock()
 	snap := currentPanelSnapshot(pl)
 	move, runAdd := parrySpeeds(snap, parrying)
 	up := entergen.NamedProperty("ParryUpSpeedAdd", entergen.Int32Value(s.parryUpSpeedValue(pl, snap, parrying)))
+	b := newFrameBuilder(pl)
+	prop := func(p entergen.IndexedProperty) { b.add(playerPropertyFrame(pl, p)) }
 	if parrying {
-		props := []entergen.IndexedProperty{entergen.NamedProperty("MoveSpeed", entergen.Float32Value(move)),
-			entergen.NamedProperty("RunSpeedAdd", entergen.Float32Value(runAdd)),
-			entergen.NamedProperty("InParry", entergen.Int32Value(1)), up}
+		prop(entergen.NamedProperty("MoveSpeed", entergen.Float32Value(move)))
+		prop(entergen.NamedProperty("RunSpeedAdd", entergen.Float32Value(runAdd)))
+		prop(entergen.NamedProperty("InParry", entergen.Int32Value(1)))
+		prop(up)
 		if slot != 0 {
-			props = append(props, s.parryBuffSlotProperty(pl, slot, false))
+			prop(s.parryBuffSlotProperty(pl, slot))
 		}
-		return append(props, entergen.NamedProperty("InManualParry", entergen.Int32Value(1)))
+		b.add(s.parryBuffFrame(pl, parryBuffName, buffFlagAdd, 0))
+		if !auto {
+			prop(entergen.NamedProperty("InManualParry", entergen.Int32Value(1)))
+		}
+		return b.frames
 	}
-	var props []entergen.IndexedProperty
+	b.add(s.parryBuffFrame(pl, parryBuffName, buffFlagRemove, 0)) // 簇首
+	if consume.stacks > 0 {
+		b.add(s.parryBuffFrame(pl, parryConsumeBuffName, buffFlagRemove, parryConsumeCategory))
+		if consume.slot != 0 {
+			prop(s.clearedBuffSlotProperty(pl, consume.slot))
+		}
+	}
 	if slot != 0 {
-		props = append(props, s.parryBuffSlotProperty(pl, slot, true))
+		prop(s.clearedBuffSlotProperty(pl, slot))
 	}
-	props = append(props, entergen.NamedProperty("InParry", entergen.Int32Value(0)),
-		entergen.NamedProperty("MoveSpeed", entergen.Float32Value(move)),
-		entergen.NamedProperty("RunSpeedAdd", entergen.Float32Value(runAdd)), up,
-		entergen.NamedProperty("InManualParry", entergen.Int32Value(0)))
-	return props
+	prop(entergen.NamedProperty("InParry", entergen.Int32Value(0)))
+	prop(entergen.NamedProperty("MoveSpeed", entergen.Float32Value(move)))
+	prop(entergen.NamedProperty("RunSpeedAdd", entergen.Float32Value(runAdd)))
+	prop(up)
+	if !auto {
+		prop(entergen.NamedProperty("InManualParry", entergen.Int32Value(0)))
+	}
+	return b.frames
 }
 
 // releaseParryOnCastLocked 出招受理时松手动格挡（用户 2026-12-12 裁决「出招松手动格挡」）：
@@ -318,23 +330,13 @@ func (s *Server) releaseParryOnCastLocked(pl *Player, st *combatState, b *frameB
 	}
 	pl.parryMu.Lock()
 	held := pl.parrying
-	pl.parrying = false
 	pl.parryMu.Unlock()
 	if !held {
 		return
 	}
-	props := s.parryClusterProps(pl) // 此时 parrying 已清：拿到的是松开簇
-	b.add(s.parryBuffNoticeFrame(pl, false))
-	for _, prop := range props {
-		b.add(playerPropertyFrame(pl, prop))
-	}
-	pl.parryMu.Lock()
-	slot := pl.parrySlot
-	pl.parrySlot = 0
-	pl.parryMu.Unlock()
-	if slot != 0 {
-		releaseBuffSlotLocked(st, slot, parryBuffName)
-	}
+	frames, parrySlot, consumeSlot := s.releaseParryFrames(pl)
+	b.frames = append(b.frames, frames...)
+	releaseParrySlotsLocked(st, parrySlot, consumeSlot)
 	s.trace("manual parry released on skill cast client=%d", pl.Conn1)
 }
 
@@ -366,18 +368,20 @@ func (s *Server) parryUpSpeedValue(pl *Player, snap *entergen.PanelSnapshot, par
 	return value + parryUpSpeedIdleDelta
 }
 
-// parryBuffSlotProperty 格挡 buff 的 BufferInfoN 槽串属性：架中为
-// "11CE,对象,own,1,0,0"（静态包号 4558、等级 1、无到期），松开为空串——格挡 buff
-// 当时落的是槽 4 而运行内功此后拿到了常驻 buff 时，清槽帧改写成运行书 buff 的
-// 槽串（buffpanel.go clearedBuffSlotText）。
-func (s *Server) parryBuffSlotProperty(pl *Player, slot int, clear bool) entergen.IndexedProperty {
-	text := ""
+// parryBuffSlotProperty 格挡 buff 的 BufferInfoN 槽串属性，架中为
+// "11CE,对象,own,1,0,0"（静态包号 4558、等级 1、无到期）。
+func (s *Server) parryBuffSlotProperty(pl *Player, slot int) entergen.IndexedProperty {
 	id := pl.wireIdent()
-	if !clear {
-		text = fmt.Sprintf("11CE,%X,%X,1,0,0", id.objectID, id.ownerID)
-	} else {
-		text = s.clearedBuffSlotText(pl, slot, entergen.Identity{ObjectID: id.objectID, OwnerID: id.ownerID})
-	}
+	return entergen.NamedProperty("BufferInfo"+strconv.Itoa(slot),
+		entergen.StringValue(fmt.Sprintf("11CE,%X,%X,1,0,0", id.objectID, id.ownerID)))
+}
+
+// clearedBuffSlotProperty 摘 buff 后 BufferInfoN 的清槽串（空串）——格挡 buff 当时落的是
+// 槽 4 而运行内功此后拿到了常驻 buff 时，清槽帧改写成运行书 buff 的槽串
+// （buffpanel.go clearedBuffSlotText）。
+func (s *Server) clearedBuffSlotProperty(pl *Player, slot int) entergen.IndexedProperty {
+	id := pl.wireIdent()
+	text := s.clearedBuffSlotText(pl, slot, entergen.Identity{ObjectID: id.objectID, OwnerID: id.ownerID})
 	return entergen.NamedProperty("BufferInfo"+strconv.Itoa(slot), entergen.StringValue(text))
 }
 
@@ -390,33 +394,20 @@ func (s *Server) sendParryProp(pl *Player, prop entergen.IndexedProperty) {
 	}
 }
 
-// sendParryBuffNotice m169 格挡 buff 挂/撤（BuffInParry=StaticData 4558
-// 无时长租约：到期段恒 0；目标/施法者=本人，名字对=角色名）。
-func (s *Server) sendParryBuffNotice(pl *Player, add bool) {
-	frame, err := s.parryBuffNoticeFrame(pl, add)
-	if err != nil {
-		s.trace("parry buff notice encode failed client=%d: %v", pl.Conn1, err)
-		return
-	}
-	s.sendToClient(pl, frame)
-}
-
-// parryBuffNoticeFrame m169 格挡 buff 挂/撤帧（不出线路：直发与排进受理簇共用）。
-func (s *Server) parryBuffNoticeFrame(pl *Player, add bool) ([]byte, error) {
+// parryBuffFrame 格挡族 buff 的 m169 挂 / 撤 / 叠层帧（不出线路）：格挡 buff（BuffInParry，
+// StaticData 4558）与持架流失 buff（BuffInParry_consume）共用——[169, 标志, buffID, 目标,
+// 施法者, 目标名, 施法者名, 到期毫秒, Category]；两者都是无到期的持久 buff，到期位恒 0。
+func (s *Server) parryBuffFrame(pl *Player, name string, flag, category int32) ([]byte, error) {
 	id := pl.wireIdent()
-	flag := int32(1)
-	if add {
-		flag = 0
-	}
 	return entergen.CustomMessageFrame(entergen.MsgBuff,
 		entergen.CustomInt(flag),
-		entergen.CustomString(parryBuffName),
+		entergen.CustomString(name),
 		entergen.CustomObject(id.objectID, id.ownerID),
 		entergen.CustomObject(id.objectID, id.ownerID),
 		entergen.CustomString(pl.Name),
 		entergen.CustomString(pl.Name),
 		entergen.CustomInt64(0),
-		entergen.CustomInt(0))
+		entergen.CustomInt(category))
 }
 
 // parryNumericValue m54 值域统一提取（tag2/3/4/5 积分形态）。

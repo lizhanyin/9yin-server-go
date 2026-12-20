@@ -504,9 +504,16 @@ func (s *Server) guideGrantSitcross(pl *Player) {
 // [id,"JingMai"] → m1 [2,"8303",id]；行集=rolestate.GuideMeridians 官服
 // 照抄）。已开脉跳过（幂等）。调用方持 taskMu。
 func (s *Server) guideOpenMeridians(pl *Player, out *taskFrames) {
+	s.openGuideMeridians(pl, out, rolestate.GuideMeridians, "再战江湖")
+}
+
+// openGuideMeridians 逐脉开通 rows（已开脉跳过）：每脉 View45 行 → MaxLevel → m98 860
+// → m141 → m1。再战江湖开十六脉（guideOpenMeridians）；初出茅庐线学会第一门内功开十四脉
+// （guidestep.go）。调用方持 taskMu。
+func (s *Server) openGuideMeridians(pl *Player, out *taskFrames, rows []rolestate.Meridian, why string) {
 	st := &pl.roleState
 	opened := 0
-	for _, m := range rolestate.GuideMeridians {
+	for _, m := range rows {
 		known := false
 		for i := range st.JingMai {
 			if st.JingMai[i].ConfigID == m.ConfigID {
@@ -525,7 +532,7 @@ func (s *Server) guideOpenMeridians(pl *Player, out *taskFrames) {
 		opened++
 	}
 	if opened > 0 {
-		s.trace("npc task guide: 再战江湖开通经脉 %d 脉 client=%d", opened, pl.Conn1)
+		s.trace("npc task guide: %s开通经脉 %d 脉 client=%d", why, opened, pl.Conn1)
 	}
 }
 

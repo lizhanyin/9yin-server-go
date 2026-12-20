@@ -99,8 +99,23 @@ func (s *Server) skillLuaPrepare(pl *Player, def skilldata.Definition, cast skil
 	s.skillLuaCall(pl, aux, skill, "skill_after_prepare", extra...)
 	s.fireBuffCommand(playerHandle(pl), cmdSkillBegin, playerHandle(pl), 0, 0)
 	// 事件触发（bufftrigger.go）：出招的 cast，与 600 SKILL_BEGIN 同刻；帧走自己的汇。
+	// 对手方＝选中的 NPC；选的不是 NPC 就按 wire 身份找玩家（v1.8：非伤害技给目标）；v1.13：选中的那一个人另记
+	// 在 aimed 上（不过攻击门——给队友挂状态的有益行以它为落点），对手方照旧只认过得了门的。
 	sink := s.sinkFor(pl)
-	s.fireTriggers(sink, triggerEvent{event: bufftrigger.EventCast, owner: pl, other: target, skill: def.ID, dmg: def.DamageType})
+	evOther, aimed := target, target
+	if !evOther.Valid() && cast.hasTarget {
+		// 攻击门同招式索敌（skillPlayerTargets）：当前模式打不了的不当对手方——伤害技和带命中控制的单体技受理时已被门拦下，
+		// 这里管范围技点了人的那一种、和纯增益的非伤害单体技（治疗）；射程闸也在受理那一处。
+		// shortcut: 对手方按攻击门判，治疗类范围技点人在和平模式下也不带对手方——现在没有开着的出招行靠
+		// 对手方，等有了再分敌对 / 有益。
+		if p := s.playerTargetByKey(pl, cast.targetKey()); p != nil {
+			aimed = playerHandle(p)
+			if len(s.pvpAttackTips(pl, p)) == 0 {
+				evOther = aimed
+			}
+		}
+	}
+	s.fireTriggers(sink, triggerEvent{event: bufftrigger.EventCast, owner: pl, other: evOther, aimed: aimed, skill: def.ID, dmg: def.DamageType})
 	sink.flush()
 }
 

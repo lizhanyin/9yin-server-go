@@ -19,8 +19,11 @@ package fssoloworld
 // 规则：
 //   作废    真怪在场时下线（leaveWorld 存档之前）这一场按失败收掉，只改档不发帧——官服
 //           退出之后赵子亟出的是重置行（用户实测），也就是退出即作废、不是接着打。怪还
-//           没刷出来的（1341 的 522 等玩家到触发器里停下）不算开打，任务照留。限时到点
-//           的收尾照旧（taskrepeat.go npcTaskExpire），收掉之后同样出重置行。
+//           没刷出来的（1341 的 522 等玩家到触发器里停下）不算开打，任务照留。脚本步的
+//           场景物件（1343 灭火的燃烧房子，taskprop.go）也不算：它不是战斗，下线不作废，
+//           再进场时对账重新下发（用户 2026-12-20：「如果没有完成这段任务就在进场时
+//           下发」）。限时到点的收尾照旧（taskrepeat.go npcTaskExpire），收掉之后同样出
+//           重置行。
 //   重置行  任务在重置表里、未接未交、前置闸放行、点的是任务自己的接取 NPC。这四个任务
 //           都没有接取文案、是链式目标：平时随前序提交接入；作废之后原先由「链根首谈」
 //           静默重接（autoAcceptChainStarts），现在改走重置行。NPC 头顶的可接标记跟着
@@ -99,7 +102,10 @@ func (s *Server) npcTaskReset(pl *Player, menu *npcActiveMenu, configID string, 
 // taskResetExitDrop 真怪在场时下线（leaveWorld 存档之前）：可重置的引导战斗任务这一场按
 // 失败收掉——只改档不发帧（人要离场；目标行 / 时限行随登录簇重建，不重放它就没有那一
 // 行）。怪随运行时对象清（playerLeave → taskSpawnDrop / releasePlayerDummies）。怪还没
-// 刷出来的会话（等玩家到触发器里停下、刷失败的）不算开打，任务照留。
+// 刷出来的会话（等玩家到触发器里停下、刷失败的）不算开打，任务照留。灭火那一步在做、
+// 燃烧的房子在场也算开打（taskprop.go；用户 2026-12-20「没做完就下线，任务作废、需重新
+// 接」）；护院杀完翻到对话步时房子同样在场，不算。1346 走到村长家之后（事件步已记满、
+// 杀怪步 521 还在做）也算——影像 478 在播、杀手还没刷出来都算（guidestep.go）。
 func (s *Server) taskResetExitDrop(pl *Player) {
 	if !taskResetEnabled() || !pl.haveRoleState {
 		return
@@ -107,13 +113,29 @@ func (s *Server) taskResetExitDrop(pl *Player) {
 	pl.taskMu.Lock()
 	defer pl.taskMu.Unlock()
 	var dropped []uint32
-	for id, ss := range pl.taskSpawns {
-		if _, ok := taskResetGuide[int(id)]; !ok || !ss.spawned || !pl.taskAcceptedContains(id) {
-			continue
-		}
+	void := func(id uint32) {
 		pl.roleState.TaskAccepted = pl.removeAcceptedTask(id)
 		pl.roleState.RemoveTaskTrack(id)
 		dropped = append(dropped, id)
+	}
+	for id, ss := range pl.taskSpawns {
+		if _, ok := taskResetGuide[int(id)]; ok && ss.spawned && pl.taskAcceptedContains(id) {
+			void(id)
+		}
+	}
+	for index := range pl.taskProps {
+		id := uint32(taskPropSteps[index].task)
+		if _, ok := taskResetGuide[int(id)]; !ok || !pl.taskAcceptedContains(id) || !s.taskPropOnField(pl, index) {
+			continue
+		}
+		if _, _, cur, current := npcTaskCurrent(s.npcTaskCatalogOf(), pl, id); current && cur.Index == index {
+			void(id)
+		}
+	}
+	for _, id := range s.taskArriveBattlesOpen(pl) {
+		if _, ok := taskResetGuide[int(id)]; ok {
+			void(id)
+		}
 	}
 	if len(dropped) > 0 {
 		slices.Sort(dropped)

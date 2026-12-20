@@ -93,10 +93,11 @@ func dummyTemplateID() string {
 
 // dynamicObject 登记表里的一条运行时对象。
 type dynamicObject struct {
-	spawn npcfeed.Spawn
-	owner uint64 // 生成它的玩家（连接键 persistKey）
-	scene string // 摆放目录名（与 Player.npcScene 同口径）
-	task  bool   // 任务刷怪生成的（taskspawn.go）：参与主动索敌
+	spawn  npcfeed.Spawn
+	owner  uint64 // 生成它的玩家（连接键 persistKey）
+	scene  string // 摆放目录名（与 Player.npcScene 同口径）
+	task   bool   // 任务刷怪生成的（taskspawn.go）：参与主动索敌
+	summon bool   // 技能召唤物（summon.go）：同场景的人都看得见——视口对账对所有人都保持可见，主人离场也要发移除帧
 }
 
 // dynamicRegistry 运行时对象登记表（零值可用，首条登记时建表）。方法都
@@ -105,7 +106,8 @@ type dynamicRegistry struct {
 	mu      sync.Mutex
 	byID    map[uint32]*dynamicObject
 	byOwner map[uint64]map[uint32]bool
-	next    uint32 // 固定段方言的下一个动态对象号（0 = 未起算）
+	summons map[uint32]bool // 技能召唤物（不限生成者）
+	next    uint32          // 固定段方言的下一个动态对象号（0 = 未起算）
 }
 
 func (r *dynamicRegistry) add(d *dynamicObject) {
@@ -116,6 +118,12 @@ func (r *dynamicRegistry) add(d *dynamicObject) {
 		r.byOwner = map[uint64]map[uint32]bool{}
 	}
 	r.byID[d.spawn.ObjectID] = d
+	if d.summon {
+		if r.summons == nil {
+			r.summons = map[uint32]bool{}
+		}
+		r.summons[d.spawn.ObjectID] = true
+	}
 	if r.byOwner[d.owner] == nil {
 		r.byOwner[d.owner] = map[uint32]bool{}
 	}
@@ -149,6 +157,21 @@ func (r *dynamicRegistry) ownedSet(owner uint64) map[uint32]bool {
 	defer r.mu.Unlock()
 	out := make(map[uint32]bool, len(r.byOwner[owner]))
 	for id := range r.byOwner[owner] {
+		out[id] = true
+	}
+	return out
+}
+
+// pinnedSet 视口对账时保持可见的对象号：本人生成的运行时对象，加上全部技能召唤物
+// （summon.go——同场景的人都看得见它，不只生成者）。
+func (r *dynamicRegistry) pinnedSet(owner uint64) map[uint32]bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	out := make(map[uint32]bool, len(r.byOwner[owner])+len(r.summons))
+	for id := range r.byOwner[owner] {
+		out[id] = true
+	}
+	for id := range r.summons {
 		out[id] = true
 	}
 	return out
@@ -190,6 +213,7 @@ func (r *dynamicRegistry) remove(objectID uint32) *dynamicObject {
 		return nil
 	}
 	delete(r.byID, objectID)
+	delete(r.summons, objectID)
 	delete(r.byOwner[d.owner], objectID)
 	if len(r.byOwner[d.owner]) == 0 {
 		delete(r.byOwner, d.owner)
@@ -408,6 +432,9 @@ func (s *Server) releaseDynamic(objectID uint32, remove bool) bool {
 	if d == nil {
 		return false
 	}
+	if d.summon {
+		remove = true // 召唤物别人也看得见：主人离场 / 下线那条路（remove=false）也得给它发移除帧
+	}
 	catalog := s.sceneNPCCatalog(d.scene)
 	catalog.combatMu.Lock()
 	f := catalog.combat[objectID]
@@ -510,16 +537,16 @@ func (s *Server) skillTargetSpawns(pl *Player, scene string) []npcfeed.Spawn {
 	return append(append([]npcfeed.Spawn(nil), spawns...), own...)
 }
 
-// pinDynamics 半径模式的视口对账只看摆放表：本人生成的运行时对象不在表
+// pinDynamics 半径模式的视口对账只看摆放表：本人生成的运行时对象与技能召唤物不在表
 // 里，会被当成「已出圈」——从移除项里摘掉并保持可见。
 func (s *Server) pinDynamics(pl *Player, removes []uint32, nowVisible map[uint32]bool) []uint32 {
-	own := s.dynamic.ownedSet(persistKey(pl.Conn1, pl.Conn2))
-	if len(own) == 0 {
+	pinned := s.dynamic.pinnedSet(persistKey(pl.Conn1, pl.Conn2))
+	if len(pinned) == 0 {
 		return removes
 	}
 	kept := removes[:0]
 	for _, id := range removes {
-		if own[id] {
+		if pinned[id] {
 			nowVisible[id] = true
 			continue
 		}

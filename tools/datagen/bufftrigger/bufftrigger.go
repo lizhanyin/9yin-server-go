@@ -25,8 +25,9 @@
 //	               分增益 / 负面用的就是它）、或状态自己的名字 / 描述写着对持有者有害的控制、减益；
 //	               招式描述里引号点名这一状态的那一句写明给谁的，以它为准（全文里的对象词常是在说
 //	               别的状态，不取；只写了一边又与状态的负面 / 增益相反的关着）。只开伤害技（有命中
-//	               事件）；描述里有表达不了的条件、几率没给数值的照样关着；写「未招架 / 击破招架」
-//	               的落 Cond，几率是数值的落 Chance；增益写「使用 / 施展后」的挂出招（cast），其余
+//	               事件）；描述里有表达不了的条件照样关着；写「未招架 / 击破招架」
+//	               的落 Cond，几率是数值的落 Chance、只写几率词的按档取配置表（有概率 10 / 大概率 50 /
+//	               极大概率 70，Buff_Trigger_Chance.xml）；增益写「使用 / 施展后」的挂出招（cast），其余
 //	               挂命中（hit）。见 sameNameRow。
 //
 // 伤害动作（解析器记成「附加 / 直接伤害没做」的行）：只有真是「事件一发生就对对手方造成一次
@@ -39,7 +40,8 @@
 //
 // 等级：各等级行都一样的落一行 Level=0；不同的逐级落行，每个等级先落一行 Event="*" 的标记
 // （这一等级只认自己的行）。描述里没有触发词的（属性、被动、周期）只进审计表；判不出的
-// （盾、附加伤害、计次、带条件、几率没给数值）照样入表但关着，Why 写明原因。
+// （盾、附加伤害、计次、带条件）照样入表但关着，Why 写明原因；几率只写了词的按档取配置表的
+// 百分比开着（chance.go）。
 //
 // 产物 ini/Skill/Buff_Trigger.xml；全量解析结果另落审计表 TSV。服务端只读产物与手维护订正
 // （装载器 internal/bufftrigger，引擎 fssoloworld/bufftrigger.go）。
@@ -54,6 +56,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -104,6 +107,7 @@ type report struct {
 	Why              map[string]int `json:"why"`
 	NoEvent          map[string]int `json:"lines_without_trigger"`
 	Lookups          map[string]int `json:"state_lookups"`
+	Unresolved       map[string]int `json:"unresolved_state_names,omitempty"`
 	Audit            string         `json:"audit,omitempty"`
 	Verify           *verifyRpt     `json:"verify,omitempty"`
 }
@@ -126,6 +130,12 @@ func Run(opt Options) error {
 	skills, err := skilldata.Load(opt.Data)
 	if err != nil {
 		return fmt.Errorf("技能 / buff 产物不可用 %s（-data 指定服务端数据根）: %w", opt.Data, err)
+	}
+	// 几率词配置表（描述只写「有几率 / 大概率」没给数值的行按档取百分比；chance.go）。
+	if words, err := loadChanceWords(opt.Data); err != nil {
+		return err
+	} else {
+		chanceWords = words
 	}
 	g := newGen(skills.BuffIDsWithPrefix(""))
 	// 取值面留在这里，gen 里只留闭包（单测直接喂）。
@@ -153,10 +163,20 @@ func Run(opt Options) error {
 		}
 	}
 	// 命中控制表已经给这一招挂上的状态不再挂一遍。
+	g.mounted = hitMounted(opt.Data)
 	if hit, err := hiteffect.LoadProduct(opt.Data); err == nil {
 		hit.Each(func(e hiteffect.Effect) bool {
 			if e.Buff != "" {
 				g.hitBuffs[e.Skill+"|"+e.Buff] = true
+			}
+			return true
+		})
+	}
+	// 同名状态行的 buff: / tbuff: 条件引用的状态得有人挂（closeDeadConds）：订正表里开着的行会挂的记上（产物自己的现算）。
+	if cat, err := tables.Load(opt.Data); err == nil {
+		cat.Each(func(t tables.Trigger) bool {
+			if t.FromOverride() && t.Enabled && t.Add != "" {
+				g.mounted[t.Add] = true
 			}
 			return true
 		})
@@ -187,7 +207,7 @@ func Run(opt Options) error {
 	}
 	rep := &report{Input: descPath, Data: opt.Data, Out: outDir, DescribedBuffs: len(g.descs),
 		Carriers: stats.carriers, NotEventful: stats.notEventful, CarriersWithRows: stats.carriersWithRows,
-		SkillRows: stats.skillRows, Why: stats.why, NoEvent: stats.noEvent, Lookups: stats.lookup}
+		SkillRows: stats.skillRows, Why: stats.why, NoEvent: stats.noEvent, Lookups: stats.lookup, Unresolved: g.unresolved}
 	markers := 0
 	for _, row := range rows {
 		if row.Event == "*" {
@@ -273,6 +293,20 @@ func verify(root string, rows []tables.Trigger, want, markers int) *verifyRpt {
 		v.Failures = append(v.Failures, err.Error())
 		return v
 	}
+	// 整行属性全同的出两遍的要报错：回读核对是对称的（产物和生成的行各有一份重复也对得上），拦不住——v1.13 抽 withTwin 时
+	// 每一行都被追加了两遍，是收尾比对上一次产物才看出来的。
+	seenRow := map[tables.Trigger]bool{}
+	for _, row := range rows {
+		if row.Event == "*" {
+			continue
+		}
+		row.ResetOrd()
+		if seenRow[row] {
+			v.Failures = append(v.Failures, fmt.Sprintf("行 %s L%d %s %s→%s 出了两遍", row.ID, row.Level, row.Event, row.Target, row.Add))
+			break
+		}
+		seenRow[row] = true
+	}
 	gotMarkers := map[string]bool{} // 等级标记不进取行面，按（载体, 等级）记
 	cat.Each(func(t tables.Trigger) bool {
 		if t.Event == "*" {
@@ -336,8 +370,10 @@ type configRow struct {
 	event    string
 	cond     string
 	chance   int
+	cost     string // 消耗（状态号:N / :all / hp:N / mp:N）
 	word     string // 依据：状态名
 	clause   string // 依据：招式描述里管它的那一句
+	also     string // 这同一个状态还要挂给谁（v1.13：挂给选中的那一个人的、描述写着「与队友一起」的，自己也一份）
 }
 
 type buildStats struct {
@@ -358,8 +394,12 @@ type gen struct {
 	known    map[string]bool // 全部 buff
 	names    map[string]string
 	byName   map[string][]string // 显示名 → buff
+	byCore   map[string][]string // 显示名去掉间隔号 / 括号注记 → buff（stateByName；首次用时建）
 	descs    map[string]map[int]string
 	hitBuffs map[string]bool // 命中控制表已经挂上的（技能|buff）
+	// mounted 订正表 / 命中控制表里开着的行会挂的状态（nil = 不判）：同名状态行的 buff: / tbuff: 条件引用的状态得有人挂
+	// （closeDeadConds）。产物自己的行在 closeDeadConds 里现算。
+	mounted map[string]bool
 	// 取值面（Run 里接真实数据根；单测直接喂）。
 	defOf    func(id string, level int) (skilldata.BuffDefinition, bool)
 	eventful func(id string, levels int) bool // 逐级行带 EventProcess
@@ -369,7 +409,17 @@ type gen struct {
 	audit    []auditLine
 	// 同名状态行（sameNameRow）：招式描述（键小写；nil = 文案表没读到）与数字尾缀状态的族。
 	skillDescs map[string]map[int]string
+	// unresolved 条件句里对不上状态号的名字（「若目标存在“泽”」的泽）→ 出现次数；报告里列出来看是哪些对不上。
+	unresolved map[string]int
 	numeric    map[string][]string // 去掉数字尾缀的 ID → 带尾缀的 ID（尾缀的数升序）；首次用时建
+}
+
+// noteUnresolved 条件句里的状态名对不上状态号（「若目标存在“泽”」的泽）：记一笔，报告里列出来。
+func (g *gen) noteUnresolved(name string) {
+	if g.unresolved == nil {
+		g.unresolved = map[string]int{}
+	}
+	g.unresolved[name]++
 }
 
 func newGen(ids []string) *gen {
@@ -467,7 +517,7 @@ func (g *gen) build() ([]tables.Trigger, buildStats) {
 		}
 		for _, r := range rows {
 			t := tables.Trigger{ID: skill, Level: level, Event: r.event, Enabled: r.why == "", Why: r.why, Chance: r.chance,
-				Cond: r.cond, Target: r.target, Add: r.add, AddLevel: r.addLevel, Source: r.source, Word: r.word, Clause: r.clause}
+				Cond: r.cond, Target: r.target, Add: r.add, AddLevel: r.addLevel, Cost: r.cost, Source: r.source, Word: r.word, Clause: r.clause}
 			if t.Event == "" { // 伤害行的缺省：命中、挂给受击者
 				t.Event = tables.EventHit
 			}
@@ -496,7 +546,71 @@ func (g *gen) build() ([]tables.Trigger, buildStats) {
 		}
 		out = append(out, collapse(skill, skillLevels[skill], top)...)
 	}
+	g.closeDeadConds(out, &stats)
 	return out, stats
+}
+
+// hitMounted 命中控制表开着会挂的状态——读的是并了订正表的（只挂在订正行上的状态也是有人挂的）。
+func hitMounted(data string) map[string]bool {
+	m := map[string]bool{}
+	if hit, err := hiteffect.Load(data); err == nil {
+		hit.Each(func(e hiteffect.Effect) bool {
+			if e.Buff != "" {
+				m[e.Buff] = true
+			}
+			return true
+		})
+	}
+	return m
+}
+
+// closeDeadConds 同名状态行里「自身 / 对方带着“X”状态」的 X，得有别的开着的一行会挂它（产物、订正表、命中控制表）；
+// 没有的这一行条件永远不成立——关着写明，挂它的行开了下次生成跟着开。自己挂的就是自己要带着的不算（都没有别的行挂
+// 它的话，这一行一次也成立不了）；连着的（挂它的那一行也这么关了）一轮一轮关到不再变为止。
+func (g *gen) closeDeadConds(rows []tables.Trigger, stats *buildStats) {
+	if g.mounted == nil {
+		return
+	}
+	for changed := true; changed; {
+		mounted := map[string]int{} // 状态号 → 开着的行里挂它的有几行
+		for id := range g.mounted {
+			mounted[id] = 1 << 20 // 订正表 / 命中控制表来的，不随产物里的行关掉
+		}
+		for _, r := range rows {
+			if r.Enabled && r.Add != "" {
+				mounted[r.Add]++
+			}
+		}
+		changed = false
+		for i := range rows {
+			r := &rows[i]
+			if !r.Enabled || r.Source != "config-name" {
+				continue
+			}
+			for _, part := range r.CondList() {
+				var id string
+				switch {
+				case strings.HasPrefix(part, tables.CondBuff):
+					id = part[len(tables.CondBuff):]
+				case strings.HasPrefix(part, tables.CondTargetBuff):
+					id = part[len(tables.CondTargetBuff):]
+				default:
+					continue
+				}
+				others := mounted[id]
+				if r.Add == id { // 自己挂的就是自己要带着的：不算
+					others--
+				}
+				if others > 0 {
+					continue
+				}
+				r.Enabled, r.Why = false, whySameCondState+"（"+stateName(g.names[id])+" "+id+"）"
+				stats.why["关："+whySameCondState]++
+				changed = true
+				break
+			}
+		}
+	}
 }
 
 // carrierRows 一个载体一个等级的描述 → 产物行。没有触发词的只进审计。
@@ -526,6 +640,19 @@ func (g *gen) row(carrier string, level int, t skilldesc.BuffTrigger, stats *bui
 		}
 	}
 	why := t.Why
+	wordChance := 0
+	if t.Chance < 0 { // 提了几率没给数值：按档取配置表的百分比（chance.go），解析器加的那一段原因去掉；
+		why = dropWhyPart(why, chanceWhy) // 几率说的是属性的（被暴击几率提高）不开，原因换成它
+		if !chanceProc(t.Clause) {        // 几率说的是属性的（被暴击几率提高）不开，原因换成它
+			why = joinWhy(why, whyChanceAttr)
+		} else {
+			if n, ok := chanceOfGrade(t.Chance); ok {
+				wordChance = n
+			} else { // 「极低概率」这种没定数值的档：关着等人配
+				why = joinWhy(why, whyChanceNoGrade+"（"+chanceGradeName(t.Chance)+"）")
+			}
+		}
+	}
 	switch {
 	case t.State != "":
 		var w string
@@ -563,7 +690,15 @@ func (g *gen) row(carrier string, level int, t skilldesc.BuffTrigger, stats *bui
 	if head := damageHead(why); head != "" {
 		why = replaceHead(why, g.damageRow(&row, carrier, level, t, stats))
 	}
+	if why == "" && row.Add == "" && row.Heal == "" && row.MP == "" && row.Lua == "" && row.Ctrl == "" && row.Remove == "" {
+		// 什么都不挂、也不回复的行不能开着：解析器没认出写法的（「命中目标时有几率注入一股“绛雪真气”」没抽出状态）
+		// 此前靠「几率没给数值」那一段原因关着——几率按档取到了数以后（v1.13），这里补上原因。
+		why = "挂哪个状态定不了"
+	}
 	row.Why, row.Enabled = why, why == ""
+	if row.Enabled && t.Chance < 0 { // 关着的行几率照旧记 0
+		row.Chance = wordChance
+	}
 	if !row.Enabled {
 		stats.why["关："+why]++
 	}
@@ -988,6 +1123,17 @@ func damageAgrees(ref damageRef, spec skilldesc.DamageSpec) bool {
 }
 
 // configRows 配置里招式一个等级 → 状态：伤害计算行带 buff 实参的；同名状态族（sameNameRow）。
+// withTwin 这一行之外还要出的那一份（v1.13：挂给选中的那一个人的、描述写着「与队友一起」「目标与自身互相共鸣」的，
+// 自己也一份）；没有的另一份时就只有它自己。
+func withTwin(row configRow) []configRow {
+	if row.also == "" {
+		return []configRow{row}
+	}
+	twin := row
+	twin.target, twin.also = row.also, ""
+	return []configRow{row, twin}
+}
+
 func configRows(skills *skilldata.Catalog, g *gen, skill string, level int) []configRow {
 	def, err := skills.Definition(skill, level)
 	if err != nil {
@@ -1000,7 +1146,9 @@ func configRows(skills *skilldata.Catalog, g *gen, skill string, level int) []co
 			return
 		}
 		seen[row.add] = true
-		out = append(out, row)
+		for _, r := range withTwin(row) { // 同一个状态还要挂给别人的那一份（不去重：它就是这一行的另一半）
+			out = append(out, r)
+		}
 	}
 	for _, e := range skills.DamageCalculate(def.DamageCalculate) {
 		for i, arg := range e.Args {
@@ -1052,18 +1200,33 @@ func configRows(skills *skilldata.Catalog, g *gen, skill string, level int) []co
 // 同名状态行关着的原因。头一段都是「招式的同名状态」——待裁决清单（tools/skilltext/
 // bufftrigger_pending_doc.py）按它归节。
 const (
-	whySameNoHit    = "招式的同名状态：非伤害技，没有命中事件可挂（以自己为目标的由出招即挂）"
-	whySameFamily   = "招式的同名状态：不是玩家武学（CS_ / wx_ / wuji_ 以外的技能族），给谁没核"
-	whySameNoText   = "招式的同名状态：招式描述缺席，条件没法核"
-	whySameTwin     = "招式的同名状态：族里的后续状态，描述里没点名、也没写它的效果——是哪一招、哪一拍挂的说不准"
-	whySameStage    = "招式的同名状态：后续状态与根同名同性质、或与别的成员描述相同——同一个状态的分档 / 分段，不是另一种效果"
-	whySameChance   = "招式的同名状态：描述写了几率没给数值"
-	whySameChance2  = "招式的同名状态：几处几率写的数不一样"
-	whySameParry    = "招式的同名状态：招架条件两可"
-	whySameParry0   = "招式的同名状态：带条件：招架"
-	whySameCond     = "招式的同名状态：带条件："
-	whySameCondSelf = "招式的同名状态：带条件：招架 / 暴击写的是对目标的效果，自身这一份带不带这个条件没写"
-	whySameSide     = "招式的同名状态：全文只写了给%s，状态又是%s——给谁两可"
+	whySameNoHit     = "招式的同名状态：非伤害技，没有命中事件可挂（出招即挂自身只开了无条件的增益；这一行是负面状态或带条件的，给谁没逐行读）"
+	whySameNoHitAim  = "招式的同名状态：非伤害技要选目标（状态是给选中的那个人还是给自己，没逐行读）"
+	whySameNoHitBare = "招式的同名状态：非伤害技没名没说明（招式描述没点到它、状态自己的说明又是空的，只认时长对得上的）"
+	whySameSelfLand  = "招式的同名状态：不用开——落在自己身上那一拍由引擎挂同名 buff（selfland.go，官服帧序），触发表不出出招行"
+	// 同名 buff 在 skilldata 的跳过表里：引擎的自身落点不挂它，这一行也不能按「无条件自身增益」开出招行。
+	whySameSelfLandSkip = "招式的同名状态：不对号——同名 buff 不是招式直接给的那一个（标记 / 给敌人的 / 有条件的），引擎的自身落点也不挂它；要开得换成描述里的那一个状态"
+	whySameFamily       = "招式的同名状态：不是玩家武学（CS_ / wx_ / wuji_ 以外的技能族），给谁没核"
+	whySameNoText       = "招式的同名状态：招式描述缺席，条件没法核"
+	whySameTwin         = "招式的同名状态：族里的后续状态，描述里没点名、也没写它的效果——是哪一招、哪一拍挂的说不准"
+	whySameStage        = "招式的同名状态：后续状态与根同名同性质、或与别的成员描述相同——同一个状态的分档 / 分段，不是另一种效果"
+	whySameChance       = "招式的同名状态：描述写了几率没给数值"
+	whySameChance2      = "招式的同名状态：几处几率写的数不一样"
+	whySameParry        = "招式的同名状态：招架条件两可"
+	whySameParry0       = "招式的同名状态：带条件：招架"
+	whySameFeintParried = "招式的同名状态：带条件：招架（虚招不会被招架住——举架的人挨虚招是破架；这里写的是不是「破防成功」要人读一句）"
+	whySameCond         = "招式的同名状态：带条件："
+	whySameCondSelf     = "招式的同名状态：带条件：招架 / 暴击写的是对目标的效果，自身这一份带不带这个条件没写"
+	whySameCondFar      = "招式的同名状态：没点名，招架 / 几率写的是对%s那一份的——这一份带不带没写"
+	whySameSide         = "招式的同名状态：全文只写了给%s，状态又是%s、自己又没写效果——给谁两可"
+	whySameHarmSelf     = "招式的同名状态：状态的名字就是控制 / 负面（定身、眩晕…），点名的几句却把它写给自己——给谁两可"
+	// 整句进报告的 why 统计；行上写的是整句加括号里的状态（closeDeadConds）。
+	whySameCondState = "招式的同名状态：带条件：要带着的状态本服没有开着的行挂它——条件永远不成立"
+	// 给谁的三种引擎还没有的挂法（2026-12-18 用户补的口径：己方＝队伍 / 同阵营多人；敌方在阵法 / 琴里是影响范围内的
+	// 敌对目标；「敌方单个」只给一个目标）。
+	whySameAlly   = "招式的同名状态：给的是己方（队伍 / 同阵营多人）——引擎没有按队伍挂的通路"
+	whySameRange  = "招式的同名状态：给的是范围内 / 阵法 / 琴影响的敌对目标，不是被这一击打到的——引擎没有按范围挂的通路"
+	whySameSingle = "招式的同名状态：只给一个目标（第一个命中 / 进入的）——引擎按每个被打到的各挂一份"
 )
 
 // sameClauseMax 行上依据原文留的字数。
@@ -1076,6 +1239,9 @@ var (
 	stateQuoteRe = regexp.MustCompile(`[“‘"『]([^”’"』]{1,24})[”’"』]`)
 	stateCoreRe  = regexp.MustCompile(`[·\s]|（[^）]*）|\([^)]*\)`)
 	sentenceRe   = regexp.MustCompile(`[。；;\n]`)
+	// 招式描述里的时长（秒 / s / 分钟，可带小数：1.5秒）；冷却 / 调息 / 回气 / 蓄力这些是别的时长，不是状态的。
+	otherDurRe = regexp.MustCompile(`(?:冷却|调息|回气|蓄力|引导|读条|运功|吟唱|施法|间隔)(?:时间)?\s*(?:为|是|[:：])?\s*[0-9]+(?:\.[0-9]+)?\s*(?:秒|s|S|分钟|分)`)
+	durRe      = regexp.MustCompile(`([0-9]+(?:\.[0-9]+)?)\s*(秒|s|S|分钟|分)`)
 	// 点名的那一小句里，名字前头的挂状态动词（主语是出招的人：「进入鸣刀状态」）；这一句里的主语词。
 	stateVerbRe    = regexp.MustCompile(`(进入|获得|添加|叠加|染上|附上)[^，。；、：]{0,6}$`)
 	stateSubjectRe = regexp.MustCompile(`自身|自己|目标|敌人|敌方|对方`)
@@ -1086,22 +1252,58 @@ var (
 	sideOtherRe = regexp.MustCompile(`(?:给|为|使|令|让)[^，。；、：]{0,10}(?:其|目标|敌人|敌方|对方)|(?:目标|敌人|敌方|对方)(?:将|会|立即|随即)?(?:获得|添加|进入|陷入)|(?:目标|敌人|敌方|对方)[^，。；、：时后则]{0,12}(?:获得|添加|陷入)`)
 	sideSelfRe  = regexp.MustCompile(`(?:自身|自己)[^，。；、：]{0,6}(?:获得|添加|进入|叠加)|(?:给|为)(?:自身|自己)(?:添加|赋予|获得|施加|挂|加上)`)
 	sideBasisRe = regexp.MustCompile(`(根据|按照|依照|按|以|用|凭借|借助|通过)(?:自身|自己)`)
+	// 对象词（2026-12-18 用户的尺子：给自身 / 使自身 / 自身 / 给自己 / 以自己为目标 → 给自己；给目标 / 为目标 /
+	// 目标 / 给其 / 给敌方 → 给目标）。只认小句里单边的：「以自己为目标」的目标是打谁、不是获得者（先换成自身）；
+	// 时间句里的对方是被打的（「命中未招架目标时为自己添加」），「对方词 … 时 / 后」整段不算；「自己 …，则」的自己
+	// 是条件的当事人（「自己前5秒内发生闪避，则造成击倒效果」），也不算；「根据 / 以 / 用 + 自身」的自身是数量的
+	// 依据，先去掉。己方（队友 / 友方）是另一类（sideAlly）：队伍 / 同阵营多人，不算自身。
+	kwSelfRe       = regexp.MustCompile(`自身|自己|本人`)
+	kwOtherRe      = regexp.MustCompile(`(?:给|为|使|令|让|将|对|向|把)其|目标|敌人|敌方|对方`)
+	kwAllyRe       = regexp.MustCompile(`己方|友方|队友|队伍|小队|同伴|同阵营|友军|队员`)
+	kwAimRe        = regexp.MustCompile(`(?:以|将)(?:自身|自己|本人)(?:设定|设置)?为目标`)
+	kwTimedRe      = regexp.MustCompile(`(?:目标|敌人|敌方|对方)[^，。；、：时后]{0,12}(?:时|后([^方面果边])?)`)
+	kwCondSelfRe   = regexp.MustCompile(`(?:自身|自己)[^。；，]{0,14}，?则`)
+	kwEnterOtherRe = regexp.MustCompile(`(?:目标|敌人|敌方|对方|其)[^，。；、：]{0,4}$`)
+	// 给己方的：名字那一小句写了队友 / 友方；没点名的看状态自己的描述与招式描述（allyState）。
+	// 给范围内的敌对目标的（不是被这一击打到的）：烟雾 / 毒雾 / 屏障 / 风区 / 陷阱 / 阵这些持续的一片地方里的敌人
+	// （「使烟雾范围内的敌人不断流失气血」「每2秒给处于风区内的敌人添加1层」「敌人在屏障范围内会不断流失气血」），
+	// 阵法（「在天盘剑阵中：…敌人获得天缺」）。「对前方6米范围内敌人造成伤害包」是被打到的，不算。
+	// 只给一个目标的：「第一个命中的 / 进入的」。
+	stateZoneRe = regexp.MustCompile(`(?:处于|在|进入|位于)[^，。；、：]{0,14}(?:屏障|烟雾|毒雾|毒瓶|阵|结界|领域|风区|毒区|陷阱|剑气|光环|火海|音波|琴音|箫声|琴声|音律|乐音)(?:范围)?(?:内|中)的?(?:所有|敌方|敌人|目标|单位)` +
+		`|(?:敌人|敌方|目标|单位)(?:将|会|处于|在|进入|位于)[^，。；、：]{0,14}(?:屏障|烟雾|毒雾|毒瓶|阵|结界|领域|风区|毒区|陷阱|剑气|光环|火海|音波|琴音|箫声|琴声|音律|乐音)(?:范围)?(?:内|中)` +
+		`|(?:屏障|烟雾|毒雾|毒瓶|阵|结界|领域|风区|毒区|陷阱|剑气|光环|火海|音波|琴音|箫声|琴声|音律|乐音)(?:范围)?(?:内|中)(?:的)?(?:所有|敌方|敌人|目标|单位)` +
+		`|阵法|阵中|阵内|结阵|布阵|入阵|阵眼|阵势`)
+	stateSingleRe = regexp.MustCompile(`(?:第一个|首个)[^，。；、：]{0,6}(?:目标|敌人|敌方)`)
+	// 没点名的状态带着招架 / 几率开着时，找写条件的那些小句。
+	condFarRe = regexp.MustCompile(`招架|格挡|击破|破防|暴击|会心|几率|概率|机会|可能`)
 	// 几率与招架条件：引擎有的（Cond / Chance）。「N%几率 / 概率」，或「18%的眩晕」这种带效果词的。
 	chanceWordRe = regexp.MustCompile(`几率|概率|可能|机会`)
 	chanceNumRe  = regexp.MustCompile(`([0-9]{1,3})\s*[%％]\s*的?\s*(?:几率|概率|机会|可能)`)
 	chanceNum2Re = regexp.MustCompile(`([0-9]{1,3})\s*[%％]\s*的(?:眩晕|定身|封招|昏迷|减速|致盲|流血|中毒|内伤|外伤|僵直|击倒|击飞|封穴|麻痹|冰冻|沉默|缴械)`)
-	unparriedRe  = regexp.MustCompile(`未招架|未格挡|没有招架|不招架|未及招架|来不及招架|未被招架|未被格挡|非招架|未处于招架|没招架`)
-	// 被招架住的那一击（「妄图招架之敌」）。「击破 / 破防」是招架被打掉那一下，引擎判不了——见 sameConds「破防」。
-	parriedRe  = regexp.MustCompile(`招架成功|格挡成功|招架住|妄图招架|招架之敌`)
+	unparriedRe  = regexp.MustCompile(`未招架|未格挡|没有招架|不招架|未及招架|未及时招架|未能及时招架|未能招架|来不及招架|未被招架|未被格挡|非招架|未处于招架|没招架`)
+	// 被招架住的那一击（「招架成功 / 招架住」）；「妄图招架 / 招架之敌」另记（parryTryRe）：实招的照旧落 parried，
+	// 虚招的当破防（sameNameGate——虚招不会被招架住，想招架的人就是被破架的那一个，skillclass.go）。
+	// 「击破 / 破防」是破防（Cond=broke，condTakes），摘不干净的见 sameConds「破防」。
+	parriedRe  = regexp.MustCompile(`招架成功|格挡成功|招架住|被招架`)
+	parryTryRe = regexp.MustCompile(`妄图招架|招架之敌`)
 	parryAnyRe = regexp.MustCompile(`招架|格挡`)
 	// 不算招架条件的：「无视招架」、招架忽视这类属性名。
 	parryIgnoreRe = regexp.MustCompile(`无视[^，。；、]{0,4}(?:招架|格挡)|(?:外功|内功)?(?:招架|化解|格挡)(?:忽视|耐力|值|力)`)
 	critRe        = regexp.MustCompile(`(?:暴击|会心)(?:时|后|，|则)`)
 	// 「如果 / 假如 / 一旦 …，」都是条件；「若 …，」要是句首或标点后头的、后头不是诗的动词（「若见诸相」）
 	// 才是；只关招架的（若目标未招架 → 落 Cond）不算别的条件。
-	ifRe          = regexp.MustCompile(`(如果|假如|一旦|若)([^，。；：则]{1,20})(?:，|则|：)`)
-	ifPoemRe      = regexp.MustCompile(`^(?:见|隐|现|显|乎|干|同|似|如|即)`)
-	ifParryOnlyRe = regexp.MustCompile(`^(?:目标|敌人|敌方|对方)?(?:命中|击中)?(?:未招架|未格挡|未被招架|未被格挡|未及招架|招架)[^，。；]{0,6}$|^(?:成功)?(?:击破|破防|破招|破除|打破)[^，。；]{0,8}$`)
+	ifRe       = regexp.MustCompile(`(如果|假如|一旦|若)([^，。；：则]{1,20})(?:，|则|：)`)
+	ifChargeRe = regexp.MustCompile(`^蓄力(?:成功|完成|满)?$`)
+	// 描述开头的「蓄力招式，／冲锋招式，」是招式类型标签（string_skill_desc 里开头的标签就这几种），不是条件；
+	// 不抹掉的话「蓄力」二字会让下面的时序闸关行。
+	typeLabelRe = regexp.MustCompile(`^(?:蓄力|高速冲锋|冲锋|追击|合体|空中|单体攻击)招式[，,：:]`)
+	ifMagRe     = regexp.MustCompile(`^[^。；]{0,24}?(?:更佳|更强|更高|更大|更快|更慢|越高|越大|越多|越强|越久|效果为|加成)`)
+	// 连同它所在的那一小段（到上一个 。；／ 为止）一起抹：那一段整个说的是升级版（「招式变更为远程单体，招式可拉近未招架目标
+	// （激活此效果需…）」）；括注后头的（「出招时为黄霸体效果且可自由移动」）是原招的，留着。
+	activateNoteRe   = regexp.MustCompile(`[^。；／/\n]*[（(]激活此效果需(?:[^（）()]|[（(][^（）()]*[）)])*[）)]`) // 括注里套一层括号的（「巫莎琪（77,-124）咨询获取」）也算
+	recastMechanicRe = regexp.MustCompile(`可(?:以)?再次(?:施展|使用)`)
+	ifPoemRe         = regexp.MustCompile(`^(?:见|隐|现|显|乎|干|同|似|如|即)`)
+	ifParryOnlyRe    = regexp.MustCompile(`^(?:目标|敌|敌人|敌方|对方)?(?:命中|击中)?(?:未招架|未格挡|未被招架|未被格挡|未及招架|没有招架|来不及招架|未及时招架|未来得及招架|招架)[^，。；]{0,6}$|^(?:成功)?(?:击破|破防|破招|破除|打破)[^，。；]{0,8}$|^(?:暴击|会心)$`)
 	// 增益的事件：提了命中（或招架、暴击这类命中才有的）挂命中；只提使用 / 施展 / 进入的挂出招。
 	sameHitRe  = regexp.MustCompile(`命中|击中|打中|破防|击破|招架|格挡|暴击|会心`)
 	sameCastRe = regexp.MustCompile(`使用|施展|施放|出招|释放|发动|进入`)
@@ -1115,15 +1317,16 @@ var sameConds = []struct {
 	{"当…时", regexp.MustCompile(`当[^，。；、]{1,16}(?:时|后)`)},
 	{"背后", regexp.MustCompile(`背后|身后|背面`)},
 	{"计次/叠层", regexp.MustCompile(`每[一二两三四五六七八九十\d]+次|第[一二三四五六七八九十\d]+次|[一二两三四五六七八九十\d]+次(?:后|以上|以下)|(?:命中|击中)[^，。；]{0,8}[0-9]+\s*次|连击|连招|叠(?:加)?(?:到|满|至)|满[一二两三四五六七八九十\d]+层`)},
-	{"消耗/需要", regexp.MustCompile(`消耗[一二两三四五六七八九十\d]+层|消耗“|消耗自身|消耗一[层张]|消耗全部|消耗所有|需要[^，。；]{0,12}(?:才|方|可|层|状态)|必须|习得|学会|激活`)},
+	{"消耗/需要", regexp.MustCompile(`消耗[一二两三四五六七八九十\d]+层|消耗“|消耗自身|消耗一[层张]|消耗(?:该|此|这个)?状态|消耗全部|消耗所有|需要[^，。；]{0,12}(?:才|方|可|层|状态)|必须|习得|学会|激活`)},
 	{"目标带着别的状态", regexp.MustCompile(`目标(?:处于|带有|身上有|存在|已)|已(?:处于|存在|有)|身上(?:带有|存在)|不存在|被[^，。；、]{1,6}的(?:目标|敌人)|(?:存在|处于|带有|身带)[^，。；、]{0,10}(?:“[^”]{1,12}”[^，。；、]{0,6}|状态|效果)[^，。；、]{0,4}的?(?:目标|敌人)|(?:自身|自己)(?:存在|处于|带有|身带|拥有)|”[^，。；、\p{Han}]{0,2}(?:状态|效果)?下`)},
 	{"目标姿态", regexp.MustCompile(`(?:倒地|浮空|空中|眩晕|冰冻|昏迷|定身|起身|受控)[^，。；、]{0,6}(?:目标|敌人)|命中(?:空中|倒地|浮空)|对(?:空中|倒地|浮空)[^，。；、]{0,4}(?:目标|敌人)`)},
-	{"对手动作才触发", regexp.MustCompile(`(?:被打|受击|受到攻击|被攻击|被打断|被击|被闪避)[^，。；、]{0,12}(?:时|后|则)|闪避后|被招架|格挡后|(?:目标|敌人|敌方)[^，。；、]{0,8}(?:出招|施展|使用|移动|攻击)[^，。；、]{0,10}(?:时|后|则)`)},
+	{"对手动作才触发", regexp.MustCompile(`(?:被打|受击|受到攻击|被攻击|被打断|被击|被闪避)[^，。；、]{0,12}(?:时|后|则)|闪避后|格挡后|(?:目标|敌人|敌方)[^，。；、]{0,8}(?:出招|施展|使用|移动|攻击)[^，。；、]{0,10}(?:时|后|则)`)}, // 「被招架」归 parried（parriedRe）
 	{"气血阈值", regexp.MustCompile(`低于|高于|不足|超过`)},
-	{"限定对象/场合", regexp.MustCompile(`仅对|只对|无效|不生效|仅限|禁地|副本|战场|心魔`)},
+	{"限定对象/场合", regexp.MustCompile(`仅对|只对|无效|不生效|仅限|禁地|副本|战场|心魔|为(?:男|女)性`)}, // 性别：引擎没有这个条件
 	{"时序", regexp.MustCompile(`第一击|最后一击|收招|结束后|持续期间|蓄力|引导|再次施展|再次使用|重复施展|依次`)},
 	{"移除才触发", regexp.MustCompile(`移除成功|成功(?:移除|清除|驱散|解除)`)},
-	// 引擎的 parried 是「这一击被招架住了」，判不了招架是不是被这一击打掉的（命中控制层对同样的写法也是关着的）。
+	// 破防：引擎判得了（broke＝虚招破招架，2026-12-20 裁决），摘干净了就不到这里；这里剩的是写法没认出来的——实招里
+	// 「击破」后头不是招架的（虚招的已认，condTakes 的 feintOnly 两条）。命中控制层对同样的写法还是关着的。
 	{"破防", regexp.MustCompile(`击破|破防|破招|破守|破除[^，。；]{0,4}招架|破敌招架|破其招架|打破[^，。；]{0,4}招架|挑碎[^，。；]{0,4}招架`)},
 }
 
@@ -1145,6 +1348,9 @@ var (
 	stateBenefitRe = regexp.MustCompile(`提升|提高|增加|回复|免疫|减免`)
 	// 「不再获得“X”状态」「清除“X”」：这一句不是在挂它。
 	stateNegateRe = regexp.MustCompile(`不再|清除|移除|失去|无法获得|不能获得|不会获得`)
+	// 状态自己的描述里写到效果的词：去掉名字后一个都没有的只算名字（nameOnly）。
+	stateEffectRe = regexp.MustCompile(`[0-9０-９%％]|提升|提高|增加|降低|减少|下降|无法|不能|不可|使|受到|每|回复|恢复|持续|秒|点|层|免疫|减免|附加|` +
+		`获得|添加|进入|状态|效果|攻击|伤害|防御|速度|命中|闪避|暴击|招式|轻功|内力|气血|怒气|锁定|缠住`)
 	// 几率与招架条件只看整段描述：红字（激活后才有的那一段）也是条件闸的依据。
 )
 
@@ -1193,17 +1399,26 @@ func tailNum(id string) int {
 //	负面  状态带 IsDamage（客户端状态栏分增益 / 负面用的就是它），或状态对持有者明显有害
 //	      （harmfulState：IsDamage 没标的封招、定身这类不少；同时写着好处的——「降低200气血上限，使
 //	      招式伤害提高20%」——是带代价的自身增益，不算）。
-//	对象  招式描述里点名这一状态的句子（引号里的，或「风煞状态」这种名字后跟状态的）写明给谁的
-//	      （「给其添加」「自身获得」）以它为准；全文的对象词不取——招式一句话里常有给对方、给自己
-//	      的两个状态，说的多半不是它。全文只写了一边、又与状态的负面 / 增益相反的关着（两可）。
-//	      「命中敌人时可获得」的敌人、「根据自身星图状态层数添加」的自身，都不是获得者。
+//	对象  招式描述里点名这一状态的句子（引号里的，或「风煞状态」这种名字后跟状态的）按名字所在的那一小句里的对象词
+//	      （kwSide，2026-12-18 用户的尺子：给自身 / 使自身 / 自身 / 给自己 / 以自己为目标 → 自身；给目标 / 为目标 /
+//	      目标 / 给其 / 给敌方 → 对方）；小句里两边都写、都没写的看挂的动词与这一句前头的主语（sideOf），都说不上的
+//	      按状态的负面 / 增益。「命中敌人时可获得」的敌人、「根据自身星图状态层数添加」的自身，都不是获得者。
+//	      没点名的：全文一个对方词都没有、只写了自身的，负面也在自己身上；全文的对象词（sideWords）与负面 / 增益
+//	      相反的，状态自己写了效果的按负面 / 增益（对面的对象词是别的效果的：「并添加封招和键位错乱效果；自身获得
+//	      “狂乱”」），只写了名字的（一弹指顷、破军）没法判，关着（两可）。
+//	三类  给己方（队伍 / 同阵营多人，含自己——「自身及队友获得」也算）、给范围内 / 阵法 / 琴的敌对目标（烟雾 / 毒雾 /
+//	      屏障 / 风区 / 陷阱 / 阵里的敌人：「使烟雾范围内的敌人不断流失气血」；「对…范围内的敌人造成伤害包」是被打到
+//	      的，不算）、只给第一个目标（「第一个命中的敌方目标」）——引擎只有「自身」与「这一击的对方」两种挂法，关着写明
+//	      （allyState、stateZoneRe、stateSingleRe；2026-12-18 用户补的口径）。技能这一种不用改：命中事件逐个目标各发一次。
 //	条件  依据（点名时只到名字为止：后头是状态自己的说明；没点名的用全文）里有表达不了的条件、
 //	      几率没给数值的关着；写「未招架」的落 Cond=unparried，「妄图招架之敌」落 parried，「暴击时」落
-//	      crit，几率是数值的落 Chance。「击破 / 破防」是招架被打掉那一下，引擎的 parried 是「这一击被
-//	      招架住了」，判不了——关着。自身状态，招架 / 暴击条件要描述里系在自身上的才取（condTiedToSelf：
+//	      crit，几率是数值的落 Chance。「击破 / 破防」落 broke（破防＝虚招破招架，用户 2026-12-20 裁决；2026-12-18 v1.7
+//	      先按「招架值被打空」推定开，产物里带 broke 的 91 个载体全是虚招；虚招里的「妄图招架之敌」也是它），对方的姿态 / 带着的状态 / 仅对玩家同理（takeConds / takeNamedConds；点名的只认系在这一行
+//	      要挂的状态上的——condTie）。自身状态，招架 / 暴击条件要描述里系在自身上的才取（condTiedToSelf：
 //	      「命中未招架敌人自身可获得…」「若目标未招架，则为自身添加…」）；「招式可击飞未招架目标」说的
 //	      是对目标的效果——没点名的关着，点了名的不带这个条件（「击倒未招架的敌人，并且给自身添加“因
-//	      果定”」）。
+//	      果定”」）。没点名的带着招架 / 几率开着的，条件要写在它这一边的小句里（condOnSide）；全写在对面
+//	      那一份的（「有30%几率为自身添加“花意”」之于给目标的花袭）关着。
 //	族员  根（buf_<招式>）是这一招自己的状态。数字尾缀的后续状态：与根同名又同性质、或与别的成员
 //	      描述相同的是同一个状态的分档 / 分段（wx_ 一族的「化解内力毒瓶 _02…_04」「阳关三叠（减速）
 //	      _01…_09」），关着；其余的要描述里点了名（名字与根不同：「凌虚（敌）」「逆转七星」）、或招式
@@ -1211,6 +1426,8 @@ func tailNum(id string) int {
 //	      显示名就是招式名、或描述只点了根的名）才同根开着——没点名的常是别的招、别的拍挂的（风月
 //	      无边、形消、野球拳·壹），关着。
 //	事件  负面挂命中；增益有一句只提使用 / 施展 / 出招 / 进入、没提命中的挂出招（cast），其余挂命中。
+//	非伤害技  不带目标出招时落在自己身上、引擎在判定帧已经挂同名 buff 的那一类（selfland.go）不用开；其余的
+//	      无条件自身增益出招即挂（函数末尾，另过 noHitWhy 的闸）。
 func (g *gen) sameNameRow(skill string, level int, def skilldata.Definition, buffID string, buff skilldata.BuffDefinition, staged bool) configRow {
 	row := configRow{add: buffID, source: "config-name", word: g.names[buffID], chance: 100, event: tables.EventHit,
 		target: skilldesc.TargetSelf}
@@ -1218,10 +1435,8 @@ func (g *gen) sameNameRow(skill string, level int, def skilldata.Definition, buf
 	if buff.IsDamage || g.harmfulState(buffID) {
 		row.target = skilldesc.TargetVictim
 	}
+	noHit := def.IsDamage != 1 // 非伤害技没有命中事件：增益状态出招即挂自身（函数末尾），其余照旧关
 	switch {
-	case def.IsDamage != 1:
-		row.why = whySameNoHit
-		return row
 	case !playerFamily(skill):
 		row.why = whySameFamily
 		return row
@@ -1229,39 +1444,189 @@ func (g *gen) sameNameRow(skill string, level int, def skilldata.Definition, buf
 		row.why = whySameStage
 		return row
 	}
+	// 落在自己身上那一类（不带目标出招时判定帧落在出招人身上）。要选目标的不算——带着目标出招不落在自己身上。
+	//   引擎已经挂了同名 buff 的：触发表再出「出招即挂」就是受理那一刻挂一次、判定帧又挂一次（带着完整产物出
+	//   三环套月实测：受理簇多出槽串与 m169）——不用开；
+	//   同名 buff 在跳过表里的（是标记 / 给敌人的 / 有条件的，skilldata）：引擎不挂，这一行也不能按函数末尾的
+	//   「无条件自身增益」开——开了就是从触发表这边把它挂回去（2026-12-19 逐招核后的重出里出过：敬思、落疏雨）。
+	if noHit && def.SelfLandTarget() && def.TargetShape.Kind == 0 {
+		if skilldata.SelfLandBuffSkipped(buffID) {
+			row.why = whySameSelfLandSkip
+			return row
+		}
+		if buffID == g.selfLandBuffID(skill, level) {
+			row.why = whySameSelfLand
+			return row
+		}
+	}
 	text := g.skillText(skill, level)
 	if text == "" {
 		row.why = whySameNoText
 		return row
 	}
+	plain := skilldesc.Normalize(text)
 	scan, side, named := stateScan(text, g.names[buffID])
+	harmful := row.target == skilldesc.TargetVictim
+	// 给己方 / 范围内的敌对目标 / 单个目标：引擎只有「自身」与「这一击的对方」两种挂法，这三种关着写明。
+	relevant := plain // 范围 / 单个：点名的只看点名的那几句（别处的烟雾 / 陷阱是别的效果），没点名的看全文
+	if named {
+		relevant = scan
+	}
 	switch {
-	case named && side != "":
+	case stateZoneRe.MatchString(relevant):
+		row.clause, row.why = clipRunes(relevant, sameClauseMax), whySameRange
+		return row
+	case named && side == sideAlly, !named && g.allyState(plain, buffID, harmful) && !g.allyNamesOther(plain, buffID):
+		return g.allyRow(skill, def, row, relevant, named) // v1.13：引擎有按队伍挂的通路了（giver.go）
+	case harmful && stateSingleRe.MatchString(relevant):
+		row.clause, row.why = clipRunes(relevant, sameClauseMax), whySameSingle
+		return row
+	}
+	if named && side != "" {
 		row.target = side
-	case named:
-	case !root && !g.twinEvidence(text, buffID):
+	}
+	switch {
+	case !root && !named && !g.twinEvidence(text, buffID):
 		row.why = whySameTwin
 		return row
-	case side != "" && side != row.target:
+	case harmful && kwSide(plain) == skilldesc.TargetSelf:
+		row.target = skilldesc.TargetSelf // 全文一个对方词都没有、只写了自身：负面也在自己身上
+	case side != "" && side != row.target && g.nameOnly(buffID):
 		row.why = fmt.Sprintf(whySameSide, sideName(side), sideName(row.target))
 		return row
 	}
 	row.clause = clipRunes(scan, sameClauseMax)
-	row.cond, row.chance, row.why = sameNameGate(scan)
-	if row.target == skilldesc.TargetSelf && (row.cond != "" || row.why == whySameParry || row.why == whySameParry0) && !condTiedToSelf(scan) {
-		if named { // 招架写的是同一句里别的效果（「击倒未招架的敌人，并且给自身添加“因果定”」）：这一份不带条件
-			row.cond, row.why = "", ""
+	// 引擎判得了的条件（破防 / 姿态 / 仅对玩家 / 「存在“X”状态」）：点名的只认系在这一行要挂的状态上的（留着的照旧让下面的闸关）。
+	tie := condTie{named: named, core: stateName(g.names[buffID]), feint: def.EffectType == skilldata.SkillEffectTypeFeint}
+	scan, row.cost = g.takeCost(skill, scan, stateName(g.names[buffID]), named) // 「消耗 N 层“X”」→ Cost（giver.go）
+	gated, taken := g.takeNamedConds(skill, scan, buffID, nil, tie)             // 「自身 / 目标存在“X”」：名字对得上状态号的记成条件
+	row.cond, row.chance, row.why = sameNameGate(gated, tie, taken...)
+	// 「（此效果仅对玩家有效）」写在名字后头的：名字后的字不进依据，按点名的那一句补上。
+	if row.why == "" && named && row.target == skilldesc.TargetVictim && !condAny(row.cond, tables.CondPlayer) && tie.playerOnName(plain) {
+		row.cond = strings.Join(append(condParts(row.cond), tables.CondPlayer), ",")
+	}
+	if row.target == skilldesc.TargetSelf && (parryCond(row.cond) || row.why == whySameParry || row.why == whySameParry0) &&
+		!condTiedToSelf(scan) {
+		if named { // 招架写的是同一句里别的效果（「击倒未招架的敌人，并且给自身添加“因果定”」）：这一份不带招架条件
+			row.cond, row.why = dropParryCond(row.cond), ""
 		} else {
 			row.why = whySameCondSelf
 		}
 	}
+	// 状态的名字就是控制 / 负面（定身、眩晕…），点名的几句却把它写给自己（迅风振叶的「自身存在“独霸”状态时定身
+	// 效果为5秒」说的是效果多久）：给谁两可，关着。
+	if row.why == "" && named && row.target == skilldesc.TargetSelf && stateHarmNameRe.MatchString(g.names[buffID]) {
+		row.why = whySameHarmSelf
+	}
 	if row.why != "" {
 		return row
 	}
-	if row.target == skilldesc.TargetSelf && row.cond == "" && castSentence(scan) {
+	// 没点名的自身那一份：破防 / 姿态 / 对方带着的状态说的是对目标的效果（「击破目标招架时：额外造成2倍伤害，同时恢复自身
+	// 10点怒气」之于记着最近一招的棹青罗），自身这一份带不带没写 → 关着；条件后头写了自身添加的才算（condTiedToSelf）。
+	if !named && row.target == skilldesc.TargetSelf && hitFactCond(row.cond) && !condTiedToSelf(scan) {
+		row.why = whySameCondSelf
+		return row
+	}
+	if !named && (row.cond != "" || row.chance != 100) && !condOnSide(scan, row.target) {
+		row.why = fmt.Sprintf(whySameCondFar, sideName(otherSide(row.target)))
+		return row
+	}
+	// v1.8：带着「禁地 / 再次施展」这种只关出招的人的条件，写「出招后」的也挂出招（招架 / 姿态那些看的是打中的
+	// 那一击，带着它们的照旧挂命中）。
+	if row.target == skilldesc.TargetSelf && castSentence(scan) && (row.cond == "" || onlyConds(row.cond, tables.CondClone, tables.CondRecast)) {
 		row.event = tables.EventCast
 	}
+	if noHit {
+		// 非伤害技没有命中事件：无条件挂给自身的增益出招即挂，另过 noHitWhy 的两道闸；负面状态（要给出招时
+		// 选中的目标）和带条件的增益没逐行读，照旧关着。
+		if aim := aimRuling[skill]; aim != "" { // v1.13：逐行读过的 5 招——状态给选中的那个人（aimed）还是给自己（giver.go）
+			row.target = aim
+		}
+		switch {
+		case row.why != "":
+		case aimRuling[skill] == "" && (row.target != skilldesc.TargetSelf || row.cond != "" || row.chance != 100):
+			row.why = whySameNoHit
+		default:
+			if row.why = g.noHitWhy(skill, def, buffID, named); row.why == "" {
+				row.event = tables.EventCast
+			}
+		}
+	}
 	return row
+}
+
+// selfLandBuffID 引擎落在自己身上那一拍挂的同名 buff（同 selfland.go 的 selfLandBuff：候选里第一个在目录里的，
+// 按这一层的行带时限才挂）；不挂的返回空。跳过表不在这里看——调用它的闸先把在跳过表里的那一行关了（不对号）。
+func (g *gen) selfLandBuffID(skill string, level int) string {
+	for _, id := range skilldata.SameNameBuffCandidates(skill) {
+		if bd, ok := g.defOf(id, level); ok {
+			if bd.LifeTimeMS > 0 {
+				return id
+			}
+			return ""
+		}
+	}
+	return ""
+}
+
+// textDurations 招式描述里写到的时长（毫秒）：秒 / s / 分钟，可带小数（1.5秒）；冷却 / 调息 / 蓄力这些是
+// 别的时长，先去掉。
+func textDurations(plain string) []int {
+	var out []int
+	for _, m := range durRe.FindAllStringSubmatch(otherDurRe.ReplaceAllString(plain, ""), -1) {
+		sec, _ := strconv.ParseFloat(m[1], 64)
+		unit := 1000.0
+		if m[2] == "分钟" || m[2] == "分" {
+			unit = 60000
+		}
+		if ms := int(sec*unit + 0.5); ms > 0 {
+			out = append(out, ms)
+		}
+	}
+	return out
+}
+
+// noHitWhy 非伤害技的同名状态当「出招即挂」的自身增益还要过的闸；开着返回空。
+//
+//	要选目标的（TargetShape 有形状）不开：状态是给选中的那个人还是给自己，没逐行读；
+//	招式描述没点到它、状态自己的说明又是空的，两头都没凭据说挂的就是它：描述里写了时长、与状态表的时长对得上的
+//	才算（差半秒内算对：7 秒的写成 6800）。凭据只看 1 级的描述与状态行——逐级的数会变（风行无极 2 级起写
+//	11–20 秒、状态表各级都是 10 秒），不能升一级就丢了。时长对不上本身不关（描述里的数常是旧的，同名状态另按
+//	状态自己的说明逐行核过，不对的在订正表里关）。
+func (g *gen) noHitWhy(skill string, def skilldata.Definition, buffID string, named bool) string {
+	if def.TargetShape.Kind != 0 && aimRuling[skill] == "" { // 要选目标的只开逐行读过的那几招（giver.go）
+		return whySameNoHitAim
+	}
+	if aimRuling[skill] != "" { // 逐行读过的：裁决本身就是凭据，不再要描述点名 / 时长对得上
+		return ""
+	}
+	if named || strings.Trim(g.stateDesc(buffID), "“”‘’\" ：:，,。.") != "" {
+		return ""
+	}
+	root, ok := g.defOf(buffID, 1)
+	if !ok {
+		return whySameNoHitBare
+	}
+	for _, ms := range textDurations(skilldesc.Normalize(g.skillText(skill, 1))) {
+		if root.LifeTimeMS > ms-500 && root.LifeTimeMS < ms+500 {
+			return ""
+		}
+	}
+	return whySameNoHitBare
+}
+
+// onlyConds 行上的条件是不是只有这几个里的（空的不算）。
+func onlyConds(cond string, want ...string) bool {
+	parts := condParts(cond)
+	if len(parts) == 0 {
+		return false
+	}
+	for _, part := range parts {
+		if !slices.Contains(want, part) {
+			return false
+		}
+	}
+	return true
 }
 
 // castSentence 依据里有一句提了使用 / 施展 / 出招 / 进入、这一句又没提命中的（负面挂命中，只给自身状态用）：
@@ -1294,18 +1659,23 @@ func (g *gen) descKey(id string) string {
 // 就是招式名、或招式描述只点了根的名（锋霜影雪 _01、星落九霄 _01、漫天风雪（减速） _01），点不到它的名，
 // 只能看效果对不对得上；通用词（自身、伤害、无法…）对得上的不算（风月无边、天各一方）。
 func (g *gen) twinEvidence(text, buffID string) bool {
-	desc := strings.ReplaceAll(oneLine(skilldesc.Normalize(firstDesc(g.descs[buffID]))), stateName(g.names[buffID]), "")
+	desc := g.stateDesc(buffID)
 	if utf8.RuneCountInString(desc) < 2 {
 		return false
 	}
-	body := bigrams(clipRunes(oneLine(skilldesc.Normalize(text)), 400))
+	return sharedGrams(clipRunes(oneLine(skilldesc.Normalize(text)), 400), desc) >= 2
+}
+
+// sharedGrams 两段文字相同的、不是通用词（genericGrams）的二字组数。
+func sharedGrams(a, b string) int {
+	grams := bigrams(a)
 	shared := 0
-	for gram := range bigrams(desc) {
-		if !genericGrams[gram] && body[gram] {
+	for gram := range bigrams(b) {
+		if !genericGrams[gram] && grams[gram] {
 			shared++
 		}
 	}
-	return shared >= 2
+	return shared
 }
 
 // genericGrams 通用词的二字组：招式描述里到处都是，对得上不算证据。
@@ -1369,6 +1739,67 @@ func condTiedToSelf(scan string) bool {
 		}
 	}
 	return false
+}
+
+// condParts 行上的条件拆成一个个（空的去掉）。
+func condParts(cond string) []string {
+	var parts []string
+	for _, part := range strings.Split(cond, ",") {
+		if part != "" {
+			parts = append(parts, part)
+		}
+	}
+	return parts
+}
+
+// condAny 行上的条件里有没有这几个里的一个。
+func condAny(cond string, want ...string) bool {
+	for _, part := range condParts(cond) {
+		if slices.Contains(want, part) {
+			return true
+		}
+	}
+	return false
+}
+
+// parryCond 行上的条件里有没有招架 / 暴击这一种（condTiedToSelf 只认得这一种）。
+func parryCond(cond string) bool {
+	return condAny(cond, tables.CondUnparried, tables.CondParried, tables.CondCrit)
+}
+
+// hitFactCond 行上的条件里有没有说的是这一击 / 对方的那几种（破防、姿态、对方带着的状态、仅对玩家）。
+func hitFactCond(cond string) bool {
+	return condAny(cond, tables.CondGuardBreak, tables.CondTargetDown, tables.CondTargetAir, tables.CondPlayer) ||
+		strings.Contains(cond, tables.CondTargetBuff)
+}
+
+// dropParryCond 行上的条件去掉招架 / 暴击那几种，别的（破防 / 姿态 / 状态）留着。
+func dropParryCond(cond string) string {
+	var keep []string
+	for _, part := range condParts(cond) {
+		if !parryCond(part) {
+			keep = append(keep, part)
+		}
+	}
+	return strings.Join(keep, ",")
+}
+
+// condOnSide 没点名的状态带着招架 / 几率开着，这个条件是不是写在它这一边的小句里：带条件词的小句有一个对象词
+// 是它这一边的、或没写对象的就算；全写在对面那一份的不算（「有30%几率为自身添加“花意”」之于给目标的花袭、
+// 「使未招架敌人3秒内无法招架」之于给自己的拆斧标记）。
+func condOnSide(scan, side string) bool {
+	scan = parryIgnoreRe.ReplaceAllString(scan, "")
+	seen := false
+	for _, part := range clauseSplitRe.Split(scan, -1) {
+		if !condFarRe.MatchString(part) {
+			continue
+		}
+		seen = true
+		if s := kwSide(part); s == "" || s == side {
+			return true
+		}
+	}
+	return !seen
 }
 
 // bigrams 相邻两个字（只算汉字）。
@@ -1493,21 +1924,24 @@ func stateScan(text, name string) (scan, side string, named bool) {
 }
 
 // sideOf 名字（prefix 是到名字为止的这一句，sub 是名字所在的那一小句，nameStart 是名字在 sub 里的
-// 起点）写明给谁的：小句里带对象词的按对象词；没带、名字前头是挂的动词的，主语是这一句里名字前头
-// 最近的那个（「若目标未招架，则额外添加1层移山填海」给目标）；「进入 … 状态」是出招的人自己进入。
-// 时间句里的主语词不算（「命中未招架敌方时，获得一层开锋」：敌方是被打的）。都说不上的 ""（「添加"啄目
-// 争珠"」没写给谁——按状态的负面 / 增益）。
+// 起点）写明给谁的：「进入 … 状态」是出招的人自己进入（「使目标进入」的除外）；小句里的对象词只写了一边的
+// （kwSide）是那一边；带挂的动词的对象词写法（sideWords）；没带、名字前头是挂的动词的，主语是这一句里名字
+// 前头最近的那个（「若目标未招架，则额外添加1层移山填海」给目标）。时间句里的主语词不算（「命中未招架
+// 敌方时，获得一层开锋」：敌方是被打的）。都说不上的 ""（「添加"啄目争珠"」没写给谁——按状态的负面 / 增益）。
 func sideOf(prefix, sub string, nameStart int) string {
+	before := sub[:nameStart]
+	if verb := stateVerbRe.FindStringSubmatch(before); verb != nil && verb[1] == "进入" && !kwEnterOtherRe.MatchString(before) {
+		return skilldesc.TargetSelf
+	}
+	if side := kwSide(sub); side != "" {
+		return side
+	}
 	if side := sideWords(sub); side != "" {
 		return side
 	}
-	before := sub[:nameStart]
 	verb := stateVerbRe.FindStringSubmatch(before)
 	if verb == nil {
 		return ""
-	}
-	if verb[1] == "进入" {
-		return skilldesc.TargetSelf
 	}
 	prefix = sideBasisRe.ReplaceAllString(prefix, "$1")
 	subjects := stateSubjectRe.FindAllStringIndex(prefix, -1)
@@ -1562,6 +1996,79 @@ func sideWords(scan string) string {
 	return ""
 }
 
+// kwSide 一段文字里的对象词（kwSelfRe / kwOtherRe / kwAllyRe）：只写了自身的 self、只写了对方的 victim、写了队友 /
+// 友方的 sideAlly（「自身及队友获得」也是己方）；都写了或都没写 ""。
+const sideAlly = "ally"
+
+func kwSide(clause string) string {
+	clause = kwAimRe.ReplaceAllString(clause, "自身")
+	clause = sideBasisRe.ReplaceAllString(clause, "$1")
+	clause = kwCondSelfRe.ReplaceAllString(clause, "则")
+	clause = kwTimedRe.ReplaceAllString(clause, "$1")
+	self, other, ally := kwSelfRe.MatchString(clause), kwOtherRe.MatchString(clause), kwAllyRe.MatchString(clause)
+	switch {
+	case ally && !other:
+		return sideAlly
+	case self && !other:
+		return skilldesc.TargetSelf
+	case other && !self:
+		return skilldesc.TargetVictim
+	}
+	return ""
+}
+
+// otherSide 对面的那一边（自身 ↔ 对方）。
+func otherSide(side string) string {
+	if side == skilldesc.TargetSelf {
+		return skilldesc.TargetVictim
+	}
+	return skilldesc.TargetSelf
+}
+
+// nameOnly 状态自己只写了名字、没写效果（「一弹指顷」「拆斧标记」；文案表里没有它的描述也算）：招式描述里的对象词
+// 与它的负面 / 增益相反时没法判。写到一个效果词（stateEffectRe）或控制的名字（stateHarmNameRe）的算写了效果。
+func (g *gen) nameOnly(id string) bool {
+	text := g.stateDesc(id)
+	return !hasHan(text) || !stateEffectRe.MatchString(text) && !stateHarmNameRe.MatchString(text)
+}
+
+// stateDesc 状态自己的描述去掉它的名字（各层措辞一样，取一条）。
+func (g *gen) stateDesc(id string) string {
+	return strings.ReplaceAll(oneLine(skilldesc.Normalize(firstDesc(g.descs[id]))), stateName(g.names[id]), "")
+}
+
+// allyState 没点名的状态是不是给己方的（队伍 / 同阵营多人——2026-12-18 用户的口径，不算自身）：增益状态自己的
+// 描述写了队友 / 友方的（天鼓雷音如来印-光环「使周围20米范围内小队队友每秒获得5点怒气」）；状态的效果就写在带
+// 队友的那一小句里的（杯邀五老峰「为…所有队友5秒内持续回复怒气及内力」）；招式描述写了队友 / 友方、又没有一个
+// 写给自身的小句的——增益只能是对队友那一份（「并提高己方伤害10%持续7秒」）。负面状态不算——它的「队友」是
+// 持有者那边的（悬针「队友攻击亦将消耗次数并获得回复」）；烟雾的「友方」是别的效果（「可借助烟雾提升自身闪避」），
+// 「恢复自身及友方淤血」也不是给队友挂（移速提升：另有「施展招式时，自身移动速度提升」）。
+func (g *gen) allyState(plain, buffID string, harmful bool) bool {
+	if harmful {
+		return false
+	}
+	desc := g.stateDesc(buffID)
+	if kwAllyRe.MatchString(desc) {
+		return true
+	}
+	selfClause := false
+	allyHit := false
+	for _, clause := range clauseSplitRe.Split(plain, -1) {
+		if side := kwSide(clause); side == skilldesc.TargetSelf {
+			selfClause = true
+		}
+		if kwAllyRe.MatchString(clause) && sharedGrams(desc, clause) >= 2 {
+			allyHit = true
+		}
+	}
+	return allyHit || !selfClause && kwAllyRe.MatchString(plain)
+}
+
+// hasHan 有没有一个汉字（指到别处的键名「desc_buf_x_0」不算描述）。
+func hasHan(s string) bool {
+	return strings.IndexFunc(s, func(r rune) bool { return unicode.Is(unicode.Han, r) }) >= 0
+}
+
 // ifBoundary 「若」前头是句首或标点（「静若处子」「心若止水」这种比方里的不是）。
 func ifBoundary(before string) bool {
 	if before == "" {
@@ -1572,6 +2079,9 @@ func ifBoundary(before string) bool {
 }
 
 // sideName 对象的中文名（关行原因里用）。
+// ifMagnitude 「若 / 如果 …」后头那一句说的是效果强多少 / 多久（不是挂不挂）：那种条件句不管这一行。
+func ifMagnitude(rest string) bool { return ifMagRe.MatchString(rest) }
+
 func sideName(side string) string {
 	if side == skilldesc.TargetSelf {
 		return "自身"
@@ -1579,10 +2089,23 @@ func sideName(side string) string {
 	return "对方"
 }
 
-// sameNameGate 依据里的几率与条件 → 行上的 Cond / Chance；表达不了的返回关行原因。
-func sameNameGate(scan string) (cond string, chance int, why string) {
+// sameNameGate 依据里的几率与条件 → 行上的 Cond / Chance；表达不了的返回关行原因。extra 是调用方先认出来的
+// 条件（takeNamedConds），行开着时并进 Cond。tie 判依据里的条件管不管得到这一行（零值不判）。
+func sameNameGate(scan string, tie condTie, extra ...string) (cond string, chance int, why string) {
 	chance = 100
-	if chanceWordRe.MatchString(scan) || chanceNum2Re.MatchString(scan) {
+	// 几率词说的是挂上去的那个状态自己的效果的（括注里的；「被反噬 / 跌倒」的）不算这一行的触发几率（chance.go）。
+	rest := chanceEffectRe.ReplaceAllString(parenChanceRe.ReplaceAllString(scan, ""), "")
+	// 「(有20%失败几率)」是这一招自己的失败几率：触发几率＝100−N（failComplement）。得先于括注那一条认——不然被当成状态自己的
+	// 效果抹掉、这一行空开着；另外还写着触发几率的一处写不下两个数，关着。
+	if n, w, has := failComplement(scan); has {
+		if w == "" && (chanceProc(rest) || chanceNum2Re.MatchString(rest)) {
+			w = whySameChance2
+		}
+		if w != "" {
+			return "", 0, w
+		}
+		chance = n
+	} else if chanceProc(rest) || chanceNum2Re.MatchString(rest) {
 		var nums []string
 		for _, m := range chanceNumRe.FindAllStringSubmatch(scan, -1) {
 			nums = append(nums, m[1])
@@ -1591,34 +2114,75 @@ func sameNameGate(scan string) (cond string, chance int, why string) {
 			nums = append(nums, m[1])
 		}
 		switch {
-		case len(nums) == 0:
-			return "", 0, whySameChance
+		case len(nums) == 0 && !chanceProc(scan): // 几率说的是属性（被暴击几率提高）：不是触发的几率
+		case len(nums) == 0: // 只写了几率词：按档取配置表的百分比（有概率 / 大概率 / 极大概率，chance.go）
+			grade := skilldesc.ChanceGradeOf(scan)
+			if grade == 100 {
+				grade = skilldesc.ChanceWordLow
+			}
+			if n, ok := chanceOfGrade(grade); ok {
+				chance = n
+			} else { // 「极低概率」这种没定数值的档：关着等人配
+				return "", 0, whySameChance + "（" + chanceGradeName(grade) + "——" + whyChanceNoGrade + "）"
+			}
 		case len(nums) > 1 && nums[0] != nums[1]:
 			return "", 0, whySameChance2
+		default:
+			chance, _ = strconv.Atoi(nums[0])
 		}
-		chance, _ = strconv.Atoi(nums[0])
 	}
+	// 「（激活此效果需与巫莎琪…获取“筋经蜕武”效果方可生效）」说的是招式升级版：连同它那一段一起抹掉（不是这一行的条件）。
+	scan = activateNoteRe.ReplaceAllString(scan, "")
+	scan = typeLabelRe.ReplaceAllString(scan, "") // 开头的招式类型标签不是条件
+	// 「妄图招架 / 招架之敌」：实招的照旧是被招架住的那一击（下面的 parried）；虚招不会被招架住——想招架的人
+	// 就是被破架的那一个，当「破防成功」认（takeConds 摘成 broke）。
+	trying := parryTryRe.MatchString(scan)
+	if tie.feint {
+		scan = parryTryRe.ReplaceAllString(scan, "破防成功")
+		trying = false
+	}
+	scan, conds := takeConds(scan, tie)
+	// 「命中目标后2秒内可再次施展，最多再施展两次」是招式的连招机制，不是这一行的条件（点名成条件的「再次施展时：…」
+	// 上一步已摘成 recast）。
+	scan = recastMechanicRe.ReplaceAllString(scan, "")
 	scan = parryIgnoreRe.ReplaceAllString(scan, "")
+	scan = dropDebuffTiming(scan) // v1.8：状态自己「受击时受到 / 承受 …」的发作时机不是挂的条件（extconds.go）
+	var drop [][2]int             // 跳过的「若 X，则…更佳」整句（后面一并抹掉：那一句里的「自身存在」不再让下面的闸关行）
 	for _, m := range ifRe.FindAllStringSubmatchIndex(scan, -1) {
 		word, cond := scan[m[2]:m[3]], scan[m[4]:m[5]]
 		// 「若」前头不是标点 / 句首的、「若见诸相」这种后头跟着诗的动词的，是比方不是条件；
 		// 「若目标未招架」只关招架，下面按招架词落 Cond。
-		if word == "若" && (!ifBoundary(scan[:m[0]]) || ifPoemRe.MatchString(cond)) || ifParryOnlyRe.MatchString(cond) {
+		if word == "若" && (!ifBoundary(scan[:m[0]]) || ifPoemRe.MatchString(cond)) || ifParryOnlyRe.MatchString(cond) ||
+			ifKnown(cond) { // v1.8：条件都摘走了、只剩主语与虚词的（「若目标存在“挑拨”，则…」）
+			continue
+		}
+		if ifChargeRe.MatchString(cond) { // 「若蓄力成功：」是蓄力招式自己的机制（蓄力在客户端做，服务端没有蓄力这一拍，
+			// 到服务端的出招都按蓄力成功算），连同「若」整句抹掉
+			drop = append(drop, [2]int{m[0], m[5]})
+			continue
+		}
+		if ifMagnitude(scan[m[5]:]) { // 「若自身存在“纳履”，则招式对敌减速效果更佳」：条件管的是强多少，不是挂不挂
+			drop = append(drop, [2]int{m[0], m[5]})
 			continue
 		}
 		return "", 0, whySameCond + "若/如果（" + word + cond + "）"
+	}
+	for i := len(drop) - 1; i >= 0; i-- {
+		scan = scan[:drop[i][0]] + scan[drop[i][1]:]
 	}
 	for _, c := range sameConds {
 		if hit := c.re.FindString(scan); hit != "" {
 			return "", 0, whySameCond + c.word + "（" + hit + "）"
 		}
 	}
-	unparried, parried := unparriedRe.MatchString(scan), parriedRe.MatchString(scan)
+	unparried, parried := unparriedRe.MatchString(scan), parriedRe.MatchString(scan) || trying
 	switch {
 	case unparried && parried:
 		return "", 0, whySameParry
 	case unparried:
 		cond = tables.CondUnparried
+	case parried && tie.feint:
+		return "", 0, whySameFeintParried // 虚招不会被招架住：这一行的条件落空，要人读一句
 	case parried:
 		cond = tables.CondParried
 	case parryAnyRe.MatchString(scan):
@@ -1626,8 +2190,283 @@ func sameNameGate(scan string) (cond string, chance int, why string) {
 	case critRe.MatchString(scan):
 		cond = tables.CondCrit
 	}
-	return cond, chance, ""
+	all := append(append([]string{}, conds...), extra...)
+	if cond != "" {
+		all = append(all, cond)
+	}
+	return strings.Join(all, ","), chance, ""
 }
+
+// condTake 一类引擎判得了的条件：依据里命中的一段摘掉、记成 Cond（摘了以后同句还留着别的条件的，照旧让
+// 下面的闸关）。repl 是摘掉后留什么——保留捕获组里「命中 / 未招架 / 目标」这类别的依据；unless 命中就不摘
+// （同一句写着出招的人自己的姿态，那一半引擎判不了）。
+type condTake struct {
+	cond   string
+	re     *regexp.Regexp
+	repl   string
+	unless *regexp.Regexp
+	// v1.8：mk 按摘到的那一段现拼条件（血量阈值带数）；namedOnly 的只摘点了名的行（condTakesExt）；
+	// nameNear 的没点名的行要同一句里写到这一行的状态名才摘。
+	mk        func(sub []string) string
+	namedOnly bool
+	nameNear  bool
+	feintOnly bool // 只在这一招是虚招时摘（condTie.feint；第二圈摘的时候看）
+}
+
+// casterPostureRe 出招的人自己的姿态（「招式在地面施展时可击飞空中目标」的「在地面施展」）：判不了，带着它的行不摘。
+var casterPostureRe = regexp.MustCompile(`凌空|在空中|空中(?:施展|释放|使用)|在地面|(?:在)?地面(?:施展|释放|使用)`)
+
+var condTakes = []condTake{
+	// 破防（引擎 broke；用户 2026-12-20 裁决：虚招命中举架的人＝破架，技能描述里的「破防成功」都指它）。
+	{cond: tables.CondGuardBreak, re: regexp.MustCompile(`(?:击破|打破|挑碎|破除|破掉)[^，。；、：]{0,8}?招架(?:成功)?|破(?:敌|其)招架|破防(?:成功)?|破招|破守`), repl: "", unless: nil},
+	// 虚招的光写「击破」：用虚招命中举架的人就是破防，「击破」后头不是招架的也是它——
+	// 「击破心存侥幸想防住…的对手」「对方妄图招架只会被击破」。实招这么写的不认（实招的击破说的是什么要人读
+	// 一句）。产物里带 broke 的 91 个载体全是虚招。
+	{cond: tables.CondGuardBreak, re: regexp.MustCompile(`击破[^，。；、：]{0,16}?(?:对手|敌人|敌方|目标)`), repl: "", unless: nil, feintOnly: true},
+	{cond: tables.CondGuardBreak, re: regexp.MustCompile(`[^，。；、：]{0,8}?被击破`), repl: "", unless: nil, feintOnly: true},
+	// 对方在空中 / 倒地：只认「命中 / 对 + 空中（倒地）目标」这种写成条件的（「可击落空中目标」「压制倒地敌人」是效果，不摘）。
+	{cond: tables.CondTargetAir, re: regexp.MustCompile(`(命中|对)(空中|浮空)(未招架)?(的)?(目标|敌人)`), repl: "$1$3$5", unless: casterPostureRe},
+	{cond: tables.CondTargetAir, re: regexp.MustCompile(`(空中|浮空)(未招架)(的)?(目标|敌人)`), repl: "$2$4", unless: casterPostureRe},
+	{cond: tables.CondTargetDown, re: regexp.MustCompile(`(命中|击中)(已)?倒地(状态)?(的)?(目标|敌人)`), repl: "$1$5", unless: nil},
+	{cond: tables.CondTargetDown, re: regexp.MustCompile(`对(已)?倒地(状态)?(的)?(目标|敌人)`), repl: "对$4", unless: nil},
+	{cond: tables.CondTargetDown, re: regexp.MustCompile(`被击倒的(目标|敌人)`), repl: "$1", unless: nil},
+	// 仅对玩家有效（管不管得到这一行见 condTie.playerOK）。
+	{cond: tables.CondPlayer, re: regexp.MustCompile(`[(（][^，。；、（）()]{0,10}仅对玩家有效[)）]|仅对玩家有效`), repl: "", unless: nil},
+}
+
+// takeConds 把依据里引擎判得了的条件摘成 Cond；摘成的前提是它管得到这一行要挂的状态（condTie），管不到的原样留着
+// （下面的闸照旧关）。同一类条件有一处管得到就整类都摘（行上已经带着它了，别的效果的同一种条件留着也没用：
+// 「可击落空中未招架目标，命中空中目标时为自身添加“雨柔”」的雨柔带着 tair，前半句的空中不留）。
+func takeConds(scan string, tie condTie) (string, []string) {
+	var conds []string
+	taken := map[int]bool{}
+	all := append(append([]condTake(nil), condTakes...), condTakesExt...)
+	for i, c := range all {
+		if c.unless != nil && c.unless.MatchString(scan) {
+			continue
+		}
+		if c.namedOnly && !tie.named {
+			continue
+		}
+		tied, made := false, ""
+		for _, m := range c.re.FindAllStringIndex(scan, -1) {
+			if c.nameNear && !tie.named && (tie.core == "" || !strings.Contains(clauseAround(scan, m[0], m[1], 2), tie.core)) {
+				continue
+			}
+			if c.cond == tables.CondPlayer && !tie.playerOK(scan, m[0]+strings.Index(scan[m[0]:m[1]], playerWord)) {
+				continue // 括号整个是一段：看的是括号里「仅对玩家有效」前头的字
+			}
+			if tie.ok(scan, m[0], m[1]) {
+				tied = true
+				if c.mk != nil {
+					made = c.mk(c.re.FindStringSubmatch(scan[m[0]:m[1]]))
+				}
+				break
+			}
+		}
+		if tied {
+			cond := c.cond
+			if c.mk != nil {
+				cond = made
+			}
+			if !slices.Contains(conds, cond) {
+				conds = append(conds, cond)
+			}
+			taken[i] = true
+		}
+	}
+	for i, c := range all { // 认下来的条件，同一类的几处写法一起摘（v1.7 的口径：同一种条件有一处管得到就整类都摘）。
+		// 只认虚招的那几条看 tie.feint：实招的光写「击破」不因为行上有了 broke 就被一并摘掉——留着让下面的闸关。
+		if (slices.Contains(conds, c.cond) || c.mk != nil && taken[i]) && (c.unless == nil || !c.unless.MatchString(scan)) &&
+			(!c.feintOnly || tie.feint) {
+			scan = c.re.ReplaceAllString(scan, c.repl)
+		}
+	}
+	return scan, conds
+}
+
+var playerWord = "仅对玩家有效"
+
+// playerOK s[a:] 以「仅对玩家有效」起头，它管的是不是这一行：同一个括号 / 小句里没点别的效果名的才算（「（此效果仅对
+// 玩家有效）」「(仅对玩家有效)」），点了名的得是这一行自己的状态（「（“观火”状态仅对玩家有效）」之于观火）；
+// 「（鼻青脸肿效果仅对玩家有效）」管的是鼻青脸肿。
+func (t condTie) playerOK(s string, a int) bool {
+	from := strings.LastIndexFunc(s[:a], clauseEdge) + 1 // 边那个字的后头（找不到是 0）
+	for from < a && !utf8.RuneStart(s[from]) {
+		from++
+	}
+	head := s[from:a]
+	return playerGenericHead.MatchString(head) || t.core != "" && strings.Contains(head, t.core)
+}
+
+// clauseEdge 小句 / 括号的边（标点多是三字节的，边的后头要走到下一个字的开头）。
+func clauseEdge(r rune) bool {
+	return strings.ContainsRune("，。；：、（）()\n", r)
+}
+
+// playerGenericHead 「仅对玩家有效」前头没点别的效果名的写法。
+var playerGenericHead = regexp.MustCompile(`^(?:此|该|本|上述)?(?:效果|状态|招式|技能)?$`)
+
+// playerOnName 点名的那一句里写着管得到它的「仅对玩家有效」（写在名字后头的也算：「添加“轻重”状态：…（此效果仅对
+// 玩家有效）」——名字后的字不进依据）。
+func (t condTie) playerOnName(plain string) bool {
+	if t.core == "" {
+		return false
+	}
+	for _, s := range sentenceRe.Split(plain, -1) {
+		if !strings.Contains(s, t.core) {
+			continue
+		}
+		for i := 0; ; {
+			j := strings.Index(s[i:], playerWord)
+			if j < 0 {
+				break
+			}
+			if t.playerOK(s, i+j) {
+				return true
+			}
+			i += j + len(playerWord)
+		}
+	}
+	return false
+}
+
+// condTie 点名的依据里的一段条件管不管得到这一行要挂的状态：依据每一句到状态的名字为止，条件管的是同一句（「；」分开的）
+// 里的；从条件到名字之间隔着别的条件话头（「…时 / 后」收尾的小句、「如果 / 当…」起头的小句）的不管。
+// 「命中倒地敌人时额外造成伤害，招式命中2名及以上敌人时…为自身添加“定军千军”」的倒地管的是额外伤害，不管定军千军。
+// 没点名的（named 假）不判：状态的名字不在描述里，没有落点，同名的就是这一招自己的那一份。
+type condTie struct {
+	named bool
+	core  string // 这一行的状态名（去掉间隔号 / 括号注记）
+	feint bool   // 这一招是虚招：描述里光写「击破」的也认破防（feintBreakRe；实招这么写的照旧关着要人读一句）
+}
+
+var (
+	// 夹在中间不算别的条件的话头：「命中后 / 被击中时」说的还是这一击。
+	timingRe = regexp.MustCompile(`^(?:命中|击中|打中|攻击)(?:目标|敌人|敌方|对方|其)?(?:时|后)$|^被(?:击中|打中|攻击)(?:时|后)$`)
+	// 起头就是别的条件的小句。
+	headStartRe = regexp.MustCompile(`^(?:如果|假如|一旦|若|当|否则|不然)`)
+	// 小句中间夹着的别的话头（「招式命中2名及以上敌人时额外减少调息时间1秒同时为自身添加“定太平”」）：「时」前头
+	// 不是「同时 / 此时 / 暂时…」、后头不是「时间」。
+	headMidRe = regexp.MustCompile(`(?:^|[^同之即暂适及按届彼那此顿临实定])时[^间]`)
+)
+
+// ok 依据 s 的 [a, b) 这一段条件管得到这一行要挂的状态。
+func (t condTie) ok(s string, a, b int) bool {
+	if !t.named {
+		return true
+	}
+	end := len(s)
+	if i := strings.Index(s[b:], "；"); i >= 0 {
+		end = b + i
+	}
+	parts := clauseSplitRe.Split(s[b:end], -1) // parts[0] 是条件所在小句剩下的字
+	for _, part := range parts[1:] {
+		if !timingRe.MatchString(part) && (condHeadRe.MatchString(part) || headStartRe.MatchString(part) || headMidRe.MatchString(part)) {
+			return false
+		}
+	}
+	return true
+}
+
+var (
+	// 「自身存在“X”状态」「“X”状态下」——主语是出招的人；「目标 / 敌人身上存在“X”」——对方。
+	selfStateRe  = regexp.MustCompile(`(?:自身|自己)(?:身上|同时|已|已经|仍|亦)?(?:存在|处于|带有|身带|拥有|有)[^，。；、：“”‘’"『』]{0,3}[“‘"『]([^”’"』]{1,16})[”’"』](?:状态|效果)?`)
+	otherStateRe = regexp.MustCompile(`(?:目标|敌人|敌方|对方)(?:身上|身上同时|同时|已|已经|仍|亦)?(?:存在|处于|带有|身带|存有|有)[^，。；、：“”‘’"『』]{0,3}[“‘"『]([^”’"』]{1,16})[”’"』](?:状态|效果)?`)
+	stateDownRe  = regexp.MustCompile(`[“‘"『]([^”’"』]{1,16})[”’"』](?:状态|效果)下`)
+)
+
+// takeNamedConds 依据里「自身 / 对方存在“X”」的小段：名字对得上唯一状态号、不是这一行自己要挂的状态、小段里没有
+// 「更佳 / 额外」这类量词（那一句说的是效果强多少，不是挂不挂）、又管得到这一行要挂的状态（tie）的摘掉、记成
+// buff: / tbuff:；其余原样留着（下面的闸照旧关）。
+func (g *gen) takeNamedConds(skill, scan, self string, conds []string, tie condTie) (string, []string) {
+	mixed := false
+	scan, conds, mixed = g.takeStateConds(skill, scan, self, conds, tie) // v1.8：（不）存在 / N 层及以上（extconds.go）
+	if mixed {
+		return scan, conds // 两句里各说了一个的：说不准哪一句管这一行，下面几步也不摘
+	}
+	for _, step := range []struct {
+		re     *regexp.Regexp
+		prefix string
+	}{{selfStateRe, tables.CondBuff}, {otherStateRe, tables.CondTargetBuff}, {stateDownRe, tables.CondBuff}} {
+		last := 0
+		var b strings.Builder
+		for _, m := range step.re.FindAllStringSubmatchIndex(scan, -1) {
+			id, ok := g.stateByName(skill, scan[m[2]:m[3]])
+			if !ok {
+				g.noteUnresolved(scan[m[2]:m[3]])
+			}
+			if !ok || id == self || stateMagRe.MatchString(clauseAround(scan, m[0], m[1], 1)) || !tie.ok(scan, m[0], m[1]) {
+				continue
+			}
+			b.WriteString(scan[last:m[0]])
+			conds = append(conds, step.prefix+id)
+			last = m[1]
+		}
+		if last > 0 {
+			b.WriteString(scan[last:])
+			scan = b.String()
+		}
+	}
+	return scan, conds
+}
+
+// clauseAround 包住 [a, b) 的那一小句，连同后面 follow 小句（条件写在一句、效果强多少写在下一句：「若自身存在
+// “纳履”，则招式对敌减速效果更佳」；到两头最近的标点）。
+func clauseAround(s string, a, b, follow int) string {
+	start := strings.LastIndexAny(s[:a], "，。；：、") + 1
+	end := b
+	for i := 0; i <= follow; i++ {
+		j := strings.IndexAny(s[end:], "，。；：、")
+		if j < 0 {
+			return s[start:]
+		}
+		end += j + 1
+	}
+	return s[start:end]
+}
+
+// stateMagRe 说的是效果强多少 / 多久的词（「减速效果更佳」「定身效果为5秒」「受到的伤害越高」）：那一句不是挂不挂的条件。
+var stateMagRe = regexp.MustCompile(`更(?:佳|强|高|大|快|慢)|额外|越高|越大|提高|增加|加成|倍|效果为`)
+
+// stateByName 引号里的状态名 → 状态号：同一套路（号的前三段）里同名的只有一个就用它，否则全表同名的只有一个
+// 才用；对不上、或对上不止一个的返回 false。
+func (g *gen) stateByName(skill, name string) (string, bool) {
+	if g.byCore == nil {
+		g.byCore = map[string][]string{}
+		for id, n := range g.names {
+			if key := stateCore(n); key != "" {
+				g.byCore[key] = append(g.byCore[key], id)
+			}
+		}
+	}
+	all := g.byCore[stateCore(name)]
+	var inFamily []string
+	for _, id := range all {
+		if familyKey(strings.TrimPrefix(id, "buf_")) == familyKey(skill) {
+			inFamily = append(inFamily, id)
+		}
+	}
+	if len(inFamily) == 1 {
+		return inFamily[0], true
+	}
+	if len(all) == 1 {
+		return all[0], true
+	}
+	return "", false
+}
+
+// familyKey 技能 / 状态号的套路键：前三段（CS_jh_fmp02 → cs_jh_fmp；wuji_CS_jh_fmzf08 → wuji_cs_jh_fmzf）。
+var familyKeyRe = regexp.MustCompile(`^(?:wuji_)?[a-z]+_[a-z]+_[a-z]+`)
+
+func familyKey(id string) string {
+	if key := familyKeyRe.FindString(strings.ToLower(id)); key != "" {
+		return key
+	}
+	return strings.ToLower(id)
+}
+
+func stateCore(name string) string { return stateCoreRe.ReplaceAllString(name, "") }
 
 // clipRunes 只留前 n 个字（后头还有的加省略号），压成一行。
 func clipRunes(s string, n int) string {
@@ -1791,19 +2630,37 @@ func render(rows []tables.Trigger) []byte {
 	sb.WriteString("<!--内功 / 招式事件触发（tools/datagen bufftrigger 的产物：按状态描述与招式配置生成，勿手改；订正写 Buff_Trigger_Override.xml）。\n")
 	sb.WriteString("    ID Level    载体与等级：状态（内功 / 套路状态）或招式；0 = 全部等级\n")
 	sb.WriteString("    Event      hit 我打中 / behit 我被打中 / parry 我招架住 / dodge 我闪避开 / cast 我出招；\n")
+	sb.WriteString("               v1.8：expire 我身上这个状态自然到期 / stack 它又叠了一层（层数真涨了才算）/ miss 我这一招被闪开 /\n")
+	sb.WriteString("               break 我出招被打断 / knock 我被击退、击飞、击倒 / qinggong 我离地（起跳、轻功）/ finish 我收招；\n")
 	sb.WriteString("               Event=\"*\" Enabled=\"0\" = 等级标记（这一等级只认自己的行）\n")
-	sb.WriteString("    Enabled    1 生效 / 0 关着（Why 写原因）；Chance 几率（百分比，缺省 100；0 = 提了没给数值）\n")
+	sb.WriteString("    Enabled    1 生效 / 0 关着（Why 写原因）；Chance 几率（百分比，缺省 100；描述只写了几率词的按档取 Buff_Trigger_Chance.xml：\n")
+	sb.WriteString("               有概率 10 / 大概率 50 / 极大概率 70，2026-12-20 用户定的起步值；「极低概率」配置表里没写这一档的关着）\n")
 	sb.WriteString("    Cond       机器条件，逗号分隔：hp<30 / mp<40 / mp>40 / unparried / parried / player / crit（我打人的那一击暴击）/\n")
-	sb.WriteString("               dmg:N（这一招的伤害系：0 外功 1 刚 2 柔 3 阴 4 阳）/ buff:状态号（自身带着它）\n")
-	sb.WriteString("    Target     self 自己（缺省）/ victim 受击者（hit 的对手方）/ attacker 攻击者\n")
-	sb.WriteString("    Add        挂的状态（AddLevel 0 = 跟载体等级；DurMS 0 = 状态逐级行的时长）；一行只挂一个\n")
+	sb.WriteString("               dmg:N（这一招的伤害系：0 外功 1 刚 2 柔 3 阴 4 阳）/ buff:状态号（自身带着它）/ tbuff:状态号（对方带着它）/\n")
+	sb.WriteString("               broke（破防＝虚招破招架，用户 2026-12-20 裁决：虚招命中举架的人——那一击不按招架算、伤害照实际算，之后不能格挡；\n")
+	sb.WriteString("               技能描述里的「破防成功」都指它；打怪不算）/\n")
+	sb.WriteString("               tdown（对方倒地）/ tair（对方在空中，只认玩家）\n")
+	sb.WriteString("               ——broke 只在攻方的 hit 事件上带着（被打的一方同一击的 behit / parry 不带）；tbuff: / tdown / tair / player\n")
+	sb.WriteString("                  看的是事件里的对手方（hit＝被打的，behit / parry / dodge＝攻击者，cast＝出招选中的目标），没有对手方就不成立\n")
+	sb.WriteString("               v1.8：nbuff: / ntbuff:状态号（没有它）/ buffn: / tbuffn:状态号:N（至少 N 层）/ thp<N / thp>N（对方的血量百分比）\n")
+	sb.WriteString("               back（我在对方背后）/ npc（对手是 NPC）/ tctrl:种类（对方受控在身：stun / root / knockdown / launch …）/ tnoparry（对方无法招架）\n")
+	sb.WriteString("               clone（禁地里）/ firsthit / lasthit（这一招的第一击、最后一击，只在 hit 上成立）/ recast（上一招也是这一招）\n")
+	sb.WriteString("               tmale（对方是男性：只认玩家的建号性别，NPC 不算）\n")
+	sb.WriteString("    Target     self 自己（缺省）/ victim 受击者（hit 的对手方）/ attacker 攻击者；\n")
+	sb.WriteString("               v1.8：caster 载体是谁挂的 / enemies:R 自己 R 米内的敌对目标各一份 / allies:R R 米内的队友各一份（含自己）；\n")
+	sb.WriteString("               v1.13：mates:R R 米内的队友各一份（不含自己）/ aimed 出招选中的那一个人（不过攻击门；只在 cast 上有，没选目标不算触发）\n")
+	sb.WriteString("    Add        挂的状态（AddLevel 0 = 跟载体等级；DurMS 0 = 状态逐级行的时长；Overlay 0 = 逐级行的叠加上限，订正表用）；一行只挂一个\n")
 	sb.WriteString("    Heal MP    直接回复：N 点 / N%max / N%cur\n")
 	sb.WriteString("    CD CDMS    冷却：CD 冷却状态（在身期间不再触发，时长取它逐级行的 LifeTime）；CDMS 引擎内冷却毫秒\n")
 	sb.WriteString("    Count      满 N 次才执行（条件成立的事件每来一次计一次，执行后归零）；不写 = 每次都判\n")
-	sb.WriteString("    Lua        兜底脚本（非空时不走上面的动作，调脚本的 on_trigger）\n")
+	sb.WriteString("    Lua        兜底脚本（非空时不走上面的动作，调脚本的 on_trigger；Arg 是给它的自由串）\n")
+	sb.WriteString("    v1.8 动作列 Remove 摘状态（按 Target，逗号分隔；carrier＝载体自己）/ Cost 消耗 hp:N mp:N 状态号:N|all（不够这一行不触发）/\n")
+	sb.WriteString("               DelayMS 动作延后的毫秒 / Ctrl 种类:毫秒（按种类给 Target 落一处受控）/ Stacks Add 的起始层数（数字，或 like:状态号）；\n")
+	sb.WriteString("               行内次序：条件 → 消耗够不够 → 冷却 → 计次 → 几率 → 扣消耗 → 动作（可延时）→ 起冷却\n")
 	sb.WriteString("    Calc       伤害计算行（Skill_DamageCalculate 的行号）：引擎按招式命中的同一条结算，把伤害传给 on_trigger；\n")
 	sb.WriteString("               对得上的是按伤害计算行的设计注释找的（tools/datagen bufftrigger 的 damageCalc）\n")
-	sb.WriteString("    Source     desc 状态描述 / config 伤害计算行 / config-name 招式的同名状态（增益给自身、负面给目标；\n")
+	sb.WriteString("    Source     desc 状态描述 / config 伤害计算行 / config-name 招式的同名状态（增益给自身或周围队友 allies:R / mates:R、\n")
+	sb.WriteString("               选中的那一个人 aimed，负面给目标；\n")
 	sb.WriteString("               关着的写明条件，见 Why）\n")
 	sb.WriteString("    Word Clause 依据原文\n-->\n")
 	sb.WriteString("<Object>\n")
@@ -1862,6 +2719,16 @@ func render(rows []tables.Trigger) []byte {
 		}
 		if r.Calc != 0 {
 			fmt.Fprintf(&sb, " Calc=\"%d\"", r.Calc)
+		}
+		for _, col := range []struct{ name, value string }{
+			{"Remove", r.Remove}, {"Cost", r.Cost}, {"Ctrl", r.Ctrl}, {"Stacks", r.Stacks}, {"Arg", r.Arg},
+		} {
+			if col.value != "" {
+				sb.WriteString(` ` + col.name + `="` + escape(col.value) + `"`)
+			}
+		}
+		if r.DelayMS != 0 {
+			fmt.Fprintf(&sb, " DelayMS=\"%d\"", r.DelayMS)
 		}
 		fmt.Fprintf(&sb, " Source=%q Word=%q Clause=%q/>\n", r.Source, escape(r.Word), escape(r.Clause))
 	}

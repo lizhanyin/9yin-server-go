@@ -6,6 +6,7 @@ import (
 	"net"
 	"time"
 
+	"github.com/lizhanyin/9yin-server-go/internal/entergen"
 	"github.com/lizhanyin/9yin-server-go/internal/rolestate"
 )
 
@@ -64,12 +65,31 @@ func (s *Server) gmOfflineCommand(nc net.Conn, pl *Player, who string, fields []
 		}
 		s.offlineTrusteeFinalize(&online.roleState)
 		s.syncFreshManProtect(online) // 到了新手保护门槛就清 436（freshman.go；登录簇同）
-		if s.offlineSettle(online, time.Now()) {
-			s.offlinePrizeList(online, time.Now())
+		// 与登录就绪簇同一条路（offlineprize.go）：结算 → 折出来的当日奖励 / 奇遇换进
+		// 332 行（在线玩家的客户端已有这一行：清一行重推，818 同式）→ 离线转化簇 → 113。
+		off := online.roleState.Offline
+		now := time.Now()
+		if off == nil || off.DownUnix == 0 {
+			fmt.Fprintf(nc, ">gm offline %s settle: 无可结算（没有没结算的离线时段）\r>end\r", who)
+			return
+		}
+		grooves, faculty := online.roleState.LiveGrooves, online.roleState.Faculty
+		logoutDay := offlineDaySerial(time.Unix(off.DownUnix, 0))
+		folded := s.offlineSettle(online, now)
+		if folded {
+			id := online.wireIdent()
+			for _, f := range entergen.OfflineLogRebuildFrames(id.objectID, id.ownerID, 1, off, now) {
+				s.sendToClient(online, f)
+			}
+			s.offlinePrizeList(online, now)
+		}
+		s.offlineSettleFrames(online, grooves, faculty, logoutDay)
+		s.sendRoleSave(online)
+		if folded {
 			fmt.Fprintf(nc, ">gm offline %s settle: 折算完成，113 已推\r>end\r", who)
 			return
 		}
-		fmt.Fprintf(nc, ">gm offline %s settle: 无可结算（门槛未到 / 已有待领）\r>end\r", who)
+		fmt.Fprintf(nc, ">gm offline %s settle: 离线转化已结算（门槛未到 / 已有待领，没折新奖励）\r>end\r", who)
 	case "start":
 		if online != nil {
 			fmt.Fprintf(nc, ">gm offline %s: 还在线（化身要等其真实下线；在线时强拆会把玩家拆掉）\r>end\r", who)

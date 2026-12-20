@@ -186,6 +186,13 @@ func (s Spawn) Frame0x28() []byte {
 		body = binary.LittleEndian.AppendUint16(body, 0)
 		count++
 	}
+	// putObj 对象值（obj u32 + own u32，同 appendProp 的 WireObject）：召唤物的主人两行。
+	putObj := func(name string, obj, own uint32) {
+		body = binary.LittleEndian.AppendUint16(body, clientdata.MustPlayerProperty(name).Index)
+		body = binary.LittleEndian.AppendUint32(body, obj)
+		body = binary.LittleEndian.AppendUint32(body, own)
+		count++
+	}
 	tplInt := func(name string) int {
 		v, err := strconv.Atoi(strings.TrimSpace(tpl[name]))
 		if err != nil {
@@ -222,6 +229,11 @@ func (s Spawn) Frame0x28() []byte {
 	if c, err := strconv.ParseFloat(strings.TrimSpace(tpl["CollideRadius"]), 32); err == nil && c > 0.1 && c < 16 {
 		collide = float32(c)
 	}
+	if s.Summon != nil {
+		// 召唤物不带碰撞体：官服魅影分身建档帧没有 CollideRadius 这一行，而它就落在目标身上
+		//（带着基线 0.905 等于把目标套进一个碰撞圆柱）。
+		collide = 0
+	}
 	resource, configID, photo := s.resourceTrio()
 
 	// ---- #0/#1 分形态字段序（官方样本序，位置敏感） ----
@@ -242,8 +254,9 @@ func (s Spawn) Frame0x28() []byte {
 		// 性待重验，勿直接复用）。
 		putStr("RotatePara", "0.0,1.000,0.0")
 		putStr("ConfigID", configID)
-		if !armed {
-			// Photo 仅 #0 形（官方 #1 带武器样本无 Photo 行）。
+		if !armed || s.Summon != nil {
+			// Photo：仅 #0 形（官方 #1 带武器样本无 Photo 行）；召唤物例外——官服魅影分身
+			// 带武器也有 Photo 行。
 			putStr("Photo", photo)
 		}
 	}
@@ -261,6 +274,11 @@ func (s Spawn) Frame0x28() []byte {
 	// 2026-11-11：Must 在缺席方言 panic 致会话静默关闭）。
 	if _, ok := clientdata.PlayerProperty("AIEffect"); ok {
 		putStr("AIEffect", "nil")
+	}
+	if sum := s.Summon; sum != nil {
+		// 召唤物的主人两行：官服魅影分身建档帧 ActionSpeed → Master → MasterObj → Level。
+		putSceneWStr("Master", sum.Master)
+		putObj("MasterObj", sum.MasterObjectID, sum.MasterOwnerID)
 	}
 	if level > 0 {
 		putInt("Level", level)
@@ -280,6 +298,9 @@ func (s Spawn) Frame0x28() []byte {
 		weaponMode = "hand1_1"
 	}
 	putStr("WeaponMode", weaponMode)
+	if sum := s.Summon; sum != nil {
+		putObj("SummonPlayer", sum.MasterObjectID, sum.MasterOwnerID) // 官服序：WeaponMode → SummonPlayer → SelfForceID
+	}
 	if armed {
 		// #1：WeaponMode 后 FixedBeHitAct=1（固定受击动作）+ SelfForceID
 		//（阵营；模板 Force>0 优先，缺省外服私服样本 999）。
@@ -290,7 +311,20 @@ func (s Spawn) Frame0x28() []byte {
 		}
 		tryInt("SelfForceID", force)
 	}
-	putInt("HPRatio", 100)
+	// 出生比值：召唤物带了自己的就发它的（魅影分身随主招层数），没带（0）与其余 NPC 发 100。
+	hpRatio, parryRatio, hitHPRatio := int32(100), int32(100), int32(100)
+	if sum := s.Summon; sum != nil {
+		if sum.HPRatio > 0 {
+			hpRatio = sum.HPRatio
+		}
+		if sum.ParryRatio > 0 {
+			parryRatio = sum.ParryRatio
+		}
+		if sum.HitHPRatio > 0 {
+			hitHPRatio = sum.HitHPRatio
+		}
+	}
+	putInt("HPRatio", hpRatio)
 	if !armed {
 		// #0：MPRatio 紧随 HPRatio（样本值 11）。
 		mpRatio := int32(11)
@@ -299,8 +333,8 @@ func (s Spawn) Frame0x28() []byte {
 		}
 		tryInt("MPRatio", mpRatio)
 	}
-	putInt("ParryRatio", 100)
-	putInt("HitHPRatio", 100)
+	putInt("ParryRatio", parryRatio)
+	putInt("HitHPRatio", hitHPRatio)
 	if !armed {
 		// #0 尾部常量族：业报/性格/出身三参数（样本 1/1/3 与 7/1/5）。
 		for _, row := range []struct {

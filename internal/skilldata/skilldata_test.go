@@ -184,6 +184,44 @@ func TestRushRange(t *testing.T) {
 	}
 }
 
+// 自身落点那一类的判据（引擎 selfland.go 与触发生成器同看）：五个条件缺一不可；给敌人的负面的那两层不落。
+func TestSelfLandTarget(t *testing.T) {
+	selfLand := Definition{Script: ScriptNormal, TargetType: 2}
+	if !selfLand.SelfLandTarget() {
+		t.Fatal("以自己为目标的非伤害普技应落在自己身上")
+	}
+	if !(Definition{Script: ScriptNormal, TargetType: 6}).SelfLandTarget() {
+		t.Error("自己位与选对象位都带的也算（自己可选，出招可以不带目标）")
+	}
+	notLanding := []struct {
+		name string
+		def  Definition
+	}{
+		{"别的逻辑类", Definition{Script: ScriptLock, TargetType: 2}},
+		{"不含自己位", Definition{Script: ScriptNormal, TargetType: 4}},
+		{"伤害技", Definition{Script: ScriptNormal, TargetType: 2, IsDamage: 1}},
+		{"架招", Definition{Script: ScriptNormal, TargetType: 2, EffectType: SkillEffectTypeStance}},
+		{"带命中形状", Definition{Script: ScriptNormal, TargetType: 2, HitShape: Shape{Kind: 4}}},
+	}
+	for _, c := range notLanding {
+		if c.def.SelfLandTarget() {
+			t.Errorf("%s不属于自身落点这一类", c.name)
+		}
+	}
+	// 跳过表钉死成这七个（2026-12-19 逐招核的结论）：少了哪个，引擎就把那个不该挂的状态挂到出招人身上。
+	for _, id := range []string{"buf_CS_tm_ywt08", "buf_wx_jh_yxjf02", "buf_zf_jh_06_02", "buf_CS_tm_fgzyc05",
+		"buf_CS_jh_ncd06", "buf_CS_jh_jsz06", "buf_wuji_CS_dm_fmgf07"} {
+		if !SelfLandBuffSkipped(id) {
+			t.Errorf("SelfLandBuffSkipped(%q) = false, want true", id)
+		}
+	}
+	for _, id := range []string{"buf_CS_wd_tjj03", "buf_wx_jh_tlq07", "buf_CS_jh_ncd06_01", "buf_CS_tm_fgzyc05a", "CS_tm_ywt08", ""} {
+		if SelfLandBuffSkipped(id) {
+			t.Errorf("SelfLandBuffSkipped(%q) = true, want false", id)
+		}
+	}
+}
+
 // 扫描器容错：伪前缀元素跳过、黑金档 `ID = "-1"` 空格写法、可选包缺席。
 func TestScanTolerances(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "Skill")

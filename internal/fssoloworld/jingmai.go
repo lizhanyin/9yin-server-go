@@ -235,6 +235,7 @@ func (s *Server) jingMaiActivate(pl *Player, id string, on bool) {
 	}
 	if on {
 		s.jingMaiCustom(pl, 1, entergen.CustomInt(1), entergen.CustomString("8207"), entergen.CustomString(id))
+		s.taskSpecialAction(pl, taskSpecialJingMaiActivate) // 「激活任意一条经脉」那一步记满（guidestep.go；官服 #9208 → #9209）
 	}
 	s.sendRoleSave(pl)
 }

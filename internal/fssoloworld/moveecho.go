@@ -35,6 +35,7 @@ import (
 	"math"
 	"time"
 
+	"github.com/lizhanyin/9yin-server-go/internal/bufftrigger"
 	"github.com/lizhanyin/9yin-server-go/internal/entergen"
 )
 
@@ -145,8 +146,15 @@ func (s *Server) notePlayerMove(pl *Player, values []entergen.CustomInboundValue
 	moveID, _ := values[1].ExactInt32()
 	st := &pl.move
 	flight := state == moveStateMove && movementUploadQingGongLayout(values)
+	flying := st.airborne // 这条上报之前就在空中（连着的后续上报）
 	if !st.noteMoveState(state, flight) {
 		return entergen.AllDestEntry{}, false
+	}
+	if st.airborne && !flying {
+		// 事件触发（bufftrigger.go）：离地那一刻（起跳 / 轻功起飞），qinggong 事件——「使用轻功则…」这类行。
+		sink := s.sinkFor(pl)
+		s.fireTriggers(sink, triggerEvent{event: bufftrigger.EventQingGong, owner: pl})
+		sink.flush()
 	}
 	if state == moveStateAir && len(values) >= 11 {
 		if jump, okJump := customFloat(values[9]); okJump {

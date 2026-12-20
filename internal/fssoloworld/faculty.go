@@ -518,18 +518,26 @@ func convertLivepoint(st *rolestate.RoleState) bool {
 		// 官服公式：base ×（100 + 历练转化速度加成 %）/ 100；全服「历练转化速度
 		// 倍率」（gm ratio livepoint）再整体放大这一步的转化量。
 		full := ratioScale(int64(grooveBaseSpeed[i-1])*int64(100+st.LiveSpeedPower)/100, &livepointRatio)
-		actual := int32(min(int64(st.LiveGrooves[i]), full))
-		st.LiveGrooves[i] -= actual
-		if vip {
-			st.Faculty += actual
-		} else {
-			gain := actual * 7 / 10
-			st.Faculty += gain
-			st.HoldFaculty += actual - gain
-		}
+		livepointConvertSlot(st, i, full, vip)
 		changed = true
 	}
 	return changed
+}
+
+// livepointConvertSlot 槽 i 这一步转化至多 step 毫（余量不够就转空）并按档入账，
+// 返回进修为的量。在线一步的 step 带转化速度加成与倍率；离线结算传槽基速
+// （官服大号登陆2 #1743：离线 171 步 × 200，不带加成；offlineprize.go）。
+func livepointConvertSlot(st *rolestate.RoleState, i int, step int64, vip bool) int32 {
+	actual := int32(min(int64(st.LiveGrooves[i]), step))
+	st.LiveGrooves[i] -= actual
+	if vip {
+		st.Faculty += actual
+		return actual
+	}
+	gain := actual * 7 / 10
+	st.Faculty += gain
+	st.HoldFaculty += actual - gain
+	return gain
 }
 
 // sendFacultyState 修炼资源批（0x10 多属性：FacultyName/Faculty/FacultyState/

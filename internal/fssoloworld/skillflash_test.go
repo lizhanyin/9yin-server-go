@@ -367,3 +367,199 @@ func TestFlashChannelClosesEarlyWhenBroken(t *testing.T) {
 		t.Fatalf("未出波不应扣怒: %d", sp)
 	}
 }
+
+// 首跳就没有可打的目标（锁的不是可打的摆放：目标已消失，射程内也没有别的怪）：当场收束，
+// 并补上波 1 才发的那对「清招式 / 清目标」——不补，客户端一直挂着这一招和这个目标
+// （12-18 真机：寒心恨雪对玩家按了三次，CurSkillID / CurSkillTarget 到下一招才被冲掉）。
+func TestFlashChannelZeroWaveClearsSkillTarget(t *testing.T) {
+	f := newCombatFixture(t, 3, map[string]string{"MaxLife": "1000000"})
+	f.setSP(78)
+	// 人站在远离夹具怪的地方；锁定目标不是可打的摆放，自报位在射程内。
+	f.pl.roleState.Position = [4]float64{5000, 5, 5000, 0}
+	bogus := objKey(0x0E000200, 0x2000)
+	f.s.handleSkillCast(f.pl, castMessage(flashSkill, 5000, 5, 5000, 1.571, &bogus, 5003, 5, 5000))
+	f.take()
+	got := f.pumpChannel(180 * time.Millisecond)
+	want := wantText(seq([]string{"me:CurSkillID=", "me:CurSkillTarget=o:0/0"},
+		[]string{selfBuffDel, "me:BufferInfo3="}, cantFrames("0")))
+	if wantText(got) != want {
+		t.Fatalf("零跳收束的帧序不符:\n got: %s\nwant: %s", wantText(got), want)
+	}
+	if sp := f.sp(); sp != 78 {
+		t.Fatalf("零跳不应扣怒: %d", sp)
+	}
+}
+
+// flashSP 给 PvP 夹具里的攻方备足怒气（上限抬到 130：8 跳 × 10）。
+func flashSP(f *pvpFixture, pl *Player) {
+	st := &pl.combat
+	st.mu.Lock()
+	f.s.ensureLiveLocked(st, pl)
+	st.live.sp, st.live.maxSP = 78, 130
+	st.mu.Unlock()
+}
+
+func flashSPLeft(pl *Player) int {
+	st := &pl.combat
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	return st.live.sp
+}
+
+// 江湖模式下打玩家：受理照常，逐跳落在锁定的玩家身上。结算走 hitPlayer——掉血帧、受击动作
+// 是公共帧（攻方、受击者、旁观者都收）；目标 buff 的挂摘只给受击者本人；c71 只在攻方线路
+// 上。8 跳后收束，怒气 78 + 8×2 − 8×10 = 14。
+func TestFlashChannelHitsPlayerInJianghu(t *testing.T) {
+	f := newPvpFixture(t)
+	f.jianghu(f.a)
+	flashSP(f, f.a)
+	f.setHP(f.b, 5000, 5000) // 一跳掉 149：夹具的 1000 血撑不到第 8 跳
+	accept := strings.Join(f.cast(f.a, flashSkill, f.b), " | ")
+	f.drain()
+	f.pump(180 * time.Millisecond)
+	a, b, c := strings.Join(f.take(f.a), " | "), strings.Join(f.take(f.b), " | "), strings.Join(f.take(f.c), " | ")
+	for _, part := range []string{"a:CurSkillID=" + flashSkill, "a:CurSkillTarget=b", "a:SP=80", "a:SP=70",
+		"m24(b,i:71,b,s:,i:1,a,f:30.000,f:0.000,s:,f:0.000,s:)", "m205(a,s:" + flashSkill + ",b)"} {
+		if !strings.Contains(accept+" | "+a, part) {
+			t.Fatalf("波 1 攻方线路缺 %q:\n受理: %s\n波 1: %s", part, accept, a)
+		}
+	}
+	if !strings.HasSuffix(a, "a:CurSkillID= | a:CurSkillTarget=o:0/0") {
+		t.Fatalf("波 1 末尾应清招式 / 清目标:\n%s", a)
+	}
+	for _, part := range []string{"m24(b,i:17,", "s:" + flashSkill, "m169(i:0,s:buf_CS_jh_hyjf08,b,"} {
+		if !strings.Contains(b, part) {
+			t.Fatalf("波 1 受击者线路缺 %q:\n%s", part, b)
+		}
+	}
+	// 受击动作 m18 只给对端（官服 复活.pcapng：受击者本人线路 175 次 m24 17、0 条 m18）。
+	if strings.Contains(b, "m18(b,") || !strings.Contains(a, "m18(b,s:hurt_half,i:0,a)") {
+		t.Fatalf("m18 应只在攻方线路上:\na: %s\nb: %s", a, b)
+	}
+	if strings.Contains(b, "m24(b,i:71,") {
+		t.Fatalf("c71 只给攻方:\n%s", b)
+	}
+	if !strings.Contains(c, "m24(b,i:17,") || strings.Contains(c, "buf_CS_jh_hyjf08") {
+		t.Fatalf("旁观者收得到受击帧、收不到目标 buff 的挂摘:\n%s", c)
+	}
+
+	f.pump(5 * time.Second) // 末波 +3260ms，收束再 +1010ms
+	a, b = a+" | "+strings.Join(f.take(f.a), " | "), b+" | "+strings.Join(f.take(f.b), " | ")
+	for wave := 2; wave <= 8; wave++ {
+		action := fmt.Sprintf("f:30.000,f:0.000,s:qzj_07_%d)", wave)
+		if !strings.Contains(a, action) {
+			t.Fatalf("波 %d 的 c71 缺动作名 %q:\n%s", wave, action, a)
+		}
+	}
+	if n := strings.Count(a, "m24(b,i:71,"); n != 8 {
+		t.Fatalf("c71 应有 8 跳，实际 %d:\n%s", n, a)
+	}
+	if n := strings.Count(a, "m205("); n != 1 {
+		t.Fatalf("m205 一次施放只发一次，实际 %d:\n%s", n, a)
+	}
+	if n := strings.Count(b, "m24(b,i:17,"); n != 8 {
+		t.Fatalf("受击者应挨 8 跳，实际 %d:\n%s", n, b)
+	}
+	if add, del := strings.Count(b, "m169(i:0,s:buf_CS_jh_hyjf08,"), strings.Count(b, "m169(i:1,s:buf_CS_jh_hyjf08,"); add != 8 || del != 8 {
+		t.Fatalf("目标 buff 应挂 8 次摘 8 次，实际挂 %d 摘 %d:\n%s", add, del, b)
+	}
+	if hp, _, down := f.hp(f.b); hp >= 5000 || down != 0 {
+		t.Fatalf("受击者应掉血且不倒地：hp=%d down=%d", hp, down)
+	}
+	if sp := flashSPLeft(f.a); sp != 14 {
+		t.Fatalf("满跳后怒气 = %d，期望 14", sp)
+	}
+	f.a.combat.mu.Lock()
+	open := f.a.combat.channel != nil
+	f.a.combat.mu.Unlock()
+	if open {
+		t.Fatalf("8 跳后通道应收束")
+	}
+}
+
+// 候选里的玩家要过攻击门：和平模式下怪和玩家都在射程里，随机取末位也只落到怪身上；开了
+// 江湖模式，同一招从波 2 起就落到玩家身上（首跳恒为锁定的怪）。
+func TestFlashChannelPoolFollowsAttackGate(t *testing.T) {
+	f := newPvpFixture(t)
+	f.setHP(f.b, 5000, 5000)
+	monster := spawnCombatMonster(f.s, f.scene, 0x0E000101, 102, 5, 200, "1000000")
+	key := uint64(monster.spawn.ObjectID) | uint64(monster.spawn.OwnerID)<<32
+	prev := channelPick
+	channelPick = func(n int) int { return n - 1 } // 候选末位：NPC 排在前、玩家排在后
+	t.Cleanup(func() { channelPick = prev })
+	run := func() string {
+		flashSP(f, f.a)
+		f.s.handleSkillCast(f.a, castMessage(flashSkill, 100, 5, 200, 1.571, &key, 102, 5, 200))
+		f.drain()
+		f.pump(4 * time.Second)
+		return strings.Join(f.take(f.b), " | ")
+	}
+	if got := run(); strings.Contains(got, "m24(b,i:17,") {
+		t.Fatalf("和平模式下玩家不在候选里:\n%s", got)
+	}
+	f.pump(11 * time.Second) // 同技能冷却 10 秒
+	f.jianghu(f.a)
+	got := run()
+	if n := strings.Count(got, "m24(b,i:17,"); n != 7 {
+		t.Fatalf("江湖模式下波 2~8 应落在玩家身上 7 次，实际 %d:\n%s", n, got)
+	}
+}
+
+// 被闪避的跳：计波、扣怒、m205 照旧（常规 PvP 口径），但不给受击者挂目标 buff、攻方也不出
+// c71——与打 NPC 被闪避的波同一口径。闪避不得怒，78 怒只够 7 跳。
+func TestFlashChannelDodgedWaveHangsNoVictimBuff(t *testing.T) {
+	f := newPvpFixture(t)
+	f.jianghu(f.a)
+	flashSP(f, f.a)
+	f.setHP(f.b, 5000, 5000)
+	combatRoll = func() float64 { return 0 } // 全闪避
+	f.cast(f.a, flashSkill, f.b)
+	f.drain()
+	f.pump(7 * time.Second)
+	a, b := strings.Join(f.take(f.a), " | "), strings.Join(f.take(f.b), " | ")
+	if n := strings.Count(b, "m24(b,i:7,"); n != 7 {
+		t.Fatalf("受击者应闪避 7 跳，实际 %d:\n%s", n, b)
+	}
+	if strings.Contains(b, "buf_CS_jh_hyjf08") || strings.Contains(a, "m24(b,i:71,") {
+		t.Fatalf("被闪避的跳不应挂目标 buff、不应出 c71:\na: %s\nb: %s", a, b)
+	}
+	if n := strings.Count(a, "m205("); n != 1 {
+		t.Fatalf("m205 只在波 1 发一次，实际 %d:\n%s", n, a)
+	}
+	if hp, _, _ := f.hp(f.b); hp != 5000 {
+		t.Fatalf("闪避不掉血：%d", hp)
+	}
+	if sp := flashSPLeft(f.a); sp != 8 {
+		t.Fatalf("全闪避后怒气 = %d，期望 8（78 − 7×10）", sp)
+	}
+}
+
+// 受击者中途倒地：重伤后再中一跳休克，休克的人不再是候选——通道打不到目标就收束。
+func TestFlashChannelEndsWhenPlayerShock(t *testing.T) {
+	f := newPvpFixture(t)
+	f.jianghu(f.a)
+	flashSP(f, f.a)
+	f.setHP(f.b, 300, 300) // 一跳 149：第 3 跳打成重伤，第 4 跳休克
+	f.cast(f.a, flashSkill, f.b)
+	f.drain()
+	f.pump(7 * time.Second)
+	a, b := strings.Join(f.take(f.a), " | "), strings.Join(f.take(f.b), " | ")
+	if n := strings.Count(a, "m24(b,i:71,"); n != 4 {
+		t.Fatalf("应打 4 跳后收束，实际 c71 %d 个:\n%s", n, a)
+	}
+	if hp, _, down := f.hp(f.b); hp != 0 || down != logicDied {
+		t.Fatalf("受击者应已休克：hp=%d down=%d", hp, down)
+	}
+	if add, del := strings.Count(b, "m169(i:0,s:buf_CS_jh_hyjf08,"), strings.Count(b, "m169(i:1,s:buf_CS_jh_hyjf08,"); add != 4 || del != 4 {
+		t.Fatalf("目标 buff 应挂 4 次摘 4 次，实际挂 %d 摘 %d:\n%s", add, del, b)
+	}
+	if sp := flashSPLeft(f.a); sp != 46 {
+		t.Fatalf("怒气 = %d，期望 46（78 + 4×2 − 4×10）", sp)
+	}
+	f.a.combat.mu.Lock()
+	open := f.a.combat.channel != nil
+	f.a.combat.mu.Unlock()
+	if open {
+		t.Fatalf("休克后打不到目标，通道应收束")
+	}
+}

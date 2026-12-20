@@ -257,6 +257,8 @@ func (s *Server) npcThinkChain(f *npcFighter) {
 	sink.npcProp(f, "CurSkillTarget", entergen.ObjectValue(ident.objectID, ident.ownerID))
 	sink.add(entergen.LocationFrame(f.spawn.ObjectID, f.spawn.OwnerID,
 		float32(f.pos[0]), float32(f.pos[1]), float32(f.pos[2]), float32(f.pos[3])), nil, false)
+	// 受击者开了自动招架：举架簇排在 m20 之前（官服挑战包 143.494）；解锁后再补。
+	parryAt := len(sink.frames)
 	sink.pubCustom(20, sink.npcValue(f), entergen.CustomString(ref.action), sink.playerObject(),
 		entergen.CustomInt(0), entergen.CustomFloat32(0))
 	plan := s.skillHitPlan(ref.action, ref.def)
@@ -266,6 +268,7 @@ func (s *Server) npcThinkChain(f *npcFighter) {
 		s.after(plan.times[i], func() { s.npcResolveHit(f, seq, ref, plan, index) })
 	}
 	f.mu.Unlock()
+	s.autoParryRaiseInto(pl, sink, parryAt)
 	sink.flush()
 }
 
@@ -331,8 +334,14 @@ func (s *Server) npcResolveHit(f *npcFighter, seq int, ref npcSkillRef, plan hit
 	pl.parryMu.Unlock()
 
 	distance := math.Hypot(playerPos[0]-npcPos[0], playerPos[2]-npcPos[2])
+	// 招式类别的克制（skillclass.go；用户 2026-12-20 裁决）：NPC 的虚招命中举架的人＝破架（这一击不按招架掷，伤害照
+	// 实际算），NPC 的实招命中正在出虚招的人＝打断。受控行按 NPC 这一招的等级查（不是受击玩家的——它没学过就
+	// 一律成了 1 级）。破架的那一击＝虚招打举架的人、且破架行真在（命中控制表整体回退、受击者带霸体位时没有行，照旧按招架掷）。
+	at := hitBeat{index, len(plan.times)}
+	control, counter := s.classControl(s.controlAt(ref.def.ID, ref.def.Level, at, nil), ref.def, playerVictim(pl), parrying)
+	breakHit := parrying && ref.def.EffectType == skilldata.SkillEffectTypeFeint && controlBreaksParry(control)
 	// 攻方 = NPC、守方 = 玩家。
-	ctx := s.hitContext(f.combatProps(), props, plan.hurt, 1, distance, parrying)
+	ctx := s.hitContext(f.combatProps(), props, plan.hurt, 1, distance, parrying && !breakHit)
 	result := s.npcRoll(ref.def, ctx)
 	class := string(ref.def.Script)
 	if class == "" {
@@ -416,6 +425,7 @@ func (s *Server) npcResolveHit(f *npcFighter, seq int, ref npcSkillRef, plan hit
 		for _, p := range parriedFrames {
 			sink.priv(p.Name, p.Value)
 		}
+		s.parryParried(pl, sink) // 持架流失从头起算：架上有流失 buff 就摘（parryvalue.go）
 	}
 	if !result.Miss {
 		sink.pubCustom(24, sink.playerObject(), entergen.CustomInt(17), entergen.CustomInt(int32(result.Damage)),
@@ -428,9 +438,7 @@ func (s *Server) npcResolveHit(f *npcFighter, seq int, ref npcSkillRef, plan hit
 	// 格挡态时先把挂载簇发出去，保证官服帧序（挂 buf_CantParry → 摘 BuffInParry）；不在
 	// 格挡态就不必拆包。
 	if !result.Miss {
-		at := hitBeat{index, len(plan.times)}
-		// 受控行按 NPC 这一招的等级查（不是受击玩家的——它没学过就一律成了 1 级）。
-		if control := s.controlAt(ref.def.ID, ref.def.Level, at, nil); control != nil {
+		if control != nil {
 			breaks := controlBreaksParry(control)
 			s.applyHitControl(sink, playerVictim(pl), control, npcHandle(f), nil, npcPos, sink.npcValue(f), at, result.Parried)
 			pl.parryMu.Lock()
@@ -440,6 +448,9 @@ func (s *Server) npcResolveHit(f *npcFighter, seq int, ref npcSkillRef, plan hit
 				sink.flush()
 				s.setParrying(pl, false)
 			}
+		}
+		if counter { // 出招先松架（skill.go releaseParryOnCastLocked）：在出虚招的人不会招架住这一击
+			s.counterHit(sink, playerVictim(pl), npcHandle(f)) // NPC 的实招打断了玩家正在出的虚招（skillclass.go）
 		}
 	}
 	// 事件触发（bufftrigger.go）：受击玩家的 dodge / behit / parry（架招 buff 的格挡触发已在上面）。

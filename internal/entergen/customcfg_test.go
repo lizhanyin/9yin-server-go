@@ -6,6 +6,7 @@ package entergen
 import (
 	"bytes"
 	"encoding/binary"
+	"strings"
 	"testing"
 	"time"
 
@@ -63,6 +64,21 @@ func TestPlayerObjectConfigFramesSaved(t *testing.T) {
 	}
 	if bytes.Contains(frames[3], []byte("zs_default_01")) {
 		t.Fatal("starter resurrected over edited baseline")
+	}
+	// 475 ParryType：开了自动招架（2）才推；手动（0）不推——上面那 4 帧里就没有。
+	ctx.State.ParryType = 2
+	frames, err = PlayerObjectConfigFrames(ctx)
+	if err != nil || len(frames) != 5 {
+		t.Fatalf("parry type cluster: err=%v frames=%d", err, len(frames))
+	}
+	var parry []byte
+	for _, frame := range frames {
+		if frame[0] == 0x10 && binary.LittleEndian.Uint16(frame[12:]) == 475 {
+			parry = frame
+		}
+	}
+	if len(parry) != 18 || binary.LittleEndian.Uint32(parry[14:]) != 2 {
+		t.Fatalf("parry type frame: %x", parry)
 	}
 }
 
@@ -195,28 +211,61 @@ func TestCustomizingLeadsEntry(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(pre) < 2 || pre[0][0] != 0x1E || pre[1][0] != 0x0B {
-		t.Fatalf("entry segment must lead with 705 then 0x0B: ops=% x", opsOf(pre[:3]))
+	// 683 自动填充暗器开关排在 705 前（官服 更改快捷键 #79→#83、入门2 #4860→#4871），之后 0x0B。
+	if len(pre) < 3 || pre[0][0] != 0x1E || pre[1][0] != 0x1E || pre[2][0] != 0x0B {
+		t.Fatalf("entry segment must lead with 683, 705 then 0x0B: ops=% x", opsOf(pre[:3]))
 	}
-	msg, err := ParseCustomMessage(pre[0])
+	if msg, err := ParseCustomMessage(pre[0]); err != nil || msg.Values[0].Int32 != 683 || msg.Values[1].Int32 != 0 {
+		t.Fatalf("683 push mismatch (stored flag off → 0): err=%v values=%+v", err, msg.Values)
+	}
+	msg, err := ParseCustomMessage(pre[1])
 	if err != nil {
 		t.Fatalf("705 parse: %v", err)
 	}
 	if msg.Values[0].Int32 != 705 || msg.Values[1].Type != 6 || msg.Values[1].Text != string(saved) {
 		t.Fatalf("705 payload mismatch: %+v", msg.Values)
 	}
-	if countCustomizingPushes(pre) != 1 {
-		t.Fatalf("entry segment must carry exactly one 705, got %d", countCustomizingPushes(pre))
+	if countCustomPushes(pre, 683) != 1 || countCustomizingPushes(pre) != 1 {
+		t.Fatalf("entry segment must carry exactly one 683 and one 705, got %d / %d",
+			countCustomPushes(pre, 683), countCustomizingPushes(pre))
 	}
 	ready, err := ReadyFrames(ctx, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if countCustomizingPushes(ready) != 0 {
-		t.Fatal("ready segment must not re-push 705")
+	if countCustomPushes(ready, 683) != 0 || countCustomizingPushes(ready) != 0 {
+		t.Fatal("ready segment must not re-push 683 or 705")
 	}
 
-	// 无档：零帧，进场段仍以 0x0B 起头。
+	// 开关开着：683 推 1，位置不变。
+	ctx.State.AutoEquipShotWeapon = true
+	pre, err = PreReadyFrames(ctx, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if msg, err := ParseCustomMessage(pre[0]); err != nil || msg.Values[0].Int32 != 683 || msg.Values[1].Int32 != 1 {
+		t.Fatalf("683 push mismatch (stored flag on → 1): err=%v values=%+v", err, msg.Values)
+	}
+	if countCustomPushes(pre, 683) != 1 || !customPushIs(pre[1], 705) {
+		t.Fatalf("683 must stay ahead of 705: ops=% x", opsOf(pre[:2]))
+	}
+
+	// 老存档：开关字段还没有，但 705 串的 [33] auto_equip_shotweapon 已带勾（值 = 配置值 + 1 → 2）
+	// （官服 大号登陆：683 推 1、串 [33] = 2）：683 照推 1。
+	ctx.State.AutoEquipShotWeapon = false
+	ctx.State.Customizing = rolestate.BinaryString("\x01e\x01SAVED\xa1" + strings.Repeat("\x01", 24) + "\x02")
+	pre, err = PreReadyFrames(ctx, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if msg, err := ParseCustomMessage(pre[0]); err != nil || msg.Values[0].Int32 != 683 || msg.Values[1].Int32 != 1 || !customPushIs(pre[1], 705) {
+		t.Fatalf("683 must follow the config string [33] for old archives: err=%v values=%+v ops=% x", err, msg.Values, opsOf(pre[:2]))
+	}
+	if !CustomizingAutoFill(ctx.State.Customizing) || CustomizingAutoFill(ctx.State.Customizing[:33]) || CustomizingAutoFill("") {
+		t.Fatal("CustomizingAutoFill: [33] = 2 → on; truncated / empty → off")
+	}
+
+	// 无档且开关没开：零帧，进场段仍以 0x0B 起头。
 	bare := testContext(t)
 	if frame, err := CustomizingFrame(bare.State); err != nil || frame != nil {
 		t.Fatalf("empty archive must yield no frame: %v %v", frame, err)
@@ -225,21 +274,44 @@ func TestCustomizingLeadsEntry(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if preBare[0][0] != 0x0B || countCustomizingPushes(preBare) != 0 {
-		t.Fatalf("no archive: entry must start with 0x0B and carry no 705: % x", preBare[0][:4])
+	if preBare[0][0] != 0x0B || countCustomizingPushes(preBare) != 0 || countCustomPushes(preBare, 683) != 0 {
+		t.Fatalf("no archive: entry must start with 0x0B and carry no 683/705: % x", preBare[0][:4])
+	}
+
+	// 没档但开关开着：只发 683（推 1），仍在 0x0B 前。
+	bare.State.AutoEquipShotWeapon = true
+	preBare, err = PreReadyFrames(bare, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(preBare) < 2 || !customPushIs(preBare[0], 683) || preBare[1][0] != 0x0B || countCustomizingPushes(preBare) != 0 {
+		t.Fatalf("flag on without archive: entry must lead with 683 then 0x0B: ops=% x", opsOf(preBare[:2]))
+	}
+	if msg, err := ParseCustomMessage(preBare[0]); err != nil || msg.Values[1].Int32 != 1 {
+		t.Fatalf("683 push mismatch (flag on → 1): err=%v values=%+v", err, msg.Values)
 	}
 }
 
 // countCustomizingPushes 帧序里 S2C 705（0x1E，首值 int 705）的帧数。
 func countCustomizingPushes(frames [][]byte) int {
+	return countCustomPushes(frames, 705)
+}
+
+// countCustomPushes 帧序里某号 S2C 自定义消息（0x1E，首值 int id）的帧数。
+func countCustomPushes(frames [][]byte, id int32) int {
 	count := 0
 	for _, frame := range frames {
-		if len(frame) >= 8 && frame[0] == 0x1E && frame[3] == 2 &&
-			binary.LittleEndian.Uint32(frame[4:]) == 705 {
+		if customPushIs(frame, id) {
 			count++
 		}
 	}
 	return count
+}
+
+// customPushIs 是不是这号 S2C 自定义消息（0x1E 数值路由，首值 int id）。
+func customPushIs(frame []byte, id int32) bool {
+	return len(frame) >= 8 && frame[0] == 0x1E && frame[3] == 2 &&
+		int32(binary.LittleEndian.Uint32(frame[4:])) == id
 }
 
 func opsOf(frames [][]byte) []byte {

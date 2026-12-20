@@ -1,22 +1,17 @@
 package fssoloworld
 
-// companionteam.go 江湖伙伴的队伍面（参考服 cmd/protocol-probe/team_session.go 的口径）：
+// companionteam.go 江湖伙伴的队伍面（参考服 cmd/protocol-probe/team_session.go 的口径；帧形
+// 按官服双开包的「后来者入队」，走 team.go teamJoinPush）：
 //
-//	445 邀请   [445, 宽串 名字]：名字与伙伴档案完全相等、且伙伴就在邀请人这个场景 → 没队先
-//	           建队（team.go 的官服单人建队簇）→ 伙伴立即入队，没有确认弹窗（参考服口径；
-//	           官服真人邀请是 S2C 29 弹窗＋101 应答）。同图进队不自动跟随。
-//	入队帧     team_rec 行 1（13 列：名 / 场景 / 队内位序 1）→ m395 [0,名,X,Z,HP%,MP%,SP%,buff]
-//	           → TeamMemberCount=2
-//	队伍状态   在队期间每秒比对两名成员的（坐标 / 血蓝 / buff），变了的发 m396 [2,名,(列,值)…]
-//	311 踢出   [311, 宽串 名字]：名字是伙伴 → 离队、队保留：行删（0x12 行 1）→ m396 [3,名] →
-//	           TeamMemberCount=1。伙伴留在原地。gm companion home 同一条离队簇，再回回程点。
+//	445 邀请   [445, 宽串 名字]：名字与伙伴档案完全相等（team.go 分来的）、且伙伴就在邀请人
+//	           这个场景 → 没队先建队（team.go 的建队簇）→ 伙伴立即入队占末行，没有确认弹窗
+//	           （官服真人邀请是 m29 弹窗＋m101 应答）。同图进队不自动跟随。
+//	311 踢出   [311, 宽串 名字]：队长发、名字是伙伴 → 离队、队保留（m396 [3] → 行删 → 人数）。
+//	           伙伴留在原地。gm companion home 同一条离队簇，再回回程点。
 //	312 / 444  整队清（team.go）；伙伴回回程点。
 //	带队换图   队长切图：伙伴搬过去落在身后并开始跟随（参考服：跟随只从这里或 GM 开始），
-//	           队伍保留，新场景重入时行 0 ＋行 1 重推。
-//	下线       队自散（team.go），伙伴回回程点。
-//
-// 官服只有单人队的样本：多一行、m395 带状态、m396 的 3（删）都没有官服帧，形态按本仓单人
-// 样例外推（参考服用「删光重发」的事务形，本仓按行号增量）。
+//	           队伍保留，新场景重入时整份队伍态重推（team.go teamReentryPush）。
+//	下线 / 转让 队长下线队里没别人＝队自散，伙伴回回程点；队里还有别人则队链接跟到新队长。
 
 import (
 	"fmt"
@@ -48,15 +43,11 @@ func companionStatusValues(c *companionEntity) (x, z float32, hp, mp int, sp flo
 	return float32(c.pos[0]), float32(c.pos[2]), c.hpPct(), c.mpPct(), 0, ""
 }
 
-// companionInvite C2S 445：只认伙伴的名字（真人多人队没做）。名字与档案完全相等、伙伴就在
-// 这个场景、没被别的队占着 → 没队先建队（team.go 的官服单人建队簇）→ 伙伴挂进队里（独占）。
-func (s *Server) companionInvite(pl *Player, name string) {
+// companionInvite C2S 445，名字已对上伙伴：伙伴就在这个场景、没被别的队占着 → 没队先建队
+// （team.go 的建队簇）→ 伙伴挂进队里（独占）占末行。
+func (s *Server) companionInvite(pl *Player) {
 	c := s.companionOf()
-	if c == nil || name != c.profile.Name {
-		s.trace("team invite reject: %q 不是江湖伙伴（真人多人队没做）client=%d", name, pl.Conn1)
-		return
-	}
-	if !c.inScene(playerScene(pl)) {
+	if c == nil || !c.inScene(playerScene(pl)) {
 		s.trace("team invite reject: 伙伴不在 client=%d 的场景里", pl.Conn1)
 		return
 	}
@@ -65,102 +56,38 @@ func (s *Server) companionInvite(pl *Player, name string) {
 		s.trace("companion: 已在 %s 的队里，不进 %s 的队", c.team.Name, pl.Name)
 		return
 	}
-	if pl.team == nil {
-		s.teamCreate(pl)
-	} else if pl.team.companion {
+	t := pl.team
+	if t != nil && t.captain != pl {
+		s.teamTip(pl, 2, "7304") // 只有队长，才能发出邀请他人加入队伍
+		return
+	}
+	if t == nil {
+		t = s.teamNew(pl)
+		s.teamFormPush(t, pl)
+	} else if t.companion {
 		return // 已在这支队里：重复 445 不重推
 	}
-	pl.team.companion, c.team = true, pl
+	t.companion, c.team = true, pl
+	t.sent = append(t.sent, entergen.TeamStatus{})
 	s.companionKick(c)
-	s.companionPushRow(pl)
-	id := pl.wireIdent()
-	if frame, err := entergen.TeamMemberCountFrame(id.objectID, id.ownerID, 2); err == nil {
-		s.sendToClient(pl, frame)
-	}
-	s.trace("companion: %s 入队 team=%d client=%d", c.profile.Name, pl.team.id, pl.Conn1)
+	s.teamJoinPush(t, len(t.members))
+	s.trace("companion: %s 入队 team=%d client=%d", c.profile.Name, t.id, pl.Conn1)
 }
 
-// companionPushRow 伙伴的 team_rec 行 1 ＋ m395（当前状态），并把两名成员此刻的状态记成
-// 已发（建队簇 / 属性块刚带过队长的、这里的 m395 刚带过伙伴的）——不记的话下一拍会原样
-// 再推一遍 m396。入队与切图重入（team.go teamReentryPush：行 0 与属性块推完之后）共用。
-func (s *Server) companionPushRow(pl *Player) {
-	c := s.companion
-	if c == nil {
-		return
-	}
-	id := pl.wireIdent()
-	if frame, err := entergen.TeamRecMemberRowFrame(id.objectID, id.ownerID, c.profile.Name, pl.roleState.Scene); err == nil {
-		s.sendToClient(pl, frame)
-	} else {
-		s.trace("companion: team_rec 行编码失败: %v", err)
-	}
-	x, z, hp, mp, sp, buffs := companionStatusValues(c)
-	if frame, err := entergen.TeamJoinStatusFrame(c.profile.Name, x, z, hp, mp, sp, buffs); err == nil {
-		s.sendToClient(pl, frame)
-	} else {
-		s.trace("companion: m395 编码失败: %v", err)
-	}
-	// 记的是同一组值的 m396 形（下一拍比对的就是它）。
-	if frame, err := entergen.TeamStatusFrame(c.profile.Name, x, z, hp, mp, sp, buffs); err == nil {
-		c.sent[c.profile.Name] = string(frame)
-	}
-	if frame, err := s.teamStatusFrame(pl); err == nil {
-		c.sent[pl.Name] = string(frame)
-	}
-}
-
-// companionTeamTick 在队时每秒一拍：两名成员的（坐标 / 血蓝 / buff）变了才给队长发 m396。
-func (s *Server) companionTeamTick(c *companionEntity) {
-	pl := c.team
-	if pl == nil || pl.State != PlOnline || pl.team == nil || !pl.team.companion {
-		return
-	}
-	if frame, err := s.teamStatusFrame(pl); err == nil {
-		s.companionSendChanged(c, pl, pl.Name, frame)
-	}
-	x, z, hp, mp, sp, buffs := companionStatusValues(c)
-	if frame, err := entergen.TeamStatusFrame(c.profile.Name, x, z, hp, mp, sp, buffs); err == nil {
-		s.companionSendChanged(c, pl, c.profile.Name, frame)
-	}
-}
-
-// companionSendChanged 同一名成员的状态帧与上次发出的逐字节相同就不发。
-func (s *Server) companionSendChanged(c *companionEntity, pl *Player, name string, frame []byte) {
-	if digest := string(frame); c.sent[name] != digest {
-		c.sent[name] = digest
-		s.sendToClient(pl, frame)
-	}
-}
-
-// companionKickOut C2S 311：只认队里的伙伴。
-func (s *Server) companionKickOut(pl *Player, name string) {
-	c := s.companion
-	if c == nil || pl.team == nil || !pl.team.companion || name != c.profile.Name {
-		s.trace("team kickout reject: %q 不是队里的江湖伙伴 client=%d", name, pl.Conn1)
-		return
-	}
-	s.companionDetach(pl)
-}
-
-// companionDetach 伙伴离队、队保留（311 与「回回程点」共用）：行删（0x12 行 1）→ m396
-// [3,名] → TeamMemberCount=1，队标摘掉。队没了的那两条路（teamDissolve /
-// teamDropOnDisconnect）不走这里——它们有自己的收尾簇，只摘链接（companionReleaseTeam）。
+// companionDetach 伙伴离队、队保留（311 与「回回程点」共用）：行删 → m396 [3, 名] → 人数，队标
+// 摘掉。队没了的那条路（teamDestroy）不走这里——它只摘链接（companionReleaseTeam）。
 // 是它带着走的就停跟随（参考服 RemoveCompanion 删巡游）；跟着队换过图的送回回程点，
 // 不撂在别人的图里（之后别处的 445 请不到它）。
 func (s *Server) companionDetach(pl *Player) {
-	c := s.companion
-	pl.team.companion, c.team = false, nil
-	delete(c.sent, pl.Name)
-	delete(c.sent, c.profile.Name)
-	id := pl.wireIdent()
-	s.sendToClient(pl, entergen.TeamRecDelRowFrame(id.objectID, id.ownerID, 1))
-	if frame, err := entergen.TeamMemberLeaveFrame(c.profile.Name); err == nil {
-		s.sendToClient(pl, frame)
+	c, t := s.companion, pl.team
+	if c == nil || t == nil || !t.companion {
+		return
 	}
-	if frame, err := entergen.TeamMemberCountFrame(id.objectID, id.ownerID, 1); err == nil {
-		s.sendToClient(pl, frame)
-	}
-	s.trace("companion: %s 离队 team=%d client=%d", c.profile.Name, pl.team.id, pl.Conn1)
+	last := t.rows() - 1
+	t.companion, c.team = false, nil
+	t.sent = t.sent[:last]
+	s.teamRowDrop(t, last, last, c.profile.Name)
+	s.trace("companion: %s 离队 team=%d client=%d", c.profile.Name, t.id, pl.Conn1)
 	if c.leader != pl {
 		return
 	}
@@ -171,7 +98,7 @@ func (s *Server) companionDetach(pl *Player) {
 }
 
 // companionFollowCaptain 带队换图：伙伴在 pl 的队里 → 搬到 pl 现在的场景、落在身后、开始
-// 跟随。切图重入的 teamReentryPush 先调它，再推行 0 / 行 1。
+// 跟随。切图重入的 teamReentryPush 先调它，再推整份队伍态。
 func (s *Server) companionFollowCaptain(pl *Player) {
 	c := s.companionOf()
 	if c == nil || c.team != pl {
@@ -194,8 +121,6 @@ func (s *Server) companionReleaseTeam(pl *Player) {
 		return
 	}
 	c.team = nil
-	delete(c.sent, pl.Name)
-	delete(c.sent, c.profile.Name)
 	s.companionSendHome(c)
 }
 

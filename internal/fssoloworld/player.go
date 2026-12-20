@@ -133,6 +133,9 @@ type Player struct {
 	// taskSpawnFlushSink 击杀簇里刷怪对账已经排进了哪个任务帧汇的收尾（taskspawn.go；
 	// taskMu 保护）：同一个汇只排一次。
 	taskSpawnFlushSink *frameSink
+	// taskProps 任务脚本步的场景物件（taskprop.go；步骤域行号 → 对象号，nil＝没有。只在
+	// 事件循环上碰，taskMu 保护）：燃烧的房子这类「任务没交就一直在」的物件，不跟当前步走。
+	taskProps map[int]uint32
 	// guidePending 新手引导待选态（guide.go；taskMu 保护）：身在新手副本、
 	// 引导阶段未定且引导链未开始——已锁输入，等客户端 m972 点选（或兜底
 	// 计时到期）。
@@ -164,11 +167,16 @@ type Player struct {
 	//（按键意图回执位）已置 1 未清——举架簇末帧、可移动招施放中的按压
 	// 应答（sendManualParryAckDuringCast）置；松架簇末帧、施放中的松开
 	// 单帧清（挑战包 tjj07：457.704 置、465.220 举架簇没重发）。
+	// autoParry=这一次举架是服务端自动举的（自动招架，autoparry.go）：举架 / 松架簇都
+	// 不带 InManualParry（官服队伍包 B 线 2910.581 / 2981.132）。parryConsume=持架
+	// 流失 buff 的簿记（parryvalue.go）。
 	parryMu        sync.Mutex
 	parryBaseline  int64
 	parrying       bool
 	parrySlot      int
 	manualParryAck bool
+	autoParry      bool
+	parryConsume   parryConsume
 	// combat 技能/冷却会话态（skill.go；连接生命周期，不落库）：冷却表
 	// 行镜像、进行中技能、MP、冲锋暂存。
 	combat combatState
@@ -265,9 +273,10 @@ type Player struct {
 	// cloneFlow 进本读条在途（cloneentry.go；官服 m25 → 3 秒 → m26 → 切图）。
 	// nil＝没有进行中的读条；断线摘除（到点的 AfterFunc 校验不过即空转）。
 	cloneFlow *cloneFlowState
-	// team 所在队伍（team.go；单人自成一队，nil＝不在队里）。只在事件循环上
-	// 读写；断线静默清队。
-	team *gameTeam
+	// team 所在队伍（team.go；nil＝不在队里）。只在事件循环上读写；下线即离队。
+	// teamPos / teamWork 本人在 team_rec 行上的位序 c3 / 职位 c4（m308 改；入队时给）。
+	team              *gameTeam
+	teamPos, teamWork byte
 	// bot AI 玩家标记（botlogin.go；nil＝真人）：没有连接、但完整登录了的
 	// 机器人。出口（sendToClient 分流）、存档（sendRoleSave 永不落库）、
 	// 名额计数（CountBy / CountActive 不计）、下线簿记（不登记离线化身）都按

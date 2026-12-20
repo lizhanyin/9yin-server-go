@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--内功 / 招式事件触发·几率词配置（数据根 ini\Skill\Buff_Trigger_Chance.xml）。
+
+    描述里只写了几率词、没给数值的行（「有几率提高…」「大概率摔倒」「极大概率免疫」），按档取这里的百分比，
+    生成器（tools/datagen bufftrigger）写进产物的 Chance 列；改了这里要重跑生成器。
+
+    2026-12-20 用户定的起步值：有概率 10%、大概率 50%、极大概率 70%；官服数值查到后在这里改。
+
+    Grade  档名（解析器 internal/skilldesc 按词分档——
+           有概率＝有几率 / 有可能 / 几率 / 概率 / 机会；大概率＝大概率 / 很大的几率 / 较大几率 / 很有可能；
+           极大概率＝极大概率 / 极有可能 / 非常有可能；极低概率＝极低概率 / 极低的几率）
+           「极低概率」没有起步值：这里不写这一档，描述里这么写的行关着（原因「几率档配置表里没有这一档」）；
+           要开就加一行 <Property Grade="极低概率" Chance="…"/>（招式描述里有 28 处，状态描述里另有）。
+    Chance 百分比（1–100）
+
+    <Property Grade="有概率" Chance="10"/>
+    <Property Grade="大概率" Chance="50"/>
+    <Property Grade="极大概率" Chance="70"/>
+-->
+<Object>
+  <Property Grade="有概率" Chance="10"/>
+  <Property Grade="大概率" Chance="50"/>
+  <Property Grade="极大概率" Chance="70"/>
+</Object>

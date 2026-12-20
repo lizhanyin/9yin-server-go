@@ -147,6 +147,9 @@ func (s *Server) neiGongChangedEvents(pl *Player, learned []string) {
 	s.condChanged(pl, condNeiGongSources...) // 内功层数类的条件（如「坐忘功 2 层」才能交）
 	synced := pl.jingMai.points              // 变化前已同步的点数（jingMaiOnNeiGongChanged 才改它）
 	s.jingMaiOnNeiGongChanged(pl)
+	if len(learned) > 0 {
+		s.guideEnsureMeridians(pl, "学会第一门内功") // 学会第一门内功开通十四脉（guidestep.go；官服 #8157..#8350）
+	}
 	s.syncPowerLevel(pl)
 	s.neiGongEvents(pl, learned, synced)
 }

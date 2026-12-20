@@ -4,9 +4,12 @@ package npcfeed
 // ../../testdata 命中）+ 帧配方/闸门单测。
 
 import (
+	"bytes"
 	"encoding/binary"
+	"math"
 	"strings"
 	"testing"
+	"unicode/utf16"
 
 	"github.com/lizhanyin/9yin-server-go/internal/clientdata"
 )
@@ -448,5 +451,123 @@ func TestFrame0x28V3Dialect(t *testing.T) {
 		if _, ok := fields[name]; ok {
 			t.Errorf("#1 带武器形不应有 %s（官方 #1 样本无此行）", name)
 		}
+	}
+}
+
+// names0x28 0x28 mode=0x46 帧里值对的属性名（按帧内顺序）。
+func names0x28(t *testing.T, frame []byte) []string {
+	t.Helper()
+	body := frame[10:]
+	count := int(binary.LittleEndian.Uint16(body[60:62]))
+	var names []string
+	off := 62
+	for i := 0; i < count; i++ {
+		entry, ok := clientdata.PropertyByIndex(int(binary.LittleEndian.Uint16(body[off:])))
+		if !ok {
+			t.Fatalf("值对 %d 索引不在官方表", i)
+		}
+		off += 2
+		switch entry.Type {
+		case clientdata.WireByte:
+			off++
+		case clientdata.WireWord:
+			off += 2
+		case clientdata.WireInt32, clientdata.WireFloat32:
+			off += 4
+		case clientdata.WireInt64, clientdata.WireObject:
+			off += 8
+		case clientdata.WireString, clientdata.WireWideString:
+			off += 4 + int(binary.LittleEndian.Uint32(body[off:]))
+		}
+		names = append(names, entry.Name)
+	}
+	return names
+}
+
+// TestFrame0x28SummonBlock 召唤物建档帧的附加段（Summon）：主人两行按官服魅影分身建档帧的
+// 序插在原有行之间，出生比值取 Summon 给的；普通对象不带这几行、比值仍是 100。
+func TestFrame0x28SummonBlock(t *testing.T) {
+	// before：帧里 a 排在 b 前面。
+	before := func(names []string, a, b string) bool {
+		ia, ib := -1, -1
+		for i, n := range names {
+			switch n {
+			case a:
+				ia = i
+			case b:
+				ib = i
+			}
+		}
+		if ia < 0 || ib < 0 {
+			t.Fatalf("帧里缺 %s / %s：%v", a, b, names)
+		}
+		return ia < ib
+	}
+	summoned := Spawn{
+		ObjectID: ObjectIDAt(4), OwnerID: OwnerIDOf(ObjectIDAt(4)),
+		X: 101, Y: 5, Z: 200, Orient: 0,
+		ConfigID: "NPC_myjf",
+		Template: map[string]string{"ID": "NPC_myjf", "Resource": `npc\worldnpc1183`, "NpcType": "305",
+			"WeaponName": "s_r_225", "WeaponMode": "hand1_1", "Force": "1"},
+		Combat: &CombatRow{ID: "141", Attrs: map[string]string{"ID": "141", "Level": "8"}},
+		Summon: &SummonInfo{Master: "甲乙丙", MasterObjectID: 0x0E000201, MasterOwnerID: 0x2001,
+			HPRatio: 52, ParryRatio: 59, HitHPRatio: 51},
+	}
+	frame := summoned.Frame0x28()
+	// 官服序：ActionSpeed → Master → MasterObj → Level；WeaponMode → SummonPlayer → SelfForceID。
+	names := names0x28(t, frame)
+	if !(before(names, "ActionSpeed", "Master") && before(names, "Master", "MasterObj") && before(names, "MasterObj", "Level")) {
+		t.Errorf("主人两行应夹在 ActionSpeed 与 Level 之间：%v", names)
+	}
+	if !(before(names, "WeaponMode", "SummonPlayer") && before(names, "SummonPlayer", "SelfForceID")) {
+		t.Errorf("SummonPlayer 应在 WeaponMode 与 SelfForceID 之间：%v", names)
+	}
+	fields := decode0x28Fields(t, frame)
+	var wantMaster []byte
+	for _, unit := range utf16.Encode([]rune("甲乙丙")) {
+		wantMaster = binary.LittleEndian.AppendUint16(wantMaster, unit)
+	}
+	wantMaster = binary.LittleEndian.AppendUint16(wantMaster, 0)
+	if !bytes.Equal(fields["Master"], wantMaster) {
+		t.Errorf("Master = %x, want 宽串「甲乙丙」", fields["Master"])
+	}
+	for _, name := range []string{"MasterObj", "SummonPlayer"} {
+		v := fields[name]
+		if len(v) != 8 || binary.LittleEndian.Uint32(v) != 0x0E000201 || binary.LittleEndian.Uint32(v[4:]) != 0x2001 {
+			t.Errorf("%s = %x, want 对象 0E000201/2001", name, v)
+		}
+	}
+	if len(fields["Photo"]) == 0 {
+		t.Error("召唤物带武器也应有 Photo 行（官服魅影分身建档帧）；带武器形本不发")
+	}
+	// 召唤物不带碰撞体（官服帧没有 CollideRadius；它落在目标身上）；普通对象仍是基线 0.905。
+	if got := math.Float32frombits(binary.LittleEndian.Uint32(fields["CollideRadius"])); got != 0 {
+		t.Errorf("召唤物 CollideRadius = %v, want 0", got)
+	}
+	if len(fields["Level"]) != 1 || fields["Level"][0] != 8 { // Level 线型是 byte
+		t.Errorf("Level = %x, want 8（战斗行覆写＝主招层数）", fields["Level"])
+	}
+	for name, want := range map[string]uint32{"HPRatio": 52, "ParryRatio": 59, "HitHPRatio": 51} {
+		if got := binary.LittleEndian.Uint32(fields[name]); got != want {
+			t.Errorf("%s = %d, want %d", name, got, want)
+		}
+	}
+
+	// 普通对象：没有主人三行与 Photo（带武器形），比值 100。
+	plain := summoned
+	plain.Summon = nil
+	fields = decode0x28Fields(t, plain.Frame0x28())
+	for _, name := range []string{"Master", "MasterObj", "SummonPlayer", "Photo"} {
+		if _, ok := fields[name]; ok {
+			t.Errorf("普通对象不应有 %s", name)
+		}
+	}
+	for _, name := range []string{"HPRatio", "ParryRatio", "HitHPRatio"} {
+		if got := binary.LittleEndian.Uint32(fields[name]); got != 100 {
+			t.Errorf("普通对象 %s = %d, want 100", name, got)
+		}
+	}
+	if got := math.Float32frombits(binary.LittleEndian.Uint32(fields["CollideRadius"])); got != 0.905 {
+		t.Errorf("普通对象 CollideRadius = %v, want 0.905（召唤物才不带碰撞体）", got)
 	}
 }

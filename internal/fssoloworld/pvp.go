@@ -36,22 +36,27 @@ package fssoloworld
 //          （skill.go combatTick / sitcross.go）。
 // 重伤    血打空：m24 17 → LogicState=121 → State="hurt_spitout" → m1 [2,30222|30220,目标名]
 //          → m18 → m205；本人另收 CantAttack=1，淤血线＝上限一半（0x2D：HitHPRatio=50）。
-//          3 秒后受击状态清空、怒气归零，人仍是重伤（B 线 3115.148 重伤 → 3118.219 State=""
-//          → 3118.315 SP=0；injuryLingerEnd）。
-// 休克    重伤后再中一招，没有 m24 17：m1 [2,30203|30207,目标名] → m24[攻方,15,1] →
-//          [江湖阅历 / 戕屠值提示] → 攻方关系行删 → 攻方还击关系表里他的那一行删 →
-//          m24[受击者,29,攻方,受击者名,攻方名] → LogicState=120 → m18 → m205；本人另收 Dead=1、
-//          CantAttack=0、血 / 蓝 / 怒归零、淤血线 0，buff 清空（官服 3131.832 rec114 → rec115）。
-//          休克的人再挨打什么都不发生（hurtPlayerLocked 兜底）。
+//          3 秒后受击状态清空，人仍是重伤（本人线路 复活.pcapng 262.531 State=""；injuryLingerEnd）。
+// 重伤中挨打 不掉血、不直接休克：伤害转成内力流失 MPRatio〔比值变时〕→ MP → m24[受击者,19,伤害]
+//          （复活.pcapng：弱号 4–8、强号 103–133，与它们站着时的掉血同量级），受击 SP+1。
+// 休克    内力流到 0（挨打流尽 or 每秒流失；relive.go）：攻方线 m1 [2,30203|30207,目标名] →
+//          m24[攻方,15,1] → [江湖阅历 / 戕屠值提示] → 攻方关系行删 → 攻方还击关系表里他的那一行删；
+//          受击者本人线〔流失帧〕→ SP=0 → Dead=1 → CantAttack=0 → 关系行删 → 清 buff（m169 1 …）
+//          → m24[受击者,29,攻方,受击者名,攻方名] → HitHPRatio=0 → HitHP=0 → LogicState=120
+//          （复活.pcapng 271.828）；攻方线 … → m24 29 → 受击者 LogicState=120 → m18（队伍.pcapng
+//          3131.832）。m18 只给对端（本人线路 175 次 m24 17、0 条 m18）。休克的人再挨打什么都
+//          不发生（hurtPlayerLocked 兜底）。
 // 脱战    最后一次活动 10s 关系行全删，再 2s 进警戒态（10.04s / 12.0～13.1s）；击杀后攻方 3s
 //          进警戒态（combatcore.go playerCalm），倒着的人不进。
-// 起身    gm relive（AI 玩家也可以）/ 机器人休克 30s 后自动：关系行删、血 / 淤血线 / 蓝回满、
-//          Dead=0、CantAttack=0、State=""、LogicState=0、战意 / 怒归零；还击关系表留着
-//          （起身后 120s 内还手仍是正当防卫）。
+// 重伤之后 内力每秒流失 1%（本人线路 复活.pcapng 260.524 起约每秒一拍，每拍〔MPRatio → MP →
+//          m24 19〕）、可被别人救治、本人可疗伤；流失到 0 休克。C2S 289 / 290（救治 / 呼救 /
+//          回城 / 原地 / 痊愈 / 就近）与起身帧都在 relive.go——帧依据、客户端的窗口与条件、
+//          数据表和没有样本的那部分见那份文件头。
 //
 // 没有官服样本、按保守缺省做的（待裁决，进度 §129）：正当防卫时效（只观测到 ≥102s，取 120s）、
-// 起身帧、受击方自己线路上的重伤 / 休克 帧（倒地那条线在 3058s 后没有内容）、还击关系表
-// 是否随倒地清空（这里不清，倒地期间挨的不正当的打也照记）、新手保护目标的拒绝帧形（8551）、
+// 每秒流失流尽的休克有没有 m24 29（复活.pcapng 三次都是挨打流尽）、重伤 3 秒内就休克的受击
+// 状态（起身簇里补 State=""）、还击关系表是否随倒地清空（这里不清，倒地期间挨的不正当的
+// 打也照记）、新手保护目标的拒绝帧形（8551）、
 // 和平模式下范围技照放、戕屠值 / 江湖阅历落账（官服另有 TotalGroupKarmaValue 两帧与
 // GroupKarmaRec / KarmaExpRec / rec_acquaint 的格写，这里只发两条提示）、杀气、范围技人数
 // 上限在玩家与 NPC 之间怎么分（先紧着玩家）与玩家之间超上限时先打谁（先近后远）、倒地的人
@@ -69,9 +74,7 @@ package fssoloworld
 // 对象值，带的就是服务端对象键：A 点 B 的 tjj01 是 obj(03077e6e/00cc1128)）；要看原始字节
 // 用 tmp/pvp/c2sraw.py。
 import (
-	"fmt"
 	"math"
-	"net"
 	"sort"
 	"time"
 
@@ -276,15 +279,20 @@ func hitRoom(def skilldata.Definition, players int) int {
 
 // skillPlayerTargets 本击可结算的玩家目标（pvp.go）：单体技取 m211 目标；范围技以玩家当前位
 // 为中心按作用范围包索同场景的别的玩家，先近后远，上限 HitCount（超上限时的次序没有官服
-// 样本）。过不了攻击门的、已休克的都不算（重伤的照打：重伤后再中一招是休克）。
+// 样本）。过不了攻击门的、已休克的、救治中的都不算（重伤的照打：重伤后再中一招是休克）。
 func (s *Server) skillPlayerTargets(pl *Player, def skilldata.Definition, cast skillCast) []*Player {
+	return s.skillPlayerTargetsAt(pl, def, cast, pl.roleState.Position)
+}
+
+// skillPlayerTargetsAt 同 skillPlayerTargets；范围技以 origin 为圆心（技能召唤物站在别处出招，
+// summon.go）。
+func (s *Server) skillPlayerTargetsAt(pl *Player, def skilldata.Definition, cast skillCast, origin [4]float64) []*Player {
 	pl.npcMu.Lock()
 	scene := pl.npcScene
 	pl.npcMu.Unlock()
 	if scene == "" {
 		return nil
 	}
-	origin := pl.roleState.Position
 	type nearby struct {
 		pl   *Player
 		dist float64
@@ -297,7 +305,7 @@ func (s *Server) skillPlayerTargets(pl *Player, def skilldata.Definition, cast s
 		other.npcMu.Lock()
 		same := other.npcScene == scene
 		other.npcMu.Unlock()
-		if !same || playerDownState(other) == logicDied || len(s.pvpAttackTips(pl, other)) > 0 {
+		if !same || playerDownState(other) == logicDied || playerCureBy(other) != nil || len(s.pvpAttackTips(pl, other)) > 0 {
 			continue
 		}
 		pos := other.roleState.Position
@@ -326,8 +334,8 @@ func (s *Server) skillPlayerTargets(pl *Player, def skilldata.Definition, cast s
 // 与倒地后的态（0 没倒 / logicInjury 重伤 / logicDied 休克）。
 //
 //	重伤  血打空 → 0 血、淤血线＝上限一半（官服 0x2D：HPRatio=0、HitHPRatio=50）；
-//	休克  重伤后再中一招 → 不掉血，淤血线 0（HitHPRatio=0）；休克的人再挨打什么都不发生
-//	      （回 0, 0；范围技的结算入口本就不选他，skillPlayerTargets，这里是兜底）；
+//	休克  休克的人再挨打什么都不发生（回 0, 0；范围技的结算入口本就不选他，skillPlayerTargets，
+//	      这里是兜底）；重伤中挨打不掉血、不在这里休克（伤害转内力流失见 damageVictim）；
 //	淤血  淤血线下移 ⌊实际掉的血 / 2⌋，不低于 0。
 func hurtPlayerLocked(live *playerLive, damage int) (lost, down int) {
 	if live.down == logicDied {
@@ -336,8 +344,7 @@ func hurtPlayerLocked(live *playerLive, damage int) (lost, down int) {
 	lost = min(max(damage, 0), live.hp)
 	live.hp -= lost
 	if live.down == logicInjury {
-		live.down, live.hitHP = logicDied, 0
-		return 0, logicDied
+		return 0, 0
 	}
 	live.hitHP = max(live.hitHP-lost/2, 0)
 	if live.hp <= 0 {
@@ -412,11 +419,26 @@ func (s *Server) damageVictim(victim *Player, vst *combatState, attacker uint64,
 	gainRageLocked(vst, rage, vpriv)
 	before, hpBefore := vst.live.hitHP, vst.live.hp
 	lost, fell = hurtPlayerLocked(&vst.live, dealt)
+	if vst.live.down == logicInjury && fell == 0 {
+		// 本击之前就重伤：伤害转成内力流失（官服 复活.pcapng 267.941 / 338.621：m24 19 的数额就是
+		// 这一击的伤害，不按剩余内力截断），流尽即休克。
+		for _, frame := range drainInjuryMP(victim, vst, dealt) {
+			sink.playerPrivate(victim, frame, nil)
+		}
+		if vst.mp == 0 {
+			fell, vst.live.down, vst.live.hitHP = logicDied, logicDied, 0
+		}
+	}
 	if fell != 0 {
 		// 倒地即战斗会话收束：脱战计时作废（倒着的人不该再进警戒态）；关系行留到起身时删。
-		// 重伤的受击状态（State=hurt_spitout）由 injuryLingerEnd 到点清掉。
-		vst.live.logic, vst.live.downSeq, vst.live.hurtShown = fell, vst.live.downSeq+1, fell == logicInjury
+		// 重伤的受击状态（State=hurt_spitout）由 injuryLingerEnd 到点清掉；重伤的起点记下
+		//（救治的有效期从它算，relive.go）。
+		vst.live.logic, vst.live.downSeq = fell, vst.live.downSeq+1
 		vst.live.fightAt, vst.calmAt = time.Time{}, time.Time{}
+		if fell == logicInjury {
+			// 受击状态的标记休克时不清：3 秒内就休克的，起身簇里补 State=""（relive.go revivePlayer）。
+			vst.live.hurtShown, vst.live.downAt = true, combatNow()
+		}
 	}
 	if vst.live.hp != hpBefore {
 		if r, ok := vst.live.hpRatioChange(); ok {
@@ -478,15 +500,16 @@ func downStateText(down int, hurtShown bool) string {
 	return ""
 }
 
-// injuryLingerEnd 重伤满 pvpInjuryLinger：受击状态清空、怒气归零，人仍是重伤（官服 B 线
-// 3115.148 击成重伤 → 3118.219 State="" → 3118.315 SP=0）。期间休克 / 起身（倒地序号
-// 变了）就什么都不做。本人线路上的帧没有官服样本，按对端收到的那两帧发。
+// injuryLingerEnd 重伤满 pvpInjuryLinger：受击状态清空，人仍是重伤（官服本人线路 复活.pcapng
+// 262.531 / 314.612：State=""、CantMove 2→1，怒不归零——重伤中挨打还在 +1；队伍包 B 线的
+// 3118.315 SP=0 与此不符，按本人线路的两次）。期间休克 / 起身（倒地序号变了）就什么都不做。
 func (s *Server) injuryLingerEnd(victim *Player, seq int) {
-	if playerDownState(victim) != logicInjury || playerDownSeq(victim) != seq || victim.State != PlOnline {
+	if victim.State != PlOnline {
 		return
 	}
 	vst := &victim.combat
 	vst.mu.Lock()
+	// 倒地态、倒地序号、受击状态标记都在这一把锁里核。
 	if vst.live.down != logicInjury || vst.live.downSeq != seq || !vst.live.hurtShown {
 		vst.mu.Unlock()
 		return
@@ -494,35 +517,26 @@ func (s *Server) injuryLingerEnd(victim *Player, seq int) {
 	vst.live.hurtShown = false
 	b := newFrameBuilder(victim)
 	b.prop("State", entergen.StringValue(""))
-	frames := b.frames
-	if vst.live.sp != 0 {
-		vst.live.sp = 0
-		sp := newFrameBuilder(victim)
-		sp.prop("SP", entergen.Int32Value(0))
-		frames = append(frames, sp.frames...)
-	}
 	vst.mu.Unlock()
-	s.sendFrames(victim, frames)
+	s.sendFrames(victim, b.frames)
 	s.vitalsMirror(victim, nil)
 }
 
 // hitPlayer 对一个玩家结算一击，返回这一击算不算有效（闪避 / 招架 / 命中都算：施放继续、
-// 进 m205）。帧序见文件头；帧直接进主汇（sink 的 audience＝攻方），玩家目标因此排在
+// 进 m205）；第二个返回值＝有没有落到人身上（闪避不是）。帧序见文件头；帧直接进主汇（sink 的 audience＝攻方），玩家目标因此排在
 // NPC 目标之前。after 收「帧汇冲掉之后才能做的事」（松架 / 摘 buff / 自动起身），由调用方
 // 在 flush 之后依序执行。stagger＝本拍的受击动作由服务端下发（combatreact.go）；
 // control / at＝这一击命中的受控行与它在招里的位置（control.go）。
 func (s *Server) hitPlayer(pl *Player, def skilldata.Definition, victim *Player, hurt, count int, skillObj uint64,
-	stagger bool, control *castControl, at hitBeat, sink *frameSink, after *[]func()) bool {
+	stagger bool, control *castControl, at hitBeat, sink *frameSink, after *[]func()) (valid, hit bool) {
 	now := combatNow()
 	st := &pl.combat
 	vst := &victim.combat
 	akey, vkey := wireKeyOf(pl), wireKeyOf(victim)
 	if vkey == 0 || akey == 0 || victim.State != PlOnline {
-		return false
+		return false, false
 	}
 	hitSpec := hitSpecOf(def.ID)
-	// 破架行：招架中被它打中就松架，另发破架提示。
-	breakParry := controlBreaksParry(control)
 	vpriv := func(name string, value entergen.PropertyValue) { sink.playerPriv(victim, name, value) }
 
 	// ---- 受击方：关系行、逻辑态（官服 2911.011 B 线：rec114 加行 → LogicState=1）----
@@ -544,17 +558,15 @@ func (s *Server) hitPlayer(pl *Player, def skilldata.Definition, victim *Player,
 		entered = noteFightLocked(vst, now)
 		s.armCalmLocked(vst, victim, now)
 	} else if wasDown == logicInjury {
-		// 重伤中再挨打：不记交手，关系行那一位发的是它现在的逻辑态（官服 3131.832
-		// 两次 LogicState=121）。
-		sink.playerProp(victim, "LogicState", entergen.ByteValue(logicInjury))
+		// 重伤中再挨打：不记交手，只给对端发它现在的逻辑态（官服攻方线 3131.832 两次
+		// LogicState=121；本人线路 复活.pcapng 267.941 没有这两帧）。
+		sink.peerProp(victim, "LogicState", entergen.ByteValue(logicInjury))
 	}
 	vst.mu.Unlock()
-	if entered || wasDown == logicInjury {
-		logic := byte(logicFighting)
-		if wasDown != 0 {
-			logic = logicInjury
-		}
-		sink.playerProp(victim, "LogicState", entergen.ByteValue(logic))
+	if entered { // 只有没倒着的人会进战斗态（上面另一个分支）
+		sink.playerProp(victim, "LogicState", entergen.ByteValue(logicFighting))
+	} else if wasDown == logicInjury {
+		sink.peerProp(victim, "LogicState", entergen.ByteValue(logicInjury)) // 对端收两次里的第二次
 	}
 
 	// ---- 攻方：关系行、逻辑态（A 线：rec114 加行 → LogicState=1，后者对端也收）----
@@ -590,15 +602,25 @@ func (s *Server) hitPlayer(pl *Player, def skilldata.Definition, victim *Player,
 	victim.parryMu.Lock()
 	parrying := victim.parrying
 	victim.parryMu.Unlock()
+	guarding := parrying && maxParry > 0
+	// 招式类别的克制（skillclass.go；用户 2026-12-20 裁决）：虚招命中举架的人＝破架（补一条破架行，这一击不按
+	// 招架掷——伤害照实际算）；实招命中正在出虚招的人＝打断（只打断）。破架行：招架中被它打中就松架，另发破架提示。
+	control, counter := s.classControl(control, def, playerVictim(victim), guarding)
+	breakParry := controlBreaksParry(control)
+	// 破架的那一击＝虚招打举架的人、且破架行真在（命中控制表整体回退、受击者带霸体位时没有行，照旧按招架掷）。
+	breakHit := guarding && def.EffectType == skilldata.SkillEffectTypeFeint && breakParry
 	pos, vpos := pl.roleState.Position, victim.roleState.Position
 	ctx := s.hitContext(playerCombatProps(pl, s), playerCombatProps(victim, s), hurt, count,
-		math.Hypot(pos[0]-vpos[0], pos[2]-vpos[2]), parrying && maxParry > 0)
+		math.Hypot(pos[0]-vpos[0], pos[2]-vpos[2]), guarding && !breakHit)
+	if wasDown != 0 {
+		// 倒着的人不闪避（官服 复活.pcapng 重伤中挨打 175 次全是命中；没有倒地闪避的样本）：
+		// 命中那一掷按不闪避取——伤害照常算，重伤中挨打才有内力可流（按伤害流失，damageVictim）。
+		ctx.Rand[0] = 1 - 1e-9
+	}
 	result := botPinDamage(pl, s.rollHitOn(s.combatLua(), pl, def, skillObj, playerHandle(victim), ctx, hurt))
 	dealt := int(result.Damage)
 	if wasDown != 0 {
-		// 倒着的人不闪避：重伤中中一招就是休克（官服 3131.832 只有命中一种；引擎照常掷
-		// 闪避，躺着的人闪掉一招就永远打不成休克——没有倒地闪避的样本，按必然命中处理）。
-		result.Miss, result.Parried = false, false
+		result.Miss, result.Parried = false, false // 公式里第一掷不是命中那一掷时（Lua settle）的兜底
 	}
 
 	if result.Miss {
@@ -607,7 +629,7 @@ func (s *Server) hitPlayer(pl *Player, def skilldata.Definition, victim *Player,
 		comboMissLocked(&st.live)
 		gainFocusLocked(st, pvpDodgeFocus, sink.priv)
 		st.mu.Unlock()
-		sink.playerCustom(victim, 24, playerValue(victim), entergen.CustomInt(7), entergen.CustomInt(1), playerValue(pl),
+		sink.playerCustom(victim, 24, playerValue(victim), entergen.CustomInt(7), entergen.CustomInt(1), sink.actorObject(),
 			entergen.CustomString(def.ID), entergen.CustomWideString(victim.Name), entergen.CustomWideString(pl.Name),
 			entergen.CustomInt(pvpDodgeFlag))
 		if wasSitting {
@@ -621,15 +643,20 @@ func (s *Server) hitPlayer(pl *Player, def skilldata.Definition, victim *Player,
 			own.flush()
 		})
 		*after = append(*after, func() { s.releaseParryIfExhausted(victim) })
-		return true
+		// 事件触发（bufftrigger.go）：攻方的 miss——我这一招被闪开（「被打断或者被闪避时」）。
+		s.fireTriggers(sink, triggerEvent{event: bufftrigger.EventMiss, owner: pl, other: playerHandle(victim),
+			skill: def.ID, dmg: def.DamageType})
+		return true, false
 	}
 
 	var lost, fell int
 	var bruise []entergen.IndexedProperty
-	record := false
+	// 破防（bufftrigger CondGuardBreak；用户 2026-12-20 裁决：技能描述里的「破防成功」都是虚招破招架）：这一招是
+	// 虚招、命中了举架的人——上面没按招架掷，走的是命中分支。招架值被打空的那一击不算。
+	record, broke := false, breakHit
 	if result.Parried {
 		// 招架：判定帧 → 受击者怒 +2（官服 +4，用户裁决）/ 招架耐力 −5 / 战意 +2 / 血（B 线 2911.011）。
-		sink.playerCustom(victim, 24, playerValue(victim), entergen.CustomInt(8), entergen.CustomInt(1), playerValue(pl),
+		sink.playerCustom(victim, 24, playerValue(victim), entergen.CustomInt(8), entergen.CustomInt(1), sink.actorObject(),
 			entergen.CustomString(def.ID), entergen.CustomWideString(victim.Name), entergen.CustomWideString(pl.Name))
 		if wasSitting {
 			sink.exitSitFrames(victim)
@@ -650,6 +677,9 @@ func (s *Server) hitPlayer(pl *Player, def skilldata.Definition, victim *Player,
 		follow := len(sink.frames)
 		s.stanceParryTrigger(victim, playerHandle(pl), sink)
 		sink.rotateAfter(vitals, follow)
+		// 持架流失从头起算：架上有流失 buff 就摘（m169(1) → 槽串清空，排在招架耐力帧之后、
+		// m24 17 之前；官服队伍包 B 线 2944.593）。
+		s.parryParried(victim, sink)
 		// 被招架也算连击（官服 2911.494：m24 17 之后 m24[A,10,2]）；攻方不得战意也不得怒。
 		st.mu.Lock()
 		record = noteComboLocked(st, now)
@@ -676,17 +706,17 @@ func (s *Server) hitPlayer(pl *Player, def skilldata.Definition, victim *Player,
 			sink.exitSitFrames(victim)
 		}
 		vst.mu.Lock()
-		// 重伤中再挨打的人不得怒（随后怒气归零）。
+		// 休克的人挨打不得怒；重伤中挨照常 +1（官服 复活.pcapng 311.854 起每一击 SP+1）。
 		rage := hitTakenSPGain
-		if wasDown != 0 {
+		if wasDown == logicDied {
 			rage = 0
 		}
 		lost, fell, bruise = s.damageVictim(victim, vst, akey, dealt, rage, sink, vpriv)
 		vst.mu.Unlock()
 	}
 
-	// m24 17（休克没有这一帧）→ 受击者淤血线〔私〕。
-	if fell != logicDied {
+	// m24 17（休克、重伤中挨打都没有这一帧：官服本人线路只有 m24 19）→ 受击者淤血线〔私〕。
+	if fell != logicDied && wasDown != logicInjury {
 		sink.playerCustom(victim, 24, playerValue(victim), entergen.CustomInt(17), entergen.CustomInt(int32(lost)),
 			entergen.CustomInt(0), entergen.CustomInt(int32(def.DamageType)), entergen.CustomString(def.ID),
 			entergen.CustomString(string(def.Script)), entergen.CustomWideString(victim.Name),
@@ -695,8 +725,9 @@ func (s *Server) hitPlayer(pl *Player, def skilldata.Definition, victim *Player,
 			vpriv(p.Name, p.Value)
 		}
 	}
-	if fell == 0 && stagger {
-		sink.playerCustom(victim, 18, playerValue(victim), entergen.CustomString("hurt_half"), entergen.CustomInt(0), playerValue(pl))
+	standing := fell == 0 && wasDown == 0 // 没倒着的人挨的这一击：受击动作 / 特效 / 受控 / 被击触发才落到他身上
+	if standing && stagger {
+		sink.peerCustom(victim, 18, playerValue(victim), entergen.CustomString("hurt_half"), entergen.CustomInt(0), sink.actorObject())
 	}
 	if fell == 0 {
 		st.mu.Lock()
@@ -712,7 +743,7 @@ func (s *Server) hitPlayer(pl *Player, def skilldata.Definition, victim *Player,
 		vpriv("CantAttack", entergen.ByteValue(1))
 		sink.custom(1, entergen.CustomInt(2), entergen.CustomString(pvpDownMessage(justified, pkMsgInjuryJust, pkMsgInjury)),
 			entergen.CustomWideString(victim.Name))
-		sink.playerCustom(victim, 18, playerValue(victim), entergen.CustomString("hurt_half"), entergen.CustomInt(0), playerValue(pl))
+		sink.peerCustom(victim, 18, playerValue(victim), entergen.CustomString("hurt_half"), entergen.CustomInt(0), sink.actorObject())
 		// 受击状态 3 秒后清空、怒气归零，人仍是重伤（官服 3118.219 State=""、3118.315
 		// SP=0）；期间再倒一次（休克）或起身就作废。
 		seq := playerDownSeq(victim)
@@ -745,33 +776,29 @@ func (s *Server) hitPlayer(pl *Player, def skilldata.Definition, victim *Player,
 			}
 		}
 		st.mu.Unlock()
-		sink.playerCustom(victim, 24, playerValue(victim), entergen.CustomInt(29), playerValue(pl),
-			entergen.CustomWideString(victim.Name), entergen.CustomWideString(pl.Name))
-		sink.playerProp(victim, "LogicState", entergen.ByteValue(logicDied))
-		sink.playerCustom(victim, 18, playerValue(victim), entergen.CustomString("hurt_half"), entergen.CustomInt(0), playerValue(pl))
+		// 本人线路（官服 复活.pcapng 271.828 / 315.237 / 340.624）：流失帧〔damageVictim 已发〕→ SP=0 →
+		// Dead=1 → 关系行删 → 清 buff → m24 29 → 淤血线归零 → LogicState=120 →〔对端〕m18（清 buff
+		// 之后的收尾在文件末的 after：shockTail）。
 		vst.mu.Lock()
-		if !vst.mpReady {
-			vst.ensureVitals(victim)
-		}
-		vst.live.sp, vst.mp = 0, 0
-		vst.live.hitShown, vst.live.hurtShown = hpRatio(0, vst.live.maxHP), false
-		vpriv("SP", entergen.Int32Value(0))
-		vpriv("MPRatio", entergen.Int32Value(0))
-		vpriv("MP", entergen.Int32Value(0))
-		vpriv("Dead", entergen.ByteValue(1))
-		vpriv("CantAttack", entergen.ByteValue(0))
-		vpriv("HitHPRatio", entergen.Int32Value(0))
-		vpriv("HitHP", entergen.Int32Value(0))
+		s.shockVitalsLocked(vst, vpriv)
+		rows := &frameBuilder{ident: victim.wireIdent()}
+		dropRelationsLocked(victim, vst, rows, func(fightRelation) bool { return true })
 		vst.mu.Unlock()
+		for _, frame := range rows.frames {
+			sink.playerPrivate(victim, frame, nil)
+		}
 	}
-	if fell == 0 {
+	if standing {
 		// 命中附带的受控（control.go）：挂载簇在 m18 / 连击之后（官服 2921.338：m18 → CantParry=1 →
 		// 槽串 → m169 挂 buf_CantParry → m169 摘 BuffInParry → 松架簇 → m24 40），都只给受击者本人。
-		s.applyHitControl(sink, playerVictim(victim), control, playerHandle(pl), pl, pos, sink.playerObject(), at, result.Parried)
+		s.applyHitControl(sink, playerVictim(victim), control, playerHandle(pl), pl, pos, sink.actorObject(), at, result.Parried)
+		if counter { // 出招先松架（skill.go releaseParryOnCastLocked）：在出虚招的人不会招架住这一击
+			s.counterHit(sink, playerVictim(victim), playerHandle(pl)) // 实招打断了正在出的虚招（skillclass.go）
+		}
 	}
-	if fell == 0 && stagger && hitSpec.effect != "" {
+	if standing && stagger && hitSpec.effect != "" {
 		sink.playerCustom(victim, 24, playerValue(victim), entergen.CustomInt(40),
-			entergen.CustomString(hitSpec.effect), playerValue(pl))
+			entergen.CustomString(hitSpec.effect), sink.actorObject())
 	}
 	if fell != 0 {
 		s.cancelCastOnFall(victim, sink)
@@ -779,8 +806,8 @@ func (s *Server) hitPlayer(pl *Player, def skilldata.Definition, victim *Player,
 	// 事件触发（bufftrigger.go）：攻方的 hit 排在本汇末尾；受击者的 behit / parry 等本汇冲掉之后
 	// 用他自己的汇发（直接回复的帧才排在他的受击帧之后）。倒地的受击者不再当载体。
 	s.fireTriggers(sink, triggerEvent{event: bufftrigger.EventHit, owner: pl, other: playerHandle(victim),
-		skill: def.ID, dealt: lost, parried: result.Parried, crit: result.Crit, dmg: def.DamageType})
-	if fell == 0 {
+		skill: def.ID, dealt: lost, parried: result.Parried, broke: broke, crit: result.Crit, dmg: def.DamageType})
+	if standing {
 		event := bufftrigger.EventBeHit
 		if result.Parried {
 			event = bufftrigger.EventParry
@@ -808,18 +835,12 @@ func (s *Server) hitPlayer(pl *Player, def skilldata.Definition, victim *Player,
 	}
 	if fell == logicDied {
 		*after = append(*after, func() { s.detachPlayerBuffsWhere(victim, func(combatBuff) bool { return true }) })
+		*after = append(*after, func() { s.shockTail(victim, pl) })
 	}
 	if fell != 0 && victim.bot != nil {
-		seq := playerDownSeq(victim)
-		*after = append(*after, func() {
-			s.after(botReliveDelay, func() {
-				if playerDownState(victim) != 0 && playerDownSeq(victim) == seq && victim.botLive() {
-					s.relivePlayer(victim, "机器人自动起身")
-				}
-			})
-		})
+		*after = append(*after, func() { s.armBotRelive(victim) })
 	}
-	return true
+	return true, true
 }
 
 // releaseParryIfHeld 受击者在招架中：松架（破架 / 倒地；松开簇由 setParrying 发）。
@@ -888,81 +909,4 @@ func (s *Server) cancelCastLocked(victim *Player, vst *combatState, clearTarget 
 	return frames, active, skillID
 }
 
-// relivePlayer 倒地起身（gm relive；机器人到点自动）。官服起身帧无样本，按状态复位发：
-// 血 / 淤血线回满、Dead=0、CantAttack=0、State=""、LogicState=0，战斗会话收束。
-func (s *Server) relivePlayer(pl *Player, reason string) {
-	st := &pl.combat
-	st.mu.Lock()
-	if !st.live.ready || st.live.down == 0 {
-		st.mu.Unlock()
-		return
-	}
-	down := st.live.down
-	st.live.down, st.live.downSeq = 0, st.live.downSeq+1
-	st.live.hp, st.live.hitHP = st.live.maxHP, st.live.maxHP
-	st.live.logic = logicNormal
-	st.live.fightAt, st.calmAt = time.Time{}, time.Time{}
-	// 战意 / 怒随常态归零（同 warnLocked 的次序：LogicState 在前）；原来不为 0 的补帧，
-	// 不然内存值与客户端显示对不上。
-	fpFrame, spFrame := st.live.fp > 0, st.live.sp > 0
-	st.live.fp, st.live.sp = 0, 0
-	st.live.hurtShown = false
-	// 倒地期间留着的 fight_relation_rec 行此刻删（倒序），客户端的表跟着清。
-	record := clientdata.MustRecordIndexByName("fight_relation_rec")
-	id := pl.wireIdent().orFixed()
-	var frames [][]byte
-	for i := len(st.live.relations) - 1; i >= 0; i-- {
-		frames = append(frames, entergen.RecordDelRowFrame(id.objectID, id.ownerID, record, uint16(i)))
-	}
-	// 关系行清掉；还击关系表留着（谁不正当打过我不因倒地作废，照 120s 时效过期）——起身后
-	// 还手仍是正当防卫。
-	st.live.relations = nil
-	b := newFrameBuilder(pl)
-	if r, ok := st.live.hitRatioChange(); ok {
-		b.prop("HitHPRatio", entergen.Int32Value(r))
-	}
-	b.prop("HitHP", entergen.Int32Value(int32(st.live.hitHP)))
-	if r, ok := st.live.hpRatioChange(); ok {
-		b.prop("HPRatio", entergen.Int32Value(r))
-	}
-	b.prop("HP", entergen.Int32Value(int32(st.live.hp)))
-	if down == logicDied {
-		// 休克时蓝已归零：起身按回满发（起身帧无官服样本）。
-		if !st.mpReady {
-			st.ensureVitals(pl)
-		}
-		maxMP := playerMaxMP(pl)
-		st.mp = maxMP
-		b.prop("MPRatio", entergen.Int32Value(mpRatio(st.mp, maxMP)))
-		b.prop("MP", entergen.Int32Value(int32(st.mp)))
-		b.prop("Dead", entergen.ByteValue(0))
-	}
-	b.prop("CantAttack", entergen.ByteValue(0))
-	b.prop("State", entergen.StringValue(""))
-	b.prop("LogicState", entergen.ByteValue(logicNormal))
-	if fpFrame {
-		b.prop("FP", entergen.Int32Value(0))
-	}
-	if spFrame {
-		b.prop("SP", entergen.Int32Value(0))
-	}
-	frames = append(frames, b.frames...)
-	st.mu.Unlock()
-	s.sendFrames(pl, frames)
-	s.vitalsMirror(pl, nil)
-	s.trace("pvp: %s 起身（%s）", pl.Name, reason)
-}
-
-// gmReliveCommand gm relive <who>：倒地（重伤 / 休克）的玩家直接起身（pvp.go relivePlayer）。
-func (s *Server) gmReliveCommand(nc net.Conn, pl *Player, who string) {
-	st := &pl.combat
-	st.mu.Lock()
-	down, hp, maxHP := st.live.down, st.live.hp, st.live.maxHP
-	st.mu.Unlock()
-	if down == 0 {
-		fmt.Fprintf(nc, ">gm relive %s: 没有倒地（血 %d/%d）\r", who, hp, maxHP)
-		return
-	}
-	s.relivePlayer(pl, "gm")
-	fmt.Fprintf(nc, ">gm relive %s: 已起身\r", who)
-}
+// cancelCastOnFall 倒地时作废在途的施放 / 暂存冲锋 / 闪击通道。受击者自己线路上的帧没有

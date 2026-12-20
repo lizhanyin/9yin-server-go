@@ -24,17 +24,20 @@ package fssoloworld
 //	          警戒范围（迟谷 WakeupRange 40），玩家进了范围它会打过来。同一步里摆的
 //	          别的可打行（521 的杀手×8）随目标一起刷，杀了不记进度。
 //
-// 摆了可打的行、却不是猎杀行要的那只（1343 的 523：目标是 cantsuccess，摆的是燃烧的
-// 房子）不算刷得出——杀了也记不上。同时摆了怪和触发器的步骤（518）按怪走：官服文案
+// 猎杀目标不是真怪、写的是 cantsuccess 的脚本步（1343 的 523：摆的是燃烧的房子）走
+// 场景物件（taskprop.go：物件挂在玩家身上、任务轮得到就在场，不随会话刷），杀了也记不上。
+// 同时摆了怪和触发器的步骤（518）按怪走：官服文案
 // 是「迟谷出现在湖滩」，怪就摆在湖滩；拿触发器当闸的话，玩家不路过那一片就永远不刷。
 //
 // 放开范围：缺省 1341「营救村民」与 1343「攻克救火」（官服流程都对过。1341：进触发器物化
 // 打手 → 打手死后约 3 秒迟谷出现在湖滩摆点。1343：接取后 4.3 秒三只护院出现在屋顶三个
-// 摆点 → 用暗器击杀 → 与 NPC 3042 对话领水桶 → 灭火（523 占位）→ 韩枫出现在摆点；完整
+// 摆点 → 用暗器击杀 → 与 NPC 3042 对话领水桶 → 灭火（523：燃烧的房子进场，在火旁用
+// 水桶）→ 韩枫出现在摆点；完整
 // 引导-女 309.3 接取 / 313.7 护院 / 402.1 韩枫。2026-12-13 起 1343 缺省放开，此前只放
 // 1341、1343 整场占位——第二段领了暗器之后屋顶不出怪就是这个原因）。链上其余杀怪步
-//（1346 / 1349）数据同构、规则通用，但官服那几场是带 NPC 助手的剧情战（1346 是八个
-// 杀手＋崔仁兴），没对过之前照旧占位；NINEYIN_TASK_SPAWN_TASKS 追加任务号（guide＝全部
+//（1346 / 1349）数据同构、规则通用：2026-12-20 起也缺省放开——1349 的 534 木桩打死才记；
+// 1346 的 568 到点、影像 478 与爆发在 guidestep.go，521 八个杀手＋崔仁兴在影像结束之后
+// 才刷（官服同序）。要退回占位：NINEYIN_TASK_SPAWN_TASKS 里去掉那个任务号；追加任务号（guide＝全部
 // 引导链任务）。刷不出来的杀怪步（没摆、没有猎杀目标、刷失败）照旧走占位推进
 //（NINEYIN_TASK_STUB）。开关 NINEYIN_TASK_SPAWN=off 整块关停。AI 玩家不走这条路（它们
 // 不会走到点上、也不打任务怪）。真怪在场时下线＝这一场作废、重登到接取 NPC 重置
@@ -87,7 +90,7 @@ const (
 )
 
 // taskSpawnDefaultTasks 缺省放开真刷怪的任务（见文件头「放开范围」）。
-const taskSpawnDefaultTasks = "1341,1343"
+const taskSpawnDefaultTasks = "1341,1343,1349,1346"
 
 func taskSpawnEnabled() bool { return os.Getenv(taskSpawnEnv) != "off" }
 
@@ -164,6 +167,7 @@ type taskSpawnPlan struct {
 	monsters []npcfeed.Spawn    // 步骤怪：猎杀目标在前、护驾在后；对象号未定
 	triggers []taskSpawnTrigger // 区域触发器；有它的步骤要玩家走到点上停下才刷
 	synth    *taskSpawnSynth    // 没有步骤怪：按猎杀行现合成，围着触发器刷
+	prop     *taskSpawnProp     // 脚本步（taskprop.go）：只用来认这一步；物件本身挂在玩家身上、不随会话刷
 }
 
 // taskSpawnSession 一个任务当前杀怪步的刷怪进行态（Player.taskSpawns；nil＝没有）。
@@ -188,18 +192,28 @@ type taskSpawnSession struct {
 // taskSpawnPlanOf 杀怪步在 scene 里的刷怪方案；刷不出来返回 false。
 //
 // 步骤怪里必须有一只是猎杀行要的那只（NpcId）——杀了它才记得上进度。摆放表里
-// 也有挂在这一步、却不是猎杀目标的可打行：521 的杀手八只（目标是崔仁兴）、523 的
-// 燃烧的房子（目标写的是 cantsuccess，不是真怪）。前者随目标一起刷（护驾），后者
-// 没有目标可杀就不算刷得出，照旧占位推进。
+// 也有挂在这一步、却不是猎杀目标的可打行：521 的杀手八只（目标是崔仁兴），随目标
+// 一起刷（护驾）。猎杀目标写的是 cantsuccess 的脚本步（1343 的 523：摆的是燃烧的
+// 房子）按场景物件走（taskprop.go）：方案只认它是脚本步与它的触发器圆，物件本身挂在
+// 玩家身上、任务轮得到就在场；成为当前步后在它的触发器圆里用物品才过，同样不占位。
 func (s *Server) taskSpawnPlanOf(scene string, task taskdata.Task, step taskdata.Step) (taskSpawnPlan, bool) {
 	if !taskSpawnEnabled() || !task.IsGuide || !taskSpawnWants(task) || step.Subtype != taskdata.StepHunter || scene == "" {
 		return taskSpawnPlan{}, false
 	}
 	var plan taskSpawnPlan
 	var escorts []npcfeed.Spawn
+	script, scripted := taskPropSteps[step.Index]
+	if scripted {
+		if spawn, ok := s.taskPropRow(scene, step.Index, script); ok {
+			plan.prop = &taskSpawnProp{spawn: spawn, buff: s.taskPropBuffStatic(script)}
+		}
+	}
 	for _, ts := range s.sceneNPCCatalog(scene).taskSpawnsFor(step.Index) {
 		if ts.StepType != npcfeed.TaskSubTypeHunter {
 			continue
+		}
+		if scripted && strings.EqualFold(ts.ConfigID, script.prop) {
+			continue // 物件那一行不当触发器
 		}
 		if !attackable(ts.Spawn) {
 			if !combatClass(ts.Script) { // 非战斗类的行＝区域触发器
@@ -222,11 +236,24 @@ func (s *Server) taskSpawnPlanOf(scene string, task taskdata.Task, step taskdata
 		plan.monsters = plan.monsters[:min(len(plan.monsters), taskSpawnCap)] // 目标排在护驾前面，截断只截护驾
 		return plan, true
 	}
+	if plan.prop != nil && len(plan.triggers) > 0 {
+		return plan, true // 脚本步：物件进场，触发器是用物品的地点
+	}
 	if len(plan.triggers) == 0 || !s.taskSpawnSynthOK(step.Key) {
 		return taskSpawnPlan{}, false
 	}
 	plan.synth = &taskSpawnSynth{configID: strings.TrimSpace(step.Key), count: npcTaskStepMax(step)}
 	return plan, true
+}
+
+// taskSpawnTriggerAt 玩家（平面位置）在哪个触发器里（下标；都不在＝-1）。
+func taskSpawnTriggerAt(triggers []taskSpawnTrigger, pos [4]float64) int {
+	for i := range triggers {
+		if t := &triggers[i]; math.Hypot(pos[0]-t.x, pos[2]-t.z) <= t.radius {
+			return i
+		}
+	}
+	return -1
 }
 
 // taskSpawnSynthOK 猎杀行要的怪能不能现合成（模板在、可打）。
@@ -257,7 +284,10 @@ func (s *Server) taskSpawnable(pl *Player, task taskdata.Task, step taskdata.Ste
 	if ss := pl.taskSpawns[uint32(task.ID)]; ss != nil && ss.failed && ss.step == step.Index && ss.scene == scene {
 		return false
 	}
-	_, ok := s.taskSpawnPlanOf(scene, task, step)
+	plan, ok := s.taskSpawnPlanOf(scene, task, step)
+	if ok && plan.prop != nil && !s.taskPropOnField(pl, step.Index) {
+		return false // 脚本步的物件不在场上（刷失败 / 还没进场对账）：这一步回占位推进
+	}
 	return ok
 }
 
@@ -297,6 +327,7 @@ func (s *Server) taskSpawnReconcile(pl *Player) {
 // （走进触发器、停下）与「重刷」交给 taskSpawnPoll。调用方持 taskMu。
 func (s *Server) taskSpawnSync(pl *Player) {
 	scene := playerScene(pl)
+	s.taskPropSync(pl, scene) // 脚本步的物件先对账：523 记满那一拍先撤房子、后刷下一步的怪（官服 #6525 → #6551）
 	catalog := s.npcTaskCatalogOf()
 	keep := map[uint32]bool{}
 	if scene != "" && s.npcEntered(pl) && catalog != nil {
@@ -313,6 +344,9 @@ func (s *Server) taskSpawnSync(pl *Player) {
 			plan, spawnable := s.taskSpawnPlanOf(scene, task, step)
 			if !spawnable {
 				continue
+			}
+			if plan.prop != nil {
+				continue // 脚本步：没有要刷的怪（物件归 taskPropSync 管），这一步的会话不留
 			}
 			ss := pl.taskSpawns[id]
 			fresh := ss == nil || ss.step != step.Index || ss.scene != scene
@@ -352,7 +386,11 @@ func (s *Server) taskSpawnOnMove(pl *Player, pos [4]float64) {
 	}
 	pl.taskMu.Lock()
 	defer pl.taskMu.Unlock()
-	if len(pl.taskSpawns) == 0 || pl.State != PlOnline {
+	if pl.State != PlOnline {
+		return
+	}
+	s.taskArrivePoll(pl) // 到点记满的步（guidestep.go）
+	if len(pl.taskSpawns) == 0 {
 		return
 	}
 	s.taskSpawnPoll(pl, pos, taskSpawnDwell)
@@ -369,6 +407,7 @@ func (s *Server) taskSpawnTick() {
 			continue
 		}
 		pl.taskMu.Lock()
+		s.taskArrivePoll(pl) // 到点记满的步（guidestep.go）；客户端站着不动也到得了
 		if len(pl.taskSpawns) != 0 {
 			s.taskSpawnPoll(pl, pl.roleState.Position, taskSpawnIdleDwell)
 		}
@@ -413,13 +452,7 @@ func (s *Server) taskSpawnPoll(pl *Player, pos [4]float64, dwell time.Duration) 
 func (s *Server) taskSpawnFire(pl *Player, taskID uint32, ss *taskSpawnSession, pos [4]float64) {
 	spawns := ss.plan.monsters
 	if ss.plan.synth != nil {
-		inside := -1
-		for i := range ss.plan.triggers {
-			if t := &ss.plan.triggers[i]; math.Hypot(pos[0]-t.x, pos[2]-t.z) <= t.radius {
-				inside = i
-				break
-			}
-		}
+		inside := taskSpawnTriggerAt(ss.plan.triggers, pos)
 		if inside < 0 {
 			ss.waitCued = false // 离开触发器：这一轮的等待作废，回来重新计
 			return
@@ -447,8 +480,10 @@ func (s *Server) taskSpawnFire(pl *Player, taskID uint32, ss *taskSpawnSession, 
 	}
 	ss.objects = objects
 	if len(objects) == 0 {
-		// 一只都没刷出来：这一步回到占位推进，别让任务卡死。
+		// 一只都没刷出来：这一步回到占位推进，别让任务卡死。占位定时器这里当场排——成为
+		// 当前步那一下方案刷得出、没排过（npcTaskAutoSteps 跑在对账之前）。
 		ss.failed = true
+		s.npcTaskScheduleStub(pl, taskID)
 		return
 	}
 	ss.spawned = true
@@ -674,6 +709,10 @@ func (s *Server) taskSpawnAbort(pl *Player) {
 		s.taskSpawnDespawn(pl, ss)
 		delete(pl.taskSpawns, id)
 	}
+	for _, id := range pl.taskProps {
+		s.releaseDynamic(id, true) // 脚本步的物件（taskprop.go）同样发移除帧清掉
+	}
+	pl.taskProps = nil
 }
 
 // taskSpawnDrop 进新场景 / 下线：会话态直接清，不发帧——怪随 releasePlayerDummies
@@ -681,5 +720,6 @@ func (s *Server) taskSpawnAbort(pl *Player) {
 func (s *Server) taskSpawnDrop(pl *Player) {
 	pl.taskMu.Lock()
 	pl.taskSpawns = nil
+	pl.taskProps = nil // 脚本步的物件登记同清（物件随下一行 releasePlayerDummies 注销）
 	pl.taskMu.Unlock()
 }

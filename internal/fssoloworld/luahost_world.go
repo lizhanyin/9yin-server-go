@@ -18,6 +18,7 @@ import (
 	"github.com/lizhanyin/9yin-server-go/internal/eventbus"
 	"github.com/lizhanyin/9yin-server-go/internal/npcdata"
 	"github.com/lizhanyin/9yin-server-go/internal/npcfeed"
+	"github.com/lizhanyin/9yin-server-go/internal/relivedata"
 	"github.com/lizhanyin/9yin-server-go/internal/script"
 	"github.com/lizhanyin/9yin-server-go/internal/taskdata"
 )
@@ -287,19 +288,14 @@ func (w *combatWorld) GoHome(self script.Handle) bool {
 	return w.s.transferPlayer(pl, dest, "lua go_home") == nil
 }
 
-// luaReliveDest 复活点串 → 目的地（场景号在 scenes.ini 里才有）。
+// luaReliveDest 复活点串 → 目的地（场景号在 scenes.ini 里才有；串方言与复活那条路同一个
+// 解析，relivedata.ParsePoint）。
 func (s *Server) luaReliveDest(relive string) sceneDestination {
-	parts := strings.Split(relive, ",")
-	if len(parts) < 5 {
-		return sceneDestination{}
+	if p, ok := relivedata.ParsePoint(relive); ok {
+		dest, _ := relivePointDest(s, p)
+		return dest
 	}
-	var vals [4]float64
-	for i := 0; i < 4; i++ {
-		vals[i] = parseFloatOr0(parts[i+1])
-	}
-	w := &combatWorld{s: s}
-	dest, _ := w.sceneDest(int(parseFloatOr0(parts[0])), vals)
-	return dest
+	return sceneDestination{}
 }
 
 // MoveTo 本场景内挪位置（与 gm move 同一条路）。

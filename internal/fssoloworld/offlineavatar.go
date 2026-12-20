@@ -30,8 +30,7 @@ type offlineShadowState struct {
 	nextAt    time.Time
 	walking   bool
 	lastSave  time.Time
-	lastLive  time.Time // 上次历练转化拍
-	buildSent bool      // 建档帧已广播（换活后重建）
+	buildSent bool // 建档帧已广播（换活后重建）
 }
 
 // offlineAct 合成 clientID 的激活上下文（查档回执认领）。
@@ -66,10 +65,22 @@ var offlineSaveInterval = rule.Duration("Offline", "SaveInterval", "MS", 5*time.
 // offlinePointStep 打工奖励点步进（表里「每 5 分钟」）。
 var offlinePointStep = rule.Duration("Offline", "PointStep", "MS", 5*time.Minute, "离线历练点数的结算步长")
 
-// offlineLiveStep 历练转化步进：与在线同用一个键（Faculty 的 LivepointStepSeconds）。
-var offlineLiveStep = time.Duration(livepointStepSeconds) * time.Second
-
 // ---- 下线登记（playerLeave 尾调用；事件循环） ----
+
+// offlineStampDown 下线时刻落档（leaveWorld 存档前调）：重登按它结算离线历练
+// 转化与离线收益（offlineprize.go offlineSettle）。原先打在 playerLeave 里——
+// 那时存档已经发出去了，离线时刻从没落过库，重登的结算一次都没触发过。
+// 化身在不在场、中途重不重启都一样算。AI 玩家不记（永不存档）。新手副本里下线
+// 也不记——离线收益出了引导场景才开始算（用户 2026-12-20）。
+func (s *Server) offlineStampDown(pl *Player) {
+	if !offlineEnabled() || pl.bot != nil || guideSceneOf(pl) {
+		return
+	}
+	if pl.roleState.Offline == nil {
+		pl.roleState.Offline = &rolestate.OfflineState{}
+	}
+	pl.roleState.Offline.DownUnix = time.Now().Unix()
+}
 
 // offlineSchedule 下线登记延时激活：可离线（开关 / 有档 / 非副本 / 场景有
 // 可开打工）才入队。取消退出（没走到 playerLeave）什么都不留。
@@ -88,7 +99,6 @@ func (s *Server) offlineSchedule(p *Player) {
 	if p.roleState.Offline == nil {
 		p.roleState.Offline = &rolestate.OfflineState{}
 	}
-	p.roleState.Offline.DownUnix = time.Now().Unix()
 	s.offline.queue = append(s.offline.queue, offlineDelayed{name: p.Name, at: time.Now().Add(offlineDelay())})
 	s.trace("offline: %s 下线，%v 后激活", p.Name, offlineDelay())
 }
@@ -463,7 +473,7 @@ func (s *Server) shadowTick(shadow *Player, now time.Time) {
 	// 离线修炼期内：站在挂机点不动（登场时已落位）；到时结算转打工。
 	if tr := off.Trustee; tr != nil {
 		if now.Unix() < tr.EndUnix {
-			s.shadowAccrue(shadow, off, now)
+			s.shadowAccrue(off, now)
 			s.shadowSave(shadow, now)
 			return
 		}
@@ -527,42 +537,33 @@ func (s *Server) shadowTick(shadow *Player, now time.Time) {
 		}
 	}
 
-	s.shadowAccrue(shadow, off, now)
+	s.shadowAccrue(off, now)
 	s.shadowSave(shadow, now)
 }
 
 // shadowWalkSpeed 化身步行速度（与外观基值 WalkSpeed 一致量级）。
 var shadowWalkSpeed = rule.Float32("RoleSpeed", "ShadowWalkSpeed", "Value", float32(3.9), "离线化身行走速度（米/秒）")
 
-// shadowAccrue 奖励点（每 5 分钟 +表值，钳上限）＋历练槽转化（100s 一拍，
-// 只转化不累积——设计书 §6.6）。
-func (s *Server) shadowAccrue(shadow *Player, off *rolestate.OfflineState, now time.Time) {
+// shadowAccrue 奖励点（每 5 分钟 +表值，钳上限）。离线历练转化不在这里做——
+// 化身在场也不逐拍转化，统一在重登结算时按落档的下线时刻一步算
+// （offlineprize.go offlineConvertSteps；重启 / 延时窗口 / 没化身都不漏不重）。
+func (s *Server) shadowAccrue(off *rolestate.OfflineState, now time.Time) {
 	catalog := s.offlineCatalogOf()
-	if catalog != nil {
-		cfg := catalog.Cfg()
-		if off.PointAt == 0 {
-			off.PointAt = now.Unix()
-		}
-		for steps := stepsOf(now.Sub(time.Unix(off.PointAt, 0)), offlinePointStep); steps > 0; steps-- {
-			off.PointAt += int64(offlinePointStep / time.Second)
-			if off.Points < int64(cfg.JobPointMax) {
-				off.Points += int64(cfg.JobPoint)
-				if off.Points > int64(cfg.JobPointMax) {
-					off.Points = int64(cfg.JobPointMax)
-				}
-			}
-		}
-	}
-	sh := shadow.offlineSh
-	if sh == nil {
+	if catalog == nil {
 		return
 	}
-	if sh.lastLive.IsZero() {
-		sh.lastLive = now
+	cfg := catalog.Cfg()
+	if off.PointAt == 0 {
+		off.PointAt = now.Unix()
 	}
-	for steps := stepsOf(now.Sub(sh.lastLive), offlineLiveStep); steps > 0; steps-- {
-		sh.lastLive = sh.lastLive.Add(offlineLiveStep)
-		convertLivepoint(&shadow.roleState)
+	for steps := stepsOf(now.Sub(time.Unix(off.PointAt, 0)), offlinePointStep); steps > 0; steps-- {
+		off.PointAt += int64(offlinePointStep / time.Second)
+		if off.Points < int64(cfg.JobPointMax) {
+			off.Points += int64(cfg.JobPoint)
+			if off.Points > int64(cfg.JobPointMax) {
+				off.Points = int64(cfg.JobPointMax)
+			}
+		}
 	}
 }
 

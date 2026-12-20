@@ -22,7 +22,9 @@ package fssoloworld
 // 把速度与动作名设到施法者身上，以 tm_speed（30 m/s）冲到目标实位，到达后
 // 回 C2S m914 上报落点。怒气逐波扣（先扣后结算；被闪避的波照扣）；怒气不够
 // 扣一次的施放整条静默吞。每波恰好打一个目标：首波 = m211 锁定目标，其后在
-// 玩家最新上报位的射程内随机换靶（同一目标可以连中）。
+// 玩家最新上报位的射程内随机换靶（同一目标可以连中）。目标可以是玩家：过得了攻击门
+// （江湖模式 / 正当防卫，pvpAttackTips）的玩家才在候选里，结算走 hitPlayer（pvp.go，
+// 与常规技同一条路）。
 //
 // 锁序：玩家 combatState.mu → NPC npcFighter.mu；调 hitNPC（内部自取
 // combatState.mu）前一律放锁。
@@ -92,16 +94,16 @@ var channelCantProps = []string{"CantBeSkillLocked", "CantBeSkillMustLocked", "C
 type channelState struct {
 	def    skilldata.Definition
 	spec   channelSpec
-	seq    int         // 施放序号（被打断 / 换招时对账）
-	start  time.Time   // 受理时刻（各拍与收束的名义时刻都从它起算）
-	scene  string      // 受理时的场景（切图即收束）
-	action string      // m20 下发的首段动作名；逐波动作 = 基名_波号
-	target uint64      // m211 锁定目标（首波）
-	skill  uint64      // 技能脚本对象句柄
-	wave   int         // 已发出的波数
-	done   bool        // 收尾拍已发（不再出波；等收束定时器摘自身 buff）
-	at     *npcFighter // 上一跳落到的目标（后续波 c71 的起点对象；nil = 还没跳）
-	prev   *npcFighter // 上一波挂了目标 buff 的对象（下一拍摘）
+	seq    int           // 施放序号（被打断 / 换招时对账）
+	start  time.Time     // 受理时刻（各拍与收束的名义时刻都从它起算）
+	scene  string        // 受理时的场景（切图即收束）
+	action string        // m20 下发的首段动作名；逐波动作 = 基名_波号
+	target uint64        // m211 锁定目标（首波）
+	skill  uint64        // 技能脚本对象句柄
+	wave   int           // 已发出的波数
+	done   bool          // 收尾拍已发（不再出波；等收束定时器摘自身 buff）
+	at     channelTarget // 上一跳落到的目标（后续波 c71 的起点对象；空 = 还没跳）
+	prev   channelTarget // 上一波挂了目标 buff 的对象（下一拍摘）
 }
 
 // ---- 帧 ----
@@ -169,6 +171,22 @@ func victimBuff(spec channelSpec, pl *Player) combatBuff {
 	return combatBuff{id: spec.victimBuff, caster: playerHandle(pl), expireAt: combatNow()}
 }
 
+// victimBuffFrame 每波挂 / 下一拍摘目标 buff 的 m169 入汇：NPC 走公共帧（挑战包：攻方线路上
+// 每波都有）；玩家按 grantBuff 的口径只给受击者本人（队伍包：攻方线路上受击者的 buff 挂摘
+// 一帧都没有），人已离线就不发。
+func (s *Server) victimBuffFrame(sink *frameSink, target channelTarget, spec channelSpec, pl *Player, add bool) {
+	if target.pl != nil && target.pl.State != PlOnline {
+		return
+	}
+	frame := s.buffFrame(add, target.handle(), victimBuff(spec, pl))
+	if target.pl != nil {
+		sink.playerPrivate(target.pl, frame, nil)
+		return
+	}
+	sink.pub(frame, nil)
+	sink.subject(target.npc)
+}
+
 func fighterKey(f *npcFighter) uint64 {
 	if f == nil {
 		return 0
@@ -180,6 +198,30 @@ func fighterHP(f *npcFighter) int {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.hp
+}
+
+// channelTarget 一跳的目标：NPC 与玩家二选一（与 control.go 的 controlVictim 同一种二选一）。
+type channelTarget struct {
+	npc *npcFighter
+	pl  *Player
+}
+
+func (t channelTarget) none() bool { return t.npc == nil && t.pl == nil }
+
+// key 线路上的对象键（m211 的目标位、c71 的起止对象用的都是它）。
+func (t channelTarget) key() uint64 {
+	if t.pl != nil {
+		return wireKeyOf(t.pl)
+	}
+	return fighterKey(t.npc)
+}
+
+// handle 目标的脚本句柄（目标 buff 的 m169 用）。
+func (t channelTarget) handle() script.Handle {
+	if t.pl != nil {
+		return playerHandle(t.pl)
+	}
+	return npcHandle(t.npc)
 }
 
 // ---- 受理与收束 ----
@@ -259,14 +301,21 @@ func (s *Server) channelBuffDef(id string) (skilldata.BuffDefinition, int, bool)
 }
 
 // closeChannelLocked 通道收束（调用方持 combatState.mu）：m169 摘自身 buff →
-// 槽串清空 → Cant* 五位清零（CantParry 归 0）。只动本通道自己的状态——通道
-// 被打断后玩家可能已开始别的施放，那一路的 CurSkillID / 自身 buff 不碰。
+// 槽串清空 → Cant* 五位清零（CantParry 归 0）；一跳都没出就收束的（首跳无目标）
+// 另补 CurSkillID="" → CurSkillTarget=None——这一对平时由波 1 发。只动本通道自己的
+// 状态——通道被打断后玩家可能已开始别的施放，那一路的 CurSkillID / 自身 buff 不碰。
 func (s *Server) closeChannelLocked(pl *Player, st *combatState, state *channelState) [][]byte {
 	st.channel = nil
+	b := newFrameBuilder(pl)
 	if st.curSkill == state.def.ID {
 		st.curSkill, st.locked = "", false
+		if state.wave == 0 {
+			// 不补，客户端就一直挂着这一招和这个目标（12-18 真机：对玩家按了三次）。
+			b.prop("CurSkillID", entergen.StringValue(""))
+			b.prop("CurSkillTarget", entergen.ObjectValue(0, 0))
+			st.curTarget = 0
+		}
 	}
-	b := newFrameBuilder(pl)
 	if active := st.selfBuff; active != nil && active.buff.id == state.spec.selfBuff {
 		st.selfBuff = nil
 		buffs := &st.live.buffs
@@ -343,22 +392,28 @@ func (s *Server) launchChannel(pl *Player, def skilldata.Definition, cast skillC
 	s.trace("skill %s channel launched action=%s target=%d client=%d", def.ID, action, cast.targetKey(), pl.Conn1)
 }
 
-// channelVictim 第 index 波（0 基）的目标：首波 = m211 锁定目标（已死或已
-// 失效则回落随机索敌）；其后在玩家最新上报位的射程内的活目标里随机。
-func (s *Server) channelVictim(pl *Player, state *channelState, index int) *npcFighter {
+// channelVictim 第 index 波（0 基）的目标：首波 = m211 锁定目标（已死、已离线
+// 或打不了的则回落随机索敌）；其后在玩家最新上报位的射程内的活目标里随机。候选 =
+// 可打的 NPC + 可攻击的玩家（同场景、在线、未休克、过攻击门——借范围技的玩家索敌
+// skillPlayerTargets，pvp.go）。
+func (s *Server) channelVictim(pl *Player, state *channelState, index int) channelTarget {
 	pl.npcMu.Lock()
 	scene := pl.npcScene
 	pl.npcMu.Unlock()
 	if scene == "" {
-		return nil
+		return channelTarget{}
 	}
 	if index == 0 && state.target != 0 {
 		if f := s.fighterBySpawn(scene, state.target); f != nil && !f.isDead() {
-			return f
+			return channelTarget{npc: f}
+		}
+		if other := s.playerTargetByKey(pl, state.target); other != nil && playerDownState(other) != logicDied &&
+			len(s.pvpAttackTips(pl, other)) == 0 {
+			return channelTarget{pl: other}
 		}
 	}
 	origin := pl.roleState.Position
-	var pool []*npcFighter
+	var pool []channelTarget
 	catalog := s.sceneNPCCatalog(scene) // 先按位置筛、命中才建战斗体（monster.go）
 	for _, spawn := range s.skillTargetSpawns(pl, scene) {
 		if !attackable(spawn) {
@@ -368,10 +423,16 @@ func (s *Server) channelVictim(pl *Player, state *channelState, index int) *npcF
 		if dead || math.Hypot(pos[0]-origin[0], pos[2]-origin[2]) > state.def.CastRange {
 			continue
 		}
-		pool = append(pool, s.fighterFor(scene, spawn))
+		pool = append(pool, channelTarget{npc: s.fighterFor(scene, spawn)})
+	}
+	// 玩家候选：范围技的索敌按「射程为半径的圆、不限人数」跑一遍。
+	area := state.def
+	area.HitShape, area.HitCount = skilldata.Shape{Kind: 1, Para2: state.def.CastRange}, 0
+	for _, other := range s.skillPlayerTargets(pl, area, skillCast{}) {
+		pool = append(pool, channelTarget{pl: other})
 	}
 	if len(pool) == 0 {
-		return nil
+		return channelTarget{}
 	}
 	return pool[channelPick(len(pool))]
 }
@@ -401,13 +462,11 @@ func (s *Server) channelTick(pl *Player, state *channelState, index int) {
 		return
 	}
 	sink := s.sinkFor(pl)
-	if state.prev != nil {
+	if !state.prev.none() {
 		// 摘上一波目标的 buff：换没换目标都摘（挑战包每一拍都有，被击杀的
 		// 上一波目标也补摘）。
-		sink.pub(s.buffFrame(false, npcHandle(state.prev), timedBuff(combatBuff{id: state.spec.victimBuff,
-			caster: playerHandle(pl)})), nil)
-		sink.subject(state.prev)
-		state.prev = nil
+		s.victimBuffFrame(sink, state.prev, state.spec, pl, false)
+		state.prev = channelTarget{}
 	}
 	s.ensureLiveLocked(st, pl)
 	ended := ""
@@ -420,7 +479,7 @@ func (s *Server) channelTick(pl *Player, state *channelState, index int) {
 	st.mu.Unlock()
 
 	if ended == "" {
-		if victim := s.channelVictim(pl, state, index); victim != nil {
+		if victim := s.channelVictim(pl, state, index); !victim.none() {
 			s.channelWave(pl, state, index, victim, sink)
 			return
 		}
@@ -443,13 +502,12 @@ func (s *Server) channelTick(pl *Player, state *channelState, index int) {
 	s.trace("skill %s channel done (%s) waves=%d sp=%d client=%d", state.def.ID, ended, waves, sp, pl.Conn1)
 }
 
-// channelWave 一波（第 index + 1 波；调用方持 combatState.mu 的两段之间放锁调
-// hitNPC）。帧序见文件头。
-func (s *Server) channelWave(pl *Player, state *channelState, index int, victim *npcFighter, sink *frameSink) {
+// channelWave 一波（第 index + 1 波）：目标是 NPC 走 channelWaveNPC，是玩家走
+// channelWavePlayer。帧序见文件头。
+func (s *Server) channelWave(pl *Player, state *channelState, index int, victim channelTarget, sink *frameSink) {
 	// 命中附带的受控（control.go）：波序当拍号；总波数不定，「末击」的行不认。查表要读
 	// 会话态，放在持 combatState.mu 之前。
-	wave := hitBeat{index + 1, 0}
-	control := s.controlAt(state.def.ID, castSkillLevel(pl, state.def.ID), wave, pl)
+	control := s.controlAt(state.def.ID, castSkillLevel(pl, state.def.ID), hitBeat{index + 1, 0}, pl)
 	st := &pl.combat
 	st.mu.Lock()
 	if st.channel != state || state.done {
@@ -457,14 +515,28 @@ func (s *Server) channelWave(pl *Player, state *channelState, index int, victim 
 		sink.flush()
 		return
 	}
-	spec, first := state.spec, index == 0
-	hpBefore, skillObj := fighterHP(victim), state.skill
-	// c71 的起点 = 上一跳落到的目标；还没跳过（首波，或首波被闪避）就用目标
+	// c71 的起点 = 上一跳落到的目标；还没跳过（首波，或上一跳被闪避）就用目标
 	// 自身——即官服首波形态。
 	at := state.at
-	if at == nil {
+	st.mu.Unlock()
+	if at.none() {
 		at = victim
 	}
+	if victim.pl != nil {
+		s.channelWavePlayer(pl, state, index, victim.pl, at, control, sink)
+		return
+	}
+	s.channelWaveNPC(pl, state, index, victim.npc, at, control, sink)
+}
+
+// channelWaveNPC 打 NPC 的一跳（调用方持 combatState.mu 的两段之间放锁调 hitNPC）。
+func (s *Server) channelWaveNPC(pl *Player, state *channelState, index int, victim *npcFighter, at channelTarget,
+	control *castControl, sink *frameSink) {
+	st := &pl.combat
+	st.mu.Lock()
+	spec, first := state.spec, index == 0
+	hpBefore, skillObj, wave := fighterHP(victim), state.skill, hitBeat{index + 1, 0}
+	target := channelTarget{npc: victim}
 	// 扣怒的先后随波别：波 2 起先扣后结算（SP 帧 = 扣后值，得怒帧在其后）；
 	// 波 1 先结算再扣（SP 帧序 = 得怒 +2 在前、扣 10 在后：挑战包 97 → 99 →
 	// 89）。被闪避的波照扣。
@@ -495,8 +567,8 @@ func (s *Server) channelWave(pl *Player, state *channelState, index int, victim 
 	mark := len(sink.frames)
 	if landed {
 		sink.pubCustom(18, sink.npcValue(victim), entergen.CustomString(spec.hurtAction))
-		sink.pub(s.buffFrame(true, npcHandle(victim), victimBuff(spec, pl)), nil)
-		sink.pubCustom(24, flashAttackValues(fighterKey(at), fighterKey(victim), sink.ident, spec.speed,
+		s.victimBuffFrame(sink, target, spec, pl, true)
+		sink.pubCustom(24, flashAttackValues(at.key(), target.key(), sink.ident, spec.speed,
 			flashWaveAction(state.action, index+1))...)
 		sink.subject(victim)
 	}
@@ -521,7 +593,7 @@ func (s *Server) channelWave(pl *Player, state *channelState, index int, victim 
 	if open {
 		state.wave = index + 1
 		if landed {
-			state.prev, state.at = victim, victim
+			state.prev, state.at = target, target
 		}
 	}
 	if first {
@@ -535,6 +607,71 @@ func (s *Server) channelWave(pl *Player, state *channelState, index int, victim 
 	sink.flush()
 	s.trace("skill %s channel wave %d/%d victim=%s damage=%d client=%d", state.def.ID, index+1, spec.waves,
 		victim.spawn.ConfigID, hpBefore-fighterHP(victim), pl.Conn1)
+	if open {
+		// 收束按名义波时刻 + 1s 排：这一拍实际触发得晚（泵的节拍抖动）不推迟收束。
+		due := state.start.Add(spec.firstWave + time.Duration(index)*spec.interval + channelResetDelay)
+		s.after(due.Sub(combatNow()), func() { s.channelCleanup(pl, state, index+1) })
+	}
+}
+
+// channelWavePlayer 打玩家的一跳（调用方不持 combatState.mu）：结算走 hitPlayer——掉血、
+// 受击动作、受控、事件触发都与常规技同一条路。闪避 / 招架 / 命中都算出了这一跳（受击者
+// 已离线才不算）：计波、扣怒、m205 照旧；只有落到人身上的（招架 / 命中）才挂目标 buff、
+// 出 c71——被闪避的跳这两样不发，与打 NPC 同一口径。每一跳都按首击的帧序：结算 → 自身
+// buff 重挂链 → SP 扣 → 挂目标 buff → c71，m205 只在波 1 发。玩家打玩家的闪击没有官服样本。
+func (s *Server) channelWavePlayer(pl *Player, state *channelState, index int, victim *Player, at channelTarget,
+	control *castControl, sink *frameSink) {
+	st := &pl.combat
+	spec, first := state.spec, index == 0
+	target := channelTarget{pl: victim}
+	var after []func()
+	defer func() {
+		for _, run := range after {
+			run()
+		}
+	}()
+	landed, hit := s.hitPlayer(pl, state.def, victim, 1, 1, state.skill, true, control, hitBeat{index + 1, 0}, sink, &after)
+	st.mu.Lock()
+	if st.channel != state || state.done {
+		st.mu.Unlock()
+		sink.flush()
+		return
+	}
+	st.live.sp -= spec.spPerWave
+	for _, frame := range s.channelChainLocked(st, pl, spec, false) { // 自身 buff 每波重挂（受理时已挂过）
+		sink.pri(frame, nil)
+	}
+	sink.priv("SP", entergen.Int32Value(int32(st.live.sp)))
+	st.mu.Unlock()
+	if hit {
+		s.victimBuffFrame(sink, target, spec, pl, true)
+		sink.pubCustom(24, flashAttackValues(at.key(), target.key(), sink.ident, spec.speed,
+			flashWaveAction(state.action, index+1))...)
+	}
+	if landed && first {
+		sink.pubCustom(205, sink.playerObject(), entergen.CustomString(state.def.ID), playerValue(victim))
+	}
+	s.vitalsMirror(pl, sink)
+	s.vitalsMirror(victim, sink)
+	st.mu.Lock()
+	open := st.channel == state
+	if open {
+		state.wave = index + 1
+		if hit {
+			state.prev, state.at = target, target
+		}
+	}
+	if first {
+		// 受理设置 → 波 1 清空的瞬时对：客户端通道演出的触发链。只改线上的
+		// CurSkillTarget；服务端的出招态留到收束（期间再按技能回 9033）。
+		sink.priv("CurSkillID", entergen.StringValue(""))
+		sink.priv("CurSkillTarget", entergen.ObjectValue(0, 0))
+		st.curTarget = 0
+	}
+	st.mu.Unlock()
+	sink.flush()
+	s.trace("skill %s channel wave %d/%d victim=%s client=%d", state.def.ID, index+1, spec.waves,
+		victim.Name, pl.Conn1)
 	if open {
 		// 收束按名义波时刻 + 1s 排：这一拍实际触发得晚（泵的节拍抖动）不推迟收束。
 		due := state.start.Add(spec.firstWave + time.Duration(index)*spec.interval + channelResetDelay)

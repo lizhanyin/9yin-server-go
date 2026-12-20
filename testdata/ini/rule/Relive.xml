@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Relive.xml 由 tools/rulegen 按代码登记生成：改取值直接改、重启生效；只补缺的键、不改已有取值。
+     一行一个参数：Value＝数值，MS＝时长（毫秒）。代码缺省见登记处（internal/rule 的调用点）。 -->
+<Object>
+	<Property ID="InjuryMPDrainPercent" Value="1" desc="重伤期每秒流失的内力（上限的百分数；官服队伍.pcapng 3116.173 起对端 MPRatio 每秒 −1）"/>
+	<Property ID="DailyLocalLimit" Value="10" desc="每天原地疗伤（含痊愈疗伤）的次数上限（客户端 MAX_RELIVE_COUNT_DAILY）"/>
+	<Property ID="StreakReset" MS="30000" desc="两次疗伤间隔超过它，连续疗伤次数从头算（官方 ReliveModule 的 ReliveCdTime=30）"/>
+	<Property ID="CureRange" Value="15" desc="救治的最大距离（米；客户端 form_die_util.lua cancure）"/>
+	<Property ID="CureMinMPRatio" Value="40" desc="救治者的内力比值须高于它（客户端 form_die_util.lua cancure）"/>
+</Object>

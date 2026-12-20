@@ -180,6 +180,18 @@ func PlayerProperty(name string) (PropertyEntry, bool) {
 	return entry, ok
 }
 
+// PlayerPropertyAny 按名取玩家域条目，不限线型（末次出现）。double 属性（线型码 6，
+// 如 OffLineTime）不进 PlayerProperty 的按名面——编码侧要带它们时用这个；镜像
+// 方言（2086 项）没有的名返回 false。
+func PlayerPropertyAny(name string) (PropertyEntry, bool) {
+	for i := len(officialTable.entries) - 1; i >= 0; i-- {
+		if entry := officialTable.entries[i]; entry.Name == name && entry.Name != "None" {
+			return entry, true
+		}
+	}
+	return PropertyEntry{}, false
+}
+
 // MustSceneProperty 未知名直接 panic:编码期暴露而非线上丢帧。
 func MustSceneProperty(name string) PropertyEntry {
 	entry, ok := SceneProperty(name)

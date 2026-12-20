@@ -31,7 +31,13 @@ func (s *Server) syncVitalsLocked(pl *Player, st *combatState) (hp, maxHP, mp in
 	book := derefBookOrZero(runningBookOf(&pl.roleState))
 	if v := int(entergen.DerivedMaxHP(pl.roleState, book)); v > 0 {
 		st.live.maxHP = v
-		st.live.hp = clampInt(st.live.hp, 1, v)
+		// 倒着的人（重伤 / 休克）血是 0，不能被下限 1 抬起来——重伤要躺到被救 / 内力流尽
+		//（relive.go），抬成 1 点血就等于凭空起了身。
+		if st.live.down != 0 {
+			st.live.hp = min(st.live.hp, v)
+		} else {
+			st.live.hp = clampInt(st.live.hp, 1, v)
+		}
 	}
 	if v := playerMaxMP(pl); v > 0 {
 		st.mp = clampInt(st.mp, 0, v)

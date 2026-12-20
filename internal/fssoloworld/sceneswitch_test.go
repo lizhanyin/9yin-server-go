@@ -4,6 +4,7 @@ package fssoloworld
 // 切换期位移守卫/同场景传送。sceneSwitchGap 测试内调短。
 
 import (
+	"bytes"
 	"encoding/binary"
 	"testing"
 	"time"
@@ -79,8 +80,10 @@ func TestSceneSwitchFlow(t *testing.T) {
 		t.Fatalf("stale movement leaked during switch: %v", pl.roleState.Position)
 	}
 
-	// gap 后 0x0B/0x0D 到位 → 就绪屏障 awaitReady。
-	deadline := time.Now().Add(2 * time.Second)
+	// gap 后 0x0B/0x0D 到位 → 就绪屏障 awaitReady。上限 10 秒：进程里第一次切图要懒加载目标场景
+	// 的数据，机器忙时能超过 2 秒（2026-12-19 夜并行构建时见过两次「awaitReady not armed」）；
+	// 就绪了一出循环就走，不拖慢正常路径。
+	deadline := time.Now().Add(10 * time.Second)
 	for s.pendingSceneSwitch(pl) == nil && time.Now().Before(deadline) {
 		time.Sleep(time.Millisecond)
 	}
@@ -192,8 +195,8 @@ func isCustomizingPush(f []byte) bool {
 
 // TestSceneSwitchPushesCustomizing 切图 = 一次完整进场：705 随进场先发
 // （官服口径——登录段单发，0x0B 之前、先于客户端切图后的 107 转储），
-// 载荷逐字节等于存档；0x09 之后的重入簇不重发；0x0C 复位 entryReady，
-// 切图后的登录期转储不冲存档。
+// 载荷逐字节等于存档，683 自动填充暗器开关紧排在它前面；0x09 之后的
+// 重入簇不重发；0x0C 复位 entryReady，切图后的登录期转储不冲存档。
 func TestSceneSwitchPushesCustomizing(t *testing.T) {
 	s, pl := newCustomTestServer(t)
 	prevGap := sceneSwitchGap
@@ -203,6 +206,12 @@ func TestSceneSwitchPushesCustomizing(t *testing.T) {
 	saved := rolestate.BinaryString("\x01e\x01SAVED\xa1")
 	pl.roleState.Customizing = saved
 	pl.entryReady = true // 旧场景已就绪
+	// 683 自动填充暗器开关随 705 同位补发，排在它前面（登录段同序：683 → 705 → 0x0B）。
+	pl.roleState.AutoEquipShotWeapon = true
+	autoFill, err := entergen.ShotWeaponAutoFillFrame(pl.roleState)
+	if err != nil {
+		t.Fatal(err)
+	}
 	frames := captureFrames(t)
 	dest, _ := resolveSceneDestination("born01")
 	dest.Position = [4]float64{990, 6.66, 532, 4.7}
@@ -217,7 +226,8 @@ func TestSceneSwitchPushesCustomizing(t *testing.T) {
 	if pl.roleState.Customizing != saved {
 		t.Fatalf("login-time dump after scene switch overwrote saved config: %q", pl.roleState.Customizing)
 	}
-	deadline := time.Now().Add(2 * time.Second)
+	// 等 awaitReady（上限同上：10 秒）。
+	deadline := time.Now().Add(10 * time.Second)
 	for s.pendingSceneSwitch(pl) == nil && time.Now().Before(deadline) {
 		time.Sleep(time.Millisecond)
 	}
@@ -238,8 +248,11 @@ func TestSceneSwitchPushesCustomizing(t *testing.T) {
 			entryAt = i
 		}
 	}
-	if pushes != 1 || push < 0 || push > entryAt || entryAt < 0 {
+	if pushes != 1 || push < 1 || push > entryAt || entryAt < 0 {
 		t.Fatalf("want exactly one 705 before 0x0B: pushes=%d push=%d entry=%d ops=% x", pushes, push, entryAt, opOf(pre))
+	}
+	if countFrame(pre, autoFill) != 1 || !bytes.Equal(pre[push-1], autoFill) {
+		t.Fatalf("want exactly one 683 right ahead of 705: push=%d ops=% x", push, opOf(pre))
 	}
 	msg, err := entergen.ParseCustomMessage(pre[push])
 	if err != nil {
@@ -255,8 +268,8 @@ func TestSceneSwitchPushesCustomizing(t *testing.T) {
 		t.Fatal("entryReady must arm at ClientReady")
 	}
 	for _, f := range (*frames)[mark:] {
-		if isCustomizingPush(f) {
-			t.Fatal("reentry cluster re-pushed 705 (must be sent once per entry, before 0x0B)")
+		if isCustomizingPush(f) || bytes.Equal(f, autoFill) {
+			t.Fatal("reentry cluster re-pushed 683/705 (must be sent once per entry, before 0x0B)")
 		}
 	}
 	// 0x09 之后的编辑提交照常落库。

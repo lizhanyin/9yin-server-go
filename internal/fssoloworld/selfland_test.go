@@ -113,6 +113,15 @@ func TestSelfLandKinds(t *testing.T) {
 		{"CS_wd_tjj04", noTarget, false, selfLandNone, false, "燕子掠波：TargetType=8（脚底地面）的范围技"},
 		{"CS_wd_tjj01", noTarget, false, selfLandNone, false, "锁定技"},
 		{"CS_gb_shx04", noTarget, true, selfLandNone, false, "同名 buff 没有时限：不挂、不落"},
+		{"CS_tm_ywt08", noTarget, true, selfLandNone, false, "冤魂缠足：同名 buff 是敌人的减速限轻功，不落"},
+		{"wx_jh_yxjf02", noTarget, true, selfLandNone, false, "箫史乘龙(神速)：同名 buff 是敌人的减速，不落"},
+		// 2026-12-19 逐招核（459 招）：对不上的五个。
+		{"CS_jh_jsz06", noTarget, true, selfLandNone, false, "敬思：同名的是 10 秒的场，受到伤害降低 15% 的是 _1，不落"},
+		{"CS_jh_ncd06", noTarget, true, selfLandNone, false, "落疏雨：同名的是「最近一次施展过的招式」60 秒标记，盾是 _01，不落"},
+		{"wuji_CS_dm_fmgf07", noTarget, true, selfLandNone, false, "镇魔（武技）：拿业炎换的，招式直接给的是虎伏，不落"},
+		{"wuji_CS_tm_fgzyc05", noTarget, true, selfLandNone, false, "潜踪蹑迹（武技）：挂到的是烟雾里敌人那一份，不落"},
+		{"zf_jh_06_02", noTarget, true, selfLandNone, false, "势如破竹：同名的是被打到的人的减防，不落"},
+		{"wx_jh_tlq07", noTarget, true, selfLandBuff, true, "螳螂展翅：状态说明写旧了（身法），属性包是臂力 +10，同招式描述，照挂"},
 	} {
 		d := def(tc.skill)
 		if got := selfAimCast(d, tc.cast); got != tc.aim {

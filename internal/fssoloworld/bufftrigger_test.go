@@ -15,6 +15,7 @@ import (
 
 	"github.com/lizhanyin/9yin-server-go/internal/bufftrigger"
 	"github.com/lizhanyin/9yin-server-go/internal/rolestate"
+	"github.com/lizhanyin/9yin-server-go/internal/skilldesc"
 )
 
 // withTriggers 铺一张只有这些行的触发表并换上目录。
@@ -561,6 +562,46 @@ func TestTriggerAmountAndCCHPDelta(t *testing.T) {
 	}
 }
 
+// TestTriggerNoCastRowForSelfLand 不带目标出招时落在自己身上的那一类招式（selfland.go 在判定帧挂同名 buff），
+// 产物与订正表里不能有「出招即挂同名 buff」的行：有了就是受理那一刻挂一次、判定帧又挂一次（2026-12-19 审查——
+// 生成器一度给 140 招出了这种行）。判据直接用引擎的 selfLandSkill / selfLandBuff。
+func TestTriggerNoCastRowForSelfLand(t *testing.T) {
+	cat := fullTriggers(t)
+	if total, _, missing := cat.Count(); missing || total == 0 {
+		t.Skip("仓内还没有 Buff_Trigger.xml")
+	}
+	s := newPvpFixture(t).s
+	skills := s.combatLua().skills
+	if skills == nil {
+		t.Skip("技能构建产物缺席")
+	}
+	landed := map[string]bool{} // 这一类里有行的招式：判据要真对得上数据，这道闸才不是空的
+	cat.Each(func(r bufftrigger.Trigger) bool {
+		// 行是按层出的（0＝各层一样）：按这一行自己的层取定义——同一招不同层可以不同类
+		// （wx_wd_tjj02 只有 2 层带命中形状，引擎在 2 层不落自己身上，那一层的出招行不重复）。
+		lv := r.Level
+		if lv <= 0 {
+			lv = 1
+		}
+		def, err := skills.Definition(r.ID, lv)
+		if err != nil || !selfLandSkill(def) || def.TargetShape.Kind != 0 {
+			return true
+		}
+		bd, mounts := s.selfLandBuff(def)
+		if !mounts {
+			return true
+		}
+		landed[r.ID] = true
+		if r.Enabled && r.Event == bufftrigger.EventCast && r.Target == skilldesc.TargetSelf && r.Add == bd.ID && r.Lua == "" {
+			t.Errorf("%s L%d：不带目标出招落在自己身上那一拍引擎已挂 %s，触发表又出一行出招挂它（重复挂）", r.ID, r.Level, r.Add)
+		}
+		return true
+	})
+	if len(landed) < 100 {
+		t.Fatalf("落在自己身上那一类里有行的招式只有 %d 个，判据没对上数据", len(landed))
+	}
+}
+
 func TestTriggerProductLoads(t *testing.T) {
 	cat := fullTriggers(t)
 	total, _, missing := cat.Count()
@@ -575,6 +616,7 @@ func TestTriggerProductLoads(t *testing.T) {
 	if skills == nil {
 		t.Skip("技能构建产物缺席")
 	}
+	kinds := fullHitEffects(t)
 	seen := map[string]bool{}
 	enabled := 0
 	cat.Each(func(r bufftrigger.Trigger) bool {
@@ -587,13 +629,23 @@ func TestTriggerProductLoads(t *testing.T) {
 		}
 		if r.Enabled {
 			enabled++
-			if r.Add == "" && r.Heal == "" && r.MP == "" && r.Lua == "" {
+			if r.Add == "" && r.Heal == "" && r.MP == "" && r.Lua == "" && r.Ctrl == "" && r.Remove == "" {
 				t.Errorf("%s 的 %s 行开着却什么也不做", r.ID, r.Event)
 			}
 		}
-		for _, id := range []string{r.Add, r.CD} {
-			if id != "" && !skills.BuffExists(id) {
+		refs := []string{r.Add, r.CD}
+		if key, _, _ := strings.Cut(r.Cost, ":"); key != "hp" && key != "mp" { // v1.8：摘的 / 消耗的状态也要在 buff 目录里
+			refs = append(refs, key)
+		}
+		refs = append(refs, strings.Split(r.Remove, ",")...)
+		for _, id := range refs {
+			if id != "" && id != "carrier" && !skills.BuffExists(id) {
 				t.Errorf("%s 的行引用了 buff 目录里没有的 %s", r.ID, id)
+			}
+		}
+		if kind, _, _ := strings.Cut(r.Ctrl, ":"); r.Ctrl != "" { // Ctrl 的种类拼错时引擎什么都不做，装载不报错——在这里查
+			if _, ok := kinds.Kind(kind); !ok {
+				t.Errorf("%s 的行 Ctrl 用了 ControlKind.xml 里没有的种类 %q", r.ID, kind)
 			}
 		}
 		return true
@@ -651,6 +703,87 @@ func TestTriggerCritCond(t *testing.T) {
 	row = bufftrigger.Trigger{Cond: "player"}
 	if f.s.triggerCondOK(f.a, row, triggerEvent{}) || !f.s.triggerCondOK(f.a, row, triggerEvent{other: playerHandle(f.b)}) {
 		t.Fatal("player 条件只认对手是玩家")
+	}
+}
+
+// 2026-12-18 加的条件（招式描述里的「击破招架 / 对方带着某状态 / 倒地 / 空中」）：broke 只认这一击的破防位
+// （2026-12-20 裁决：虚招命中举架的人＝破招架——见 TestTriggerGuardBreakFeint）；tbuff: 只认对方带着它；
+// tdown / tair 看对方的姿态（玩家：倒地态 / 位移镜像的空中态；NPC：倒地只认击倒受控在身，空中不认）。
+func TestTriggerTargetConds(t *testing.T) {
+	f := newPvpFixture(t)
+	ok := func(cond string, ev triggerEvent) bool {
+		return f.s.triggerCondOK(f.a, bufftrigger.Trigger{Cond: cond}, ev)
+	}
+	other := triggerEvent{other: playerHandle(f.b)}
+	carrierOn(f, f.b, "buf_cs_test_x", 1)
+	carrierOn(f, f.a, "buf_cs_test_self", 1)
+	if !ok(bufftrigger.CondTargetBuff+"buf_cs_test_x", other) || ok(bufftrigger.CondTargetBuff+"buf_cs_test_self", other) ||
+		ok(bufftrigger.CondTargetBuff+"buf_cs_test_x", triggerEvent{}) {
+		t.Fatal("tbuff:状态号 只认对方带着它")
+	}
+	if ok(bufftrigger.CondGuardBreak, other) || !ok(bufftrigger.CondGuardBreak, triggerEvent{other: playerHandle(f.b), parried: true, broke: true}) {
+		t.Fatal("broke 只认这一击的破防位")
+	}
+	if ok(bufftrigger.CondTargetAir, other) || ok(bufftrigger.CondTargetDown, other) {
+		t.Fatal("站着的人既不在空中也不倒地")
+	}
+	f.s.handleMovementUpload(f.b, rushTakeoffUpload(0xA0002A03, 10, 2.5, 3, 12, 3, 4))
+	if !ok(bufftrigger.CondTargetAir, other) || ok(bufftrigger.CondTargetDown, other) {
+		t.Fatalf("起跳上报后对方在空中: air=%t", f.s.playerAirState(f.b))
+	}
+	setDown := func(v int) {
+		st := &f.b.combat
+		st.mu.Lock()
+		f.s.ensureLiveLocked(st, f.b)
+		st.live.down = v
+		st.mu.Unlock()
+	}
+	setDown(logicInjury)
+	if !ok(bufftrigger.CondTargetDown, other) {
+		t.Fatal("对方重伤倒地：tdown 应成立")
+	}
+	setDown(0)
+	if ok(bufftrigger.CondTargetDown, other) {
+		t.Fatal("起身了：tdown 不该成立")
+	}
+
+	// NPC：倒地只认击倒受控在身；空中不认。
+	cf := newCombatFixture(t, 1, nil)
+	npc := triggerEvent{other: npcHandle(cf.monster)}
+	npcOK := func(cond string) bool { return cf.s.triggerCondOK(cf.pl, bufftrigger.Trigger{Cond: cond}, npc) }
+	if npcOK(bufftrigger.CondTargetDown) || npcOK(bufftrigger.CondTargetAir) {
+		t.Fatal("NPC 没受控不算倒地；空中态不认")
+	}
+	cf.monster.mu.Lock()
+	cf.monster.buffs = append(cf.monster.buffs, combatBuff{id: "test_knockdown", ctrl: &controlTag{kind: "knockdown"}})
+	cf.monster.mu.Unlock()
+	if !npcOK(bufftrigger.CondTargetDown) {
+		t.Fatal("NPC 被击倒的受控在身：tdown 应成立")
+	}
+
+	// 端到端：b 架着，a 用普攻（实招）打——招架值只剩一招的量、被打到 0 的那一击也不算破防（用户 2026-12-20
+	// 裁决：技能描述里的「破防成功」都是虚招破招架，那一种见 TestTriggerGuardBreakFeint）；招架值够的不算；
+	// 本来就是 0 的那一击也不是它打空的。
+	brokeHit := func(parry int) string {
+		f := newPvpFixture(t)
+		if !f.s.combatLua().skills.BuffExists(trigFollow) {
+			t.Skip("夹具树里没有 " + trigFollow)
+		}
+		withTriggers(t, `<Property ID="zs_normal_00" Event="hit" Target="self" Cond="broke" Add="`+trigFollow+`"/>`)
+		f.jianghu(f.a)
+		f.stanceParrying(f.b)
+		st := &f.b.combat
+		st.mu.Lock()
+		f.s.ensureLiveLocked(st, f.b)
+		st.live.parry = parry
+		st.mu.Unlock()
+		f.strike()
+		return f.buffsTextOf(f.a)
+	}
+	for _, parry := range []int{parryValuePerHit - 1, 500, 0} {
+		if got := brokeHit(parry); got != "" {
+			t.Fatalf("实招被招架住的一击（招架值 %d）不算破防，实得 %q", parry, got)
+		}
 	}
 }
 
@@ -773,5 +906,35 @@ func TestTriggerProductEndToEnd(t *testing.T) {
 	got := f.buffsTextOf(f.b)
 	if !strings.Contains(got, "buf_ng_wd_003_1,") || !strings.Contains(got, "buf_ng_wd_003_cd,") {
 		t.Fatalf("上清无极功：气血低于 30%% 被打应挂金丹渡劫与丹气过盛: %q", got)
+	}
+}
+
+// 订正行的 Overlay 覆写叠加上限（武曲：逐级行 OverlayCount=0、描述写「可叠加49层」）：在身时再触发叠一层、
+// 叠到上限只刷新到期；不写 Overlay 的照旧——逐级行不叠层的再触发只刷新。
+func TestTriggerOverlayOverride(t *testing.T) {
+	f := newPvpFixture(t)
+	if !f.s.combatLua().skills.BuffExists(trigFollow) {
+		t.Skip("夹具树里没有 " + trigFollow)
+	}
+	withTriggers(t, `<Property ID="zs_normal_00" Event="hit" Target="self" Add="`+trigFollow+`" Overlay="3"/>`)
+	f.jianghu(f.a)
+	f.strike()
+	if got := f.buffsTextOf(f.a); !strings.Contains(got, "/3") {
+		t.Fatalf("写了 Overlay=3 的应按叠层挂（带 层数/上限）: %q", got)
+	}
+	for i := 0; i < 4; i++ {
+		f.strikeAgain()
+	}
+	if got := f.buffsTextOf(f.a); !strings.Contains(got, "×3/3") {
+		t.Fatalf("再触发应一层层叠到上限 3: %q", got)
+	}
+	// 不写 Overlay：逐级行不叠层的，再触发只刷新到期，没有层数。
+	f = newPvpFixture(t)
+	withTriggers(t, `<Property ID="zs_normal_00" Event="hit" Target="self" Add="`+trigFollow+`"/>`)
+	f.jianghu(f.a)
+	f.strike()
+	f.strikeAgain()
+	if got := f.buffsTextOf(f.a); got != trigFollow+",10s" {
+		t.Fatalf("不写 Overlay 的不该叠层: %q", got)
 	}
 }

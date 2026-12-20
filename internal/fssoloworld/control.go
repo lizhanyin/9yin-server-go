@@ -68,6 +68,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/lizhanyin/9yin-server-go/internal/bufftrigger"
 	"github.com/lizhanyin/9yin-server-go/internal/entergen"
 	"github.com/lizhanyin/9yin-server-go/internal/hiteffect"
 	"github.com/lizhanyin/9yin-server-go/internal/modifypack"
@@ -139,11 +140,11 @@ func beatOn(beat string, pos hitBeat) bool {
 	return err == nil && n == pos.beat
 }
 
-// castSkillLevel 出招人这一招的等级：学过的取学到的等级（形态技 _hide / _sky 跟主招）；
-// 没学过、或没有出招人（脚本查询）按 1 级。
+// castSkillLevel 出招人这一招的等级：学过的取学到的等级（形态技 _hide / _sky、魅影的 _npc 招
+// 跟主招——魅影技能等级跟随主人该招层数）；没学过、或没有出招人（脚本查询）按 1 级。
 func castSkillLevel(pl *Player, skill string) int {
 	base := skill
-	for _, mark := range []string{"_hide", "_sky"} {
+	for _, mark := range []string{"_hide", "_sky", "_npc"} {
 		if i := strings.Index(base, mark); i > 0 {
 			base = base[:i]
 		}
@@ -189,6 +190,21 @@ func (s *Server) controlAt(skill string, level int, pos hitBeat, caster *Player)
 		caster.combat.mu.Unlock()
 	}
 	return &out
+}
+
+// hostileControl 这一招有没有对着受击者生效的命中控制行（按出招人的技能等级）：非伤害的招里有，就是冲着目标去的——
+// 攻击门照拦（skill.go 受理处：和平模式下点了人回「打不了」，不白扣内力进冷却）。
+func (s *Server) hostileControl(pl *Player, skill string) bool {
+	cat := s.hitEffects()
+	if cat == nil {
+		return false
+	}
+	for _, e := range cat.All(skill, castSkillLevel(pl, skill)) {
+		if e.Enabled && e.Target == skilldesc.TargetVictim {
+			return true
+		}
+	}
+	return false
 }
 
 // controlBreaksParry 这一击的受控里有没有破架行（受击者在招架中就松架）；没有受控行
@@ -630,7 +646,11 @@ func (s *Server) applyControlOne(sink *frameSink, v *controlVictim, e hiteffect.
 	}
 	// 本击随后有没有带 c56 的受控帧簇（位移 / 击倒）：有，c56 归那一簇，打断簇里不再发。
 	cluster := displace || kind.Down != 0
-	if kind.Interrupt && s.victimCasting(v) {
+	broke, brokeSkill := kind.Interrupt && s.victimCasting(v), ""
+	if broke {
+		if v.pl != nil {
+			brokeSkill = castingSkill(v.pl) // 打断前取：事件触发（bufftrigger.go）的 break 事件要带这一招
+		}
 		s.interruptVictim(sink, v, pushed, cluster, kind.Block)
 	}
 	// 命中硬直 buff：首击挂到受击者身上的「被这一招打中」标记（抓包：buf_<命中动作> 3 秒）。
@@ -642,6 +662,17 @@ func (s *Server) applyControlOne(sink *frameSink, v *controlVictim, e hiteffect.
 	}
 	if displace {
 		s.knockVictim(sink, v, from, attackerValue, move)
+	}
+	if v.pl == nil {
+		return
+	}
+	// 事件触发（bufftrigger.go）：受控落地之后的两个事件，都落在受击者身上（对手方＝施放者）——
+	// 被打断的 break（「被打断时」）、被位移 / 击倒的 knock（「被击飞后…」）。
+	if broke {
+		s.fireTriggers(sink, triggerEvent{event: bufftrigger.EventBreak, owner: v.pl, other: caster, skill: brokeSkill})
+	}
+	if displace || kind.Down != 0 {
+		s.fireTriggers(sink, triggerEvent{event: bufftrigger.EventKnock, owner: v.pl, other: caster})
 	}
 }
 

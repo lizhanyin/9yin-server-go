@@ -90,6 +90,12 @@ type RoleState struct {
 	Money          int64 `json:"money,omitempty"`          // 碎银（CapitalType1）
 	OfficialSilver int64 `json:"officialSilver,omitempty"` // 官银（CapitalType2）
 	Gold           int64 `json:"gold,omitempty"`           // 黄金（CapitalType0）
+	// 疗伤计数（fssoloworld/relive.go；玩家属性 ReliveCount / DailyReliveCount）：连续原地疗伤
+	//（含痊愈疗伤）的次数——疗伤费随它涨、两次间隔超过 30 秒从头算；当日疗伤次数与它所属的
+	// 自然日（每天上限 10 次）。
+	ReliveCount      int32  `json:"reliveCount,omitempty"`
+	DailyReliveCount int32  `json:"dailyReliveCount,omitempty"`
+	ReliveDay        string `json:"reliveDay,omitempty"`
 	// LiveGrooves 历练累计（玩家属性 LiveGroove_1..5，下标 1..5；任务完成
 	// 奖励 prize_base 的 LiveGroove/LiveGrooveCount 累加进来；内修历练层
 	// 100s 步进累积/转化也写这里，槽上限 999000 毫）。0＝无。
@@ -150,6 +156,12 @@ type RoleState struct {
 	// Set 区分「从未设置」（不下发，客户端保持本地默认）与显式 0。
 	OperateMode    int32 `json:"operateMode,omitempty"`
 	OperateModeSet bool  `json:"operateModeSet,omitempty"`
+	// ParryType 招架类型（C2S 218 → 属性 475；0=手动招架 / 2=自动招架）。0 是缺省，不下发。
+	ParryType int32 `json:"parryType,omitempty"`
+	// AutoEquipShotWeapon 自动填充暗器开关（设置页勾选框，C2S 272 → S2C 683）：暗器打空时按背包
+	// 格号取第一叠已绑的穿上（ammostack.go）。与个性配置串 Customizing 的 [33] 是同一个开关的两处
+	// 落点，现值读 entergen.ShotWeaponAutoFillOn（任一为开）。缺省关。
+	AutoEquipShotWeapon bool `json:"autoEquipShotWeapon,omitempty"`
 	// NeiGongBind 内功栏绑定串（C2S 199 → 属性 201；25 格 "v;"+尾分号）。
 	NeiGongBind string `json:"neiGongBind,omitempty"`
 	// Shortcuts 快捷栏基线（C2S 200/201 编辑 → shortcut_rec 0x11 行重放）。
@@ -617,6 +629,10 @@ type EquipItem struct {
 	EquipType string `json:"equipType,omitempty"`
 	Seq       int64  `json:"seq,omitempty"`
 	UID       string `json:"uid,omitempty"`
+	// Amount / MaxAmount 可堆叠暗器（飞镖 / 飞刀 / 弹丸 / 箭…）整叠穿戴的件数与叠上限：0＝不是
+	// 一叠（单件装备，按 1 件发）。
+	Amount    int `json:"amount,omitempty"`
+	MaxAmount int `json:"maxAmount,omitempty"`
 	ItemTraits
 }
 
@@ -1408,6 +1424,15 @@ func BirthSectionOf(book string) string {
 		return b.Section
 	}
 	return DefaultBirthSection
+}
+
+// ReliveDayCount 当日已疗伤的次数（换了自然日从头算，只读不改）：疗伤记账与进场 0x0D 的
+// DailyReliveCount 共用。
+func ReliveDayCount(rs *RoleState) int32 {
+	if rs.ReliveDay == time.Now().Format("2006-01-02") {
+		return rs.DailyReliveCount
+	}
+	return 0
 }
 
 // relivePinned 官服抓包实证的出生地复活点节（场景 resource → 节名）。同场景

@@ -40,12 +40,8 @@ func selfAimCast(def skilldata.Definition, cast skillCast) bool {
 		(stanceIsSelf(def) || def.TargetType&2 != 0)
 }
 
-// selfLandSkill 能落在自己身上的那一类：自身架招以外的自身目标普技，非伤害、非架招、作用
-// 范围「仅影响作用目标」（范围形状的照常索敌，不进这里）。
-func selfLandSkill(def skilldata.Definition) bool {
-	return def.Script == skilldata.ScriptNormal && def.TargetType&2 != 0 && def.IsDamage == 0 &&
-		def.EffectType != skilldata.SkillEffectTypeStance && def.HitShape.Kind == 0
-}
+// selfLandSkill 能落在自己身上的那一类（判定在 skilldata：触发生成器按同一条不给这类招式出「出招即挂」的行）。
+func selfLandSkill(def skilldata.Definition) bool { return def.SelfLandTarget() }
 
 // selfLandKind 落在自己身上之后做什么。
 type selfLandKind uint8
@@ -75,18 +71,19 @@ func (s *Server) landsOnSelf(def skilldata.Definition, cast skillCast) bool {
 	return !stanceIsSelf(def) && selfAimCast(def, cast) && s.selfLandKindOf(def) != selfLandNone
 }
 
-// selfLandBuff 落在自己身上时挂的同名 buff：带时限的才算（0 = 持久的不挂，见文件头）。
+// selfLandBuff 落在自己身上时挂的同名 buff：带时限的才算（0 = 持久的不挂，见文件头）；是给敌人的负面的
+// 不挂（skilldata.SelfLandBuffSkipped）。
 func (s *Server) selfLandBuff(def skilldata.Definition) (skilldata.BuffDefinition, bool) {
 	catalog := s.skillCatalog()
 	if catalog == nil {
 		return skilldata.BuffDefinition{}, false
 	}
-	for _, candidate := range stanceBuffCandidates(def.ID) {
+	for _, candidate := range skilldata.SameNameBuffCandidates(def.ID) {
 		if !catalog.BuffExists(candidate) {
 			continue
 		}
 		bd, err := catalog.Buff(candidate, def.Level)
-		return bd, err == nil && bd.LifeTimeMS > 0
+		return bd, err == nil && bd.LifeTimeMS > 0 && !skilldata.SelfLandBuffSkipped(candidate)
 	}
 	return skilldata.BuffDefinition{}, false
 }

@@ -23,6 +23,7 @@ import (
 	"math"
 	"time"
 
+	"github.com/lizhanyin/9yin-server-go/internal/bufftrigger"
 	"github.com/lizhanyin/9yin-server-go/internal/entergen"
 	"github.com/lizhanyin/9yin-server-go/internal/rolestate"
 
@@ -157,6 +158,16 @@ func (s *Server) expireBuff(target script.Handle, buff combatBuff) {
 	m169, own := s.buffDetachCluster(target, taken)
 	s.deliverBuffFrames(target, append([][]byte{m169}, own...)...)
 	s.controlEnded(nil, target, taken) // 受控载体到期：State 复位、NPC 接回决策（control.go）
+	if target.Kind == script.KindPlayer {
+		if pl := s.playerByKey(target.ID); pl != nil {
+			// 事件触发（bufftrigger.go）：载体到期的 expire——行挂在到期的那一个状态上（「N 秒后发作」）。
+			// 到期没有外层的那一拍，帧汇自己发。
+			sink := s.sinkFor(pl)
+			s.fireCarrierEvent(sink, triggerEvent{event: bufftrigger.EventExpire, owner: pl},
+				triggerCarrier{id: taken.id, level: taken.level, buff: true, caster: taken.caster})
+			sink.flush()
+		}
+	}
 }
 
 // buffTick 周期触发（EffectType 3：X 秒内每 EffectTimer 一次）：这一拍（buffTickFire）

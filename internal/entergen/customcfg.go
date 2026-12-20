@@ -90,6 +90,16 @@ func PlayerObjectConfigFrames(ctx Context) ([][]byte, error) {
 		frames = append(frames, frame)
 	}
 
+	// 475 招架类型：开了自动招架才推（物化帧带的是 0；设置窗的单选读它，autoparry.go）。
+	if state.ParryType != 0 {
+		frame, err := ObjectPropertyFrame(ctx.Identity.ObjectID, ctx.Identity.OwnerID, 0,
+			[]IndexedProperty{NamedProperty("ParryType", Int32Value(state.ParryType))})
+		if err != nil {
+			return nil, fmt.Errorf("encode parry type: %w", err)
+		}
+		frames = append(frames, frame)
+	}
+
 	// 201 内功栏绑定串（get_svr_ng_bind 以 QueryProp 读它初始化绑定
 	// 框；不回推则两端永不收敛）。
 	if state.NeiGongBind != "" {

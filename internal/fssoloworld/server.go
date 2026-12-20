@@ -108,6 +108,9 @@ type Server struct {
 	// luaObjs Lua 宿主侧的容器 / 物品对象与钩子语境（luahost.go；零值可用，与
 	// aux 共用 nextHandle 取号）。
 	luaObjs luaObjectRegistry
+	// trigPending 排着的事件触发（bufftrigger_ext.go fireCarrierEvent）：触发的动作里冒出来的叠层 /
+	// 到期事件，外层发完了接着发。事件循环上读写。
+	trigPending []pendingTrigger
 
 	// lootBoxes 怪物死亡掉落箱辅助对象登记表（loot.go；零值可用）。
 	lootMu    sync.Mutex
@@ -130,10 +133,13 @@ type Server struct {
 	cloneInsts map[string]*cloneInstance
 	cloneNext  int
 
-	// teams 队伍表（team.go；事件循环串行，不加锁。零值可用——teamCreate
-	// 懒建 map）。TeamID 计数器 teamSeq。
-	teams   map[int32]*gameTeam
-	teamSeq int32
+	// teams 队伍表（team.go；事件循环串行，不加锁。零值可用——teamNew 懒建 map）；
+	// TeamID 计数器 teamSeq；teamInvites 挂着的组队邀请→过期时刻；teamTickOn 队员状态拍
+	// 在排（有两人以上的队才排）。
+	teams       map[int32]*gameTeam
+	teamSeq     int32
+	teamInvites map[teamInvite]time.Time
+	teamTickOn  bool
 
 	// companion 江湖伙伴（companion.go；进程级单例文档实体，不是 AI 玩家。只在事件
 	// 循环上碰，companionOf 懒建）。
@@ -743,6 +749,7 @@ func (s *Server) leaveWorld(pl *Player, retire bool) {
 	// 的未进场会话跳过）。存档发出后不等待回执（0x03 trace 簿记）。
 	if pl.haveRoleState {
 		s.taskResetExitDrop(pl) // 真怪在场时下线：可重置的引导战斗任务这一场作废，只改档（taskreset.go）
+		s.offlineStampDown(pl)  // 离线时刻要在存档前落档——重登按它结算离线转化与收益（offlineavatar.go）
 		s.sendRoleSave(pl)      // 副本实例内：锚点替换在此生效（gmsave.go）
 	}
 	pl.retired.Store(retire)

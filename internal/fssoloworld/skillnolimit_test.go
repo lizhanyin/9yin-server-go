@@ -73,6 +73,7 @@ func newNoLimitFixture(t *testing.T) *noLimitFixture {
 	pl := s.players.AddPlayer(7, 0, "")
 	pl.State, pl.haveRoleState = PlOnline, true
 	pl.roleState.MP = 55
+	wearAmmo(pl, 60) // hw_normal_fb 出招扣件（微型产物的消耗包也写扣 1）：得先穿一叠飞镖（ammostack.go）
 	f := &noLimitFixture{s: s, pl: pl}
 	f.origin, f.clock = time.Unix(1_700_000_000, 0), time.Unix(1_700_000_000, 0)
 	prevOut, prevNow, prevAfter := clientSendObserver, combatNow, combatAfterFunc

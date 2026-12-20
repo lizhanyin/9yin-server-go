@@ -646,11 +646,17 @@ func (s *Server) npcTaskProgressTo(pl *Player, taskID uint32, tail npcTaskStepTa
 		entergen.GridInt(entergen.RecordColFlags, entergen.TaskRecordFlagDone|hunter)))
 	out.add(entergen.TaskRecordGridFrame(id.ObjectID, id.OwnerID, start+uint16(k),
 		entergen.GridInt(entergen.RecordColFlags, entergen.TaskRecordFlagSettled|hunter)))
+	// 脚本步记满的提示（1343 的 523 灭火）在下一行 flags 之前（官服 #6505–#6507；taskhint.go）。
+	// 记满后紧跟的场景剧本（1344 的 565：赵子亟轻功指导）在下一行 flags 之前（官服 #7660；guidestep.go）。
+	out.addAll(s.taskStepScenarioFrames(step), nil)
+	doneHinted := s.npcTaskStepDoneHint(pl, out, task, step)
 	if !last && task.Steps[k+1].Subtype == taskdata.StepHunter {
 		out.add(entergen.TaskRecordGridFrame(id.ObjectID, id.OwnerID, start+uint16(k+1),
 			entergen.GridInt(entergen.RecordColFlags, entergen.TaskRecordFlagHunterActive)))
 	}
-	s.npcTaskStepHint(pl, out, task.ID, step, granted)
+	if !doneHinted {
+		s.npcTaskStepHint(pl, out, task.ID, step, granted)
+	}
 	s.npcTaskMarkFrames(pl, out)
 	out.add(entergen.TaskStepOkActionFrame(id))
 	if tail.npc.ObjectID != 0 {
@@ -911,11 +917,18 @@ func npcTaskStubbed(task taskdata.Task) bool {
 }
 
 // npcTaskAutoStepKind 当前步的自动推进方式：刷得出真怪的杀怪步不自动推进（杀了才
-// 记进度，taskspawn.go）；其余占位对象里，特殊步到步即过，杀怪步与无对话的事件
-// 交互步定时占位。两者都受占位开关约束。
+// 记进度，taskspawn.go），到点记满的交互步与等玩家操作的特殊步也不自动推进
+// （guidestep.go）；其余占位对象里，特殊步到步即过，杀怪步与无对话的事件交互步
+// 定时占位。占位那两类受占位开关约束。
 func (s *Server) npcTaskAutoStepKind(pl *Player, task taskdata.Task, step taskdata.Step) (immediate, scheduled bool) {
 	if step.Subtype == taskdata.StepHunter && s.taskSpawnable(pl, task, step) {
 		return false, false
+	}
+	if taskArriveStepOf(task, step) {
+		return false, false // 到点记满：走到点上才过（guidestep.go）
+	}
+	if _, wait := taskSpecialWaitKey(step); wait {
+		return false, false // 等玩家操作的特殊步（guidestep.go）
 	}
 	if !npcTaskStubbed(task) {
 		return false, false
@@ -955,6 +968,7 @@ func (s *Server) npcTaskAutoSteps(pl *Player, taskID uint32) {
 		if npcTaskStepDone(track, step) {
 			return // 末步已记满、等玩家提交：没有可自动推进的步
 		}
+		s.taskSpecialPrepare(pl, step) // 等玩家操作的特殊步：前置补齐（guidestep.go）
 		immediate, scheduled := s.npcTaskAutoStepKind(pl, task, step)
 		if (immediate || scheduled) && s.npcTaskMovieDefer(pl, taskID) {
 			return // 接取影像（剧情副本）在播：影像结束后接着推

@@ -141,7 +141,7 @@ func (s *Server) abductSell(pl *Player, shadow *Player, buyerID string) {
 	off.AbductorBy = ""
 	boy, girl := catalog.SlaveJobs()
 	saleJob := boy
-	if shadow.roleState.Sex == 1 {
+	if shadow.roleState.Sex == 2 { // 建号性别 1 男 / 2 女（roles.go）；没记的（0）当男的
 		saleJob = girl
 	}
 	if saleJob != "" {

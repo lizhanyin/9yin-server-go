@@ -128,7 +128,7 @@ func (s *Server) loadScenePlaces(dir string) *scenePlaces {
 	return sp
 }
 
-// placeOf 点 (x, y, z) 的宝地位号（纯函数；sp nil＝0）。
+// placeOf 点 (x, y, z) 的宝地位号（纯函数；sp nil＝0；city nil＝这个场景不判「市」）。
 func placeOf(sp *scenePlaces, clonePlace int32, x, y, z float64) int32 {
 	if sp == nil {
 		return 0
@@ -151,7 +151,7 @@ func placeOf(sp *scenePlaces, clonePlace int32, x, y, z float64) int32 {
 	if sp.clone {
 		return clonePlace
 	}
-	if sp.city.In(x, z) {
+	if sp.city != nil && sp.city.In(x, z) {
 		return placedata.PlaceShi
 	}
 	return placedata.PlaceNone
@@ -283,7 +283,10 @@ func (s *Server) gmPlaceCommand(nc net.Conn, pl *Player, who string, fields []st
 	sp := s.scenePlacesOf(scene)
 	markers, clone, cityZones := 0, false, 0
 	if sp != nil {
-		markers, clone, cityZones = len(sp.markers), sp.clone, sp.city.Zones()
+		markers, clone = len(sp.markers), sp.clone
+		if sp.city != nil {
+			cityZones = sp.city.Zones()
+		}
 	}
 	reading := func() string {
 		add := table.SpeedAdd(st.CurPlace, s.facultyWuXingOfTarget(st))

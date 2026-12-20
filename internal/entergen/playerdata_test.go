@@ -287,3 +287,28 @@ func TestSPIsSessionValue(t *testing.T) {
 		})
 	}
 }
+
+// TestPlayerVitalBatchDailyReliveCount 登录全量批带疗伤计数两位（复活窗的剩余次数读它）：连续疗伤
+// 恒发 0（官服 复活.pcapng 28.369：0x0D 存档值是 1 / 1，随后的批里是 0 / 0）；当日次数记账日
+// 是今天按记的数发，不是今天按 0 发。线型跟官方表（word）——decodeVitalProps 按表读，宽度不对会
+// 把整批读错位。
+func TestPlayerVitalBatchDailyReliveCount(t *testing.T) {
+	for _, tc := range []struct{ count int32; day, want string }{
+		{7, time.Now().Format("2006-01-02"), "7"},
+		{7, "2000-01-01", "0"},
+	} {
+		ctx := testContext(t)
+		ctx.State.DailyReliveCount, ctx.State.ReliveDay, ctx.State.ReliveCount = tc.count, tc.day, 3
+		frame, err := PlayerVitalBatchFrame(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		props, _ := decodeVitalProps(t, frame)
+		if props["ReliveCount"] != "0" {
+			t.Fatalf("连续疗伤次数发了 %q，要 0（重登连续疗伤从头算）", props["ReliveCount"])
+		}
+		if props["DailyReliveCount"] != tc.want {
+			t.Fatalf("记账日 %s：当日疗伤次数发了 %q，要 %s", tc.day, props["DailyReliveCount"], tc.want)
+		}
+	}
+}

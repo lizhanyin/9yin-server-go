@@ -761,7 +761,7 @@ func TestTaskSyncGuideChainToEnd(t *testing.T) {
 		t.Fatalf("1342 完成后应链推 1343: %+v", pl.roleState.TaskAccepted)
 	}
 
-	// 1343：杀怪 519×3 → 交互 575 → 杀怪 523 → 杀怪 520（末步自动提交）。
+	// 1343：杀怪 519×3 → 交互 575 → 脚本步 523（灭火）→ 杀怪 520（末步自动提交）。
 	start1343, _, _ := npcTaskRecordRows(pl, catalog, 1343)
 	row1343 := acceptedRow(1343)
 	for i := 0; i < 3; i++ {
@@ -774,15 +774,18 @@ func TestTaskSyncGuideChainToEnd(t *testing.T) {
 		t.Fatal("1343 交互步 575 未推进")
 	}
 	*frames = nil
-	s.npcTaskStubTick(pl, 1343) // 杀怪 523：非末步
+	s.npcTaskStubTick(pl, 1343) // 脚本步 523（灭火；这个夹具不在场里，物件刷不出来才占位）：非末步
+	// 记满后的头目横幅 m1 [2, Borninfo_1343_31] 在两次 flags 写之后、下一行 flags 之前
+	//（官服 #6505–#6507，taskhint.go）；m371 不计。
 	assertLines(t, taskSyncLines(t, *frames), []string{
 		fmt.Sprintf("13 Record row=%d c4=1", start1343+2),
 		fmt.Sprintf("13 Accepted row=%d c8=4", row1343),
 		fmt.Sprintf("13 Record row=%d c9=33", start1343+2),
 		fmt.Sprintf("13 Record row=%d c9=49", start1343+2),
+		`m1 2 "Borninfo_1343_31"`,
 		fmt.Sprintf("13 Record row=%d c9=1", start1343+3),
 		"m24 " + taskTestPlayer + ` 40 "task_ok"`,
-	}, "1343 杀怪 523")
+	}, "1343 脚本步 523")
 	// 杀怪 520：末步自动提交；完成簇里 1344 接取——种子已接行不重复加行：
 	// 目标行接在表尾（此刻只有它有进度行＝从第 0 行起），已接行逐格写
 	// 追踪标志/接取时刻，再置步序（官服 400.440s 的簇在已接表为空时是加
@@ -834,12 +837,17 @@ func TestTaskSyncGuideChainToEnd(t *testing.T) {
 		t.Fatalf("1344 提交后应链推 1348: %+v", pl.roleState.TaskAccepted)
 	}
 	assertRecordLayout(t, s, pl)
-	// 1348：交互 270 → 特殊步 2091 到步即过 → 末步自动提交 → 1349。
+	// 1348：交互 270 → 特殊步 2091「激活任意一条经脉」等玩家激活（guidestep.go；官服 #9208）
+	// → 末步自动提交 → 1349。
 	if !stepDone(1348) {
 		t.Fatal("1348 交互步 270 未推进")
 	}
+	if !pl.taskAcceptedContains(1348) || pl.taskAcceptedContains(1349) {
+		t.Fatalf("1348 特殊步要等玩家激活经脉，不该到步即过: %+v", pl.roleState.TaskAccepted)
+	}
+	s.taskSpecialAction(pl, taskSpecialJingMaiActivate)
 	if pl.taskAcceptedContains(1348) || !pl.taskAcceptedContains(1349) {
-		t.Fatalf("1348 特殊步到步即过后应自动提交并链推 1349: %+v", pl.roleState.TaskAccepted)
+		t.Fatalf("1348 激活经脉后应自动提交并链推 1349: %+v", pl.roleState.TaskAccepted)
 	}
 	// 1349：交互 269/271/272 → 杀怪 534（末步自动提交）→ 1597。
 	for i := 0; i < 3; i++ {
@@ -866,13 +874,27 @@ func TestTaskSyncGuideChainToEnd(t *testing.T) {
 		t.Fatalf("1345 完成后应重新接取 1346: accepted=%+v", pl.roleState.TaskAccepted)
 	}
 	assertRecordLayout(t, s, pl)
-	// 1346：事件交互步 568（无对话，不出确认窗）与杀怪步 521 走占位 → 剧情步 483。
+	// 1346：事件交互步 568（无对话，不出确认窗）走到事件点才记满、紧接着影像 478
+	//（guidestep.go）；杀怪步 521 这个夹具不在场里、照旧占位 → 剧情步 483。
 	if _, _, ok := s.npcTaskStepWindow(catalog, pl, "EventNpcBorn003003"); ok {
 		t.Fatal("事件交互步没有对话，不应出确认窗")
 	}
 	s.npcTaskStubTick(pl, 1346)
-	if got := track(1346); got.Step != 2 || got.Cur[0] != 1 {
-		t.Fatalf("1346 事件步占位后进度异常: %+v", got)
+	if got := track(1346); got.Step != 1 {
+		t.Fatalf("1346 事件步没走到点上不该占位过去: %+v", got)
+	}
+	pl.roleState.Position = guideArriveSpot
+	s.npcTaskLocked(pl, func() { s.taskArrivePoll(pl) })
+	if got := track(1346); got.Step != 2 || got.Cur[0] != 1 || pl.taskMovie == nil {
+		t.Fatalf("1346 走到事件点应记满并起影像 478: %+v movie=%+v", got, pl.taskMovie)
+	}
+	// 这个夹具刷不出怪：521 的占位定时器在影像期间作废，影像结束后重新排上。
+	if pl.taskStubSeq[1346] != 0 {
+		t.Fatalf("影像期间占位定时器应作废: %d", pl.taskStubSeq[1346])
+	}
+	s.handleMovieMsg(pl, customMsg(806, customInt(guidePowerBurstMovie)), 806)
+	if pl.taskStubSeq[1346] == 0 {
+		t.Fatal("影像 478 结束后 521 刷不出怪，应重新排占位定时器")
 	}
 	s.npcTaskStubTick(pl, 1346)
 	if got := track(1346); got.Step != 3 || got.Cur[1] != 1 {

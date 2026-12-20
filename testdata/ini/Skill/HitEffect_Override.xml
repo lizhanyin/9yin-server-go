@@ -181,4 +181,25 @@
   <Property ID="wuji_CS_jz_yxjf04" Kind="knockdown" Enabled="0" DurMS="3000"
             Cond="以破防为条件（「破防去除定身效果，变为击倒目标」），破防类控制没做"
             Source="manual" Word="击倒" Clause="变为击倒目标"/>
+  <!--横冲势（wx_jh_jzj01「距离10米,快速接近目标,并造成其3秒眩晕」，2026-12-18 按状态定义对照补的）：生成器的
+      词表没认出「造成其…眩晕」。载体用这一招自带的横冲势（buf_wx_jh_jzj01_01，定义「眩晕」，生命期 3000）。-->
+  <Property ID="wx_jh_jzj01" Kind="stun" Enabled="1" DurMS="3000" Buff="buf_wx_jh_jzj01_01"
+            Source="manual" Word="眩晕" Clause="距离10米,快速接近目标,并造成其3秒眩晕"/>
+
+  <!--黄泉恶水（CS_single_hqes）：「若命中存在“黄泉”标记的敌方，将使其陷入昏迷3秒」以目标带着黄泉标记为条件（标记是「移除成功后
+      为其添加」才挂得上的），控制表没有这种条件——产物无条件开着是乱挂，关着（2026-12-18 裁决：命中带标记的才昏迷）。-->
+  <Property ID="CS_single_hqes" Kind="stun" Enabled="0" DurMS="3000"
+            Cond="以「命中存在黄泉标记的敌方」为条件（2026-12-18 裁决：命中带标记的才昏迷），控制表没有「目标带着某状态」的条件"
+            Source="manual" Word="昏迷" Clause="若命中存在“黄泉”标记的敌方，将使其陷入昏迷3秒"/>
+  <!--魅影施展的招式（2026-12-20 分身出招）：CS_jh_myjf02_npc 的描述是占位串；按主招描述「挥剑击飞周围5米
+      范围内敌人，并造成伤害（击飞无视招架）」与官服群战包（分身的 CS_jh_myjf02_npc 命中伴随 m24 56 / m24 78
+      击飞帧）补行。时长描述没写，取主招 CS_jh_myjf02 生成行的 1500。-->
+  <Property ID="CS_jh_myjf02_npc" Kind="launch" Enabled="1" DurMS="1500" IgnoreParry="1"
+            Source="capture" Word="击飞" Clause="挥剑击飞周围5米范围内敌人，并造成伤害（击飞无视招架）"/>
+
+  <!--主招自己那一击不带控制（2026-12-20 用户裁决「主招的要去掉」）：01「每次命中敌人都会添加一层“疏影”状态：减速、
+      禁轻功」与 02「挥剑击飞周围5米范围内敌人」说的都是分身的每一击（上面 _npc 招的行；疏影状态自带减速、禁轻功），
+      生成器把它们记到了主招头上。整批关。-->
+  <Property ID="CS_jh_myjf01" Kind="*" Enabled="0"/>
+  <Property ID="CS_jh_myjf02" Kind="*" Enabled="0"/>
 </Object>

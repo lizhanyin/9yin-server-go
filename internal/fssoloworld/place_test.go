@@ -147,6 +147,7 @@ func TestPlaceOfRules(t *testing.T) {
 		{"禁地整个场景算洞", placeSceneOf("clone_t"), 3, 0, 0, 0, placedata.PlaceDong},
 		{"禁地缺省位号为 0＝不判", placeSceneOf("clone_t"), 0, 0, 0, 0, placedata.PlaceNone},
 		{"没有数据面的场景", nil, 3, 0, 0, 0, placedata.PlaceNone},
+		{"没有城镇类区域的场景（出生点这类）不判「市」", placeSceneOf("born_single_01"), 3, 0, 0, 0, placedata.PlaceNone},
 	}
 	for _, tc := range cases {
 		if got := placeOf(tc.sp, tc.clonePlace, tc.x, tc.y, tc.z); got != tc.want {
@@ -541,6 +542,11 @@ func TestGMPlace(t *testing.T) {
 	f.enter("place_t", 500, 0, 0)
 	if out := ask(); !strings.Contains(out, "place=0无 scene=place_t markers=3 clone=false cityZones=3 add=0% speed=0 pin=auto") {
 		t.Fatalf("读数异常: %q", out)
+	}
+	// 没有城镇类区域的场景（出生点这类）：读数不崩、cityZones=0。
+	f.enter("born_single_01", 0, 0, 0)
+	if out := ask(); !strings.Contains(out, "scene=born_single_01 markers=0 clone=false cityZones=0") {
+		t.Fatalf("无城内判定的场景读数异常: %q", out)
 	}
 	f.enter("place_t", 0, 0, 0)
 	if out := ask(); !strings.Contains(out, "place=0无 scene=place_t markers=3") {

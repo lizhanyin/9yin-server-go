@@ -221,10 +221,15 @@ func TestTaskHintsFollowOfficialGuideScript(t *testing.T) {
 	assertLines(t, onlyHints(stepDone(1344)), []string{`m371 "gong_help_xiu_1"`}, "1344 步骤 567（官服 #8822）")
 	complete(1344)
 
-	// 1348：270 → 特殊步到步即过自动提交 → 1349：269。
+	// 1348：270 → 特殊步「激活任意一条经脉」等玩家激活（guidestep.go；官服 #9208）→ 自动
+	// 提交 → 1349：269。
 	assertLines(t, onlyHints(stepDone(1348)), []string{`m371 "jingmai_help_two"`}, "1348 步骤 270（官服 #9139）")
+	if pl.taskAcceptedContains(1349) {
+		t.Fatalf("1348 特殊步要等玩家激活经脉，不该到步即过: %+v", pl.roleState.TaskAccepted)
+	}
+	s.taskSpecialAction(pl, taskSpecialJingMaiActivate)
 	if !pl.taskAcceptedContains(1349) {
-		t.Fatalf("1348 应自动提交并链推 1349: %+v", pl.roleState.TaskAccepted)
+		t.Fatalf("1348 激活经脉后应自动提交并链推 1349: %+v", pl.roleState.TaskAccepted)
 	}
 	assertLines(t, onlyHints(stepDone(1349)), []string{`m371 "jingmai_help_one"`}, "1349 步骤 269（官服 #9378）")
 }

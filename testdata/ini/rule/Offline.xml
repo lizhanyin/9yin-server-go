@@ -6,4 +6,6 @@
 	<Property ID="SaveInterval" MS="300000" desc="离线化身的存档间隔"/>
 	<Property ID="PointStep" MS="300000" desc="离线历练点数的结算步长"/>
 	<Property ID="FeeCooldown" MS="600000" desc="打赏回礼的冷却"/>
+	<Property ID="PrizeLivePerHour" Value="1" desc="离线历练补偿：每离线 1 小时累积的点数"/>
+	<Property ID="PrizeLiveCap" Value="100" desc="离线历练补偿的上限（点）"/>
 </Object>

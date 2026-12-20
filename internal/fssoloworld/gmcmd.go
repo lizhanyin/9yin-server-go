@@ -466,8 +466,9 @@ func (e *EchoConsole) gmCommand(nc net.Conn, fields []string) {
 		// 的江湖钮新手点不了，GM 不设这道门）。
 		s.gmPKCommand(nc, pl, who, fields)
 	case "relive":
-		// gm relive <who>：倒地（重伤 / 休克）的玩家直接起身（pvp.go）。
-		s.gmReliveCommand(nc, pl, who)
+		// gm relive <who> [city|local|strong|near]：倒地（重伤 / 休克）的玩家直接起身；
+		// 带类型走客户端复活那条路（relive.go）。
+		s.gmReliveCommand(nc, pl, who, fields)
 	case "jingmai":
 		// gm jingmai <who> …：经脉系统的读数与测试动作（开通/修炼/激活/
 		// 开穴/设层/条数/珍宝/真气/复位，jingmai.go）。

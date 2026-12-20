@@ -7,16 +7,23 @@
       · 这里多出来的是加行（生成器按描述解析不出来的：盾、计次这类，改走 Lua=）；
       · Event="*" 且 Enabled="0"：这个载体（Level=0 是全部等级）的生成行整批关掉。
 
-    生成器关着的行多半是「几率没给数值」（描述只写了「有几率」）、带条件、计次、盾、伤害计算行对不上——
+    描述只写「有几率 / 大概率 / 极大概率」的行按 Buff_Trigger_Chance.xml 的档取百分比生成（改了配置重跑生成器；
+    「极低概率」那一档没有起步值，配置里不写就关着）。生成器还关着的行是带条件的、计次、盾、伤害计算行对不上——
     查到官服数值或规则后在这里补：
 
       ID Level      载体：状态的 ConfigID（内功 / 套路状态）或招式的 ConfigID；等级（0 = 全部等级）
       Event         hit 我打中 / behit 我被打中 / parry 我招架住 / dodge 我闪避开 / cast 我出招
       Enabled       1 / 0；关着的行要写 Why
       Chance        几率（百分比，缺省 100）
-      Cond          机器条件（逗号分隔）：hp<30 / mp<40 / mp>40 / unparried / parried / player / crit
+      Cond          机器条件（逗号分隔）：hp<30 / mp<40 / mp>40 / unparried / parried / player / crit / buff:状态号（自身带着它）/
+                    tbuff:状态号（对方带着它）/ broke（破防＝虚招破招架，2026-12-20 裁决：虚招命中举架的人——那一击不按招架算、伤害照实际算，
+                    之后不能格挡；技能描述里的「破防成功」都指它；打怪不算）/ tdown（对方倒地）/
+                    tair（对方在空中，只认玩家）——broke 只在攻方的 hit 事件上带着（被打的一方同一击的 behit / parry 不带）；
+                    tbuff: / tdown / tair / player 看的是事件里的对手方（hit＝被打的，behit / parry / dodge＝攻击者，
+                    cast＝出招选中的 NPC 目标），没有对手方就不成立
       Target        self 自己（缺省）/ victim 受击者（hit 的对手方）/ attacker 攻击者
-      Add AddLevel  挂的状态；AddLevel 0 = 跟载体等级。DurMS 覆写时长（0 = 状态逐级行的时长）
+      Add AddLevel  挂的状态；AddLevel 0 = 跟载体等级。DurMS 覆写时长（0 = 状态逐级行的时长）；
+                    Overlay 覆写叠加上限（0 = 状态逐级行的；逐级行没写叠层、描述写了「可叠加 N 层」的在这里写）
       Heal MP       直接回复：N 点 / N%max / N%cur（只给载体自己）
       CD CDMS       冷却状态（在身期间不再触发，时长取它逐级行的 LifeTime）；引擎内冷却毫秒
       Lua           兜底脚本（相对脚本根，如 bufftrigger/liangyi.lua）：写了就不走上面的动作，调脚本的
@@ -28,10 +35,29 @@
       Calc          伤害动作：Skill_DamageCalculate 的行号（公式号、伤害系、实参都在那一行）。引擎按它走
                     招式命中的同一条结算算出伤害，传给 Lua 的 on_trigger；Lua 写 bufftrigger/extra_damage.lua
                     （随 exe 带一份）就是打给对手方。「伤害计算行对不上」的行查到了该走哪条，在这里写。
+      v1.8 加的（2026-12-19，设计书 §十四；同格式）——
+      Event         expire 我身上这个状态自然到期 / stack 它又叠了一层（层数真涨了才算）/ miss 我这一招被闪开 /
+                    break 我出招被打断 / knock 我被击退、击飞、击倒 / qinggong 我离地 / finish 我收招
+      Cond          nbuff: / ntbuff:状态号（没有它）/ buffn: / tbuffn:状态号:N（至少 N 层）/ thp<N / thp>N（对方的血量百分比）/
+                    back（我在对方背后）/ npc（对手是 NPC）/ tctrl:种类（对方受控在身）/ tnoparry（对方无法招架）/ clone（禁地里）/
+                    firsthit / lasthit（这一招的第一击、最后一击，只在 hit 上成立）/ recast（上一招也是这一招）/
+                    tmale（对方是男性：只认玩家的建号性别，NPC 不算）
+      Target        caster 载体是谁挂的 / enemies:R 自己 R 米内的敌对目标各一份 / allies:R R 米内的队友各一份（含自己）
+      Remove        摘状态（按 Target，逗号分隔；carrier＝载体自己）
+      Cost          消耗 hp:N mp:N 状态号:N|all（不够这一行不触发、不计数、不起冷却；触发即扣）
+      DelayMS       动作延后的毫秒（条件 / 消耗 / 冷却 / 计次 / 几率都在触发那一刻定）
+      Ctrl          种类:毫秒，按种类给 Target 落一处受控（种类同 ControlKind.xml：stun / root / silence / noparry / push /
+                    launch / pull / knockdown …；走命中受控的同一条路）
+      Stacks        Add 的起始层数：数字，或 like:状态号（取目标身上那个状态的层数；上限照 Overlay / 逐级行）
+      v1.13 加的（2026-12-20，设计书 §十七；同格式）——
+      Target        mates:R R 米内的队友各一份、不含自己（「周围小队队友…（自身不回）」）/ aimed 出招选中的那一个人
+                    （不过攻击门：给队友挂状态的非伤害技以它为落点；只在 cast 上有，没选目标这一行不算触发）
+      Arg           给兜底脚本的自由串（on_trigger 的第 10 个参数）
+                    行内次序：条件 → 消耗够不够 → 冷却 → 计次 → 几率 → 扣消耗 → 动作（可延时）→ 起冷却
       Why           关着的原因；Source manual；Word Clause 依据原文
 
-    例：齐天真罡「号令天下 / 谁与争锋」的描述只写「有几率」，官服几率查到后补上即开（两个族内状态
-    生成器已经对上，行是按等级落的，这里写 Level=0 一行顶替全部等级）：
+    例：齐天真罡「号令天下 / 谁与争锋」的描述只写「有几率」，产物里按配置表「有概率」一档取（两个族内状态
+    生成器已经对上）；官服几率查到后改配置表那一行，或者在这里写 Level=0 一行顶替全部等级：
     <Property ID="buf_ng_wd_005" Event="hit" Target="self" Add="buf_ng_wd_005_02" Chance="20"
               Source="manual" Word="号令天下" Clause="攻击时有几率提高自身30%所有招式伤害"/>
     例：伤害动作行接伤害计算行（同键顶替产物那一行；别的关行原因照留就还是关着）：
@@ -40,4 +66,205 @@
               Source="manual" Why="几率没给数值" Clause="攻击时有几率造成额外20点刚伤害"/>
 -->
 <Object>
+  <!-- 2026-12-18 裁决（状态给谁）＋按状态定义（string_buff_desc.idres：名字行 / 逐档 / 同族兄弟状态）对照后，
+       生成器按描述解析不出来的个案。控制类效果（眩晕 / 定身 / 封招 / 击飞 / 缴械 / 禁轻功…）走命中控制表
+       （Skill_HitEffect.xml / HitEffect_Override.xml），那边已经挂了的状态这里不再挂。 -->
+
+  <!--凌虚点指·一弹指顷：描述从头到尾没把它给对方（给对方的是点穴 6 秒＝_02，命中控制表已挂），它是出招人自己的
+      状态（裁决 2026-12-18：挂自身）。同键关掉产物里挂对方的各等级行，改出招挂自身。-->
+  <Property ID="CS_jh_chz03" Event="hit" Target="victim" Enabled="0" Add="buf_CS_jh_chz03" Source="manual"
+            Why="裁决 2026-12-18：一弹指顷是出招人自己的状态，不给对方（给对方的是点穴 6 秒＝_02，命中控制表已挂）"
+            Word="一弹指顷" Clause="（出招过程为红霸体状态，点穴效果递减，点穴状态被攻击解除）"/>
+  <Property ID="CS_jh_chz03" Event="cast" Target="self" Add="buf_CS_jh_chz03" Source="manual"
+            Word="一弹指顷" Clause="裁决 2026-12-18：挂自身"/>
+
+  <!--风起云歌三段（裁决 2026-12-18）：第二段 CS_jh_yfjb04_1「使未招架目标僵直」挂僵直（_2，3 秒）；第三段 CS_jh_yfjb04_2
+      是击退封招（命中控制表已挂 push / silence），不挂僵直——产物按 ID 把僵直配到了第三段。-->
+  <Property ID="CS_jh_yfjb04_1" Event="hit" Target="victim" Cond="unparried" Add="buf_CS_jh_yfjb04_2" Source="manual"
+            Word="僵直" Clause="攻击前方5米范围敌人，并造成伤害包；使未招架目标僵直"/>
+  <Property ID="CS_jh_yfjb04_2" Event="hit" Target="victim" Enabled="0" Add="buf_CS_jh_yfjb04_2" Source="manual"
+            Why="裁决 2026-12-18：第三段是击退封招（命中控制表已挂），僵直是第二段的"
+            Word="僵直" Clause="击退前方5米范围敌人，造成伤害包。使未格挡的目标封招3秒"/>
+
+  <!--破军：这招挂的是武曲（buf_CS_jh_qxj06_1，14 秒；自己的同名状态 buf_CS_jh_qxj07 定义是「废弃」）——
+      「每次命中未招架目标都获得1层」给自身、可多层（裁决 2026-12-18）。武曲逐级行的 OverlayCount 是 0，叠层靠这里的 Overlay=49。-->
+  <Property ID="CS_jh_qxj07" Event="hit" Target="self" Cond="unparried" Add="buf_CS_jh_qxj06_1" Overlay="49" Source="manual"
+            Word="武曲" Clause="招式每次命中未招架目标都获得1层“武曲”状态：提升100点外功防御和10点内功防御，可叠加49层，持续14秒"/>
+
+  <!--沙海之鸣：「对自身周围15米内敌方造成伤害包并使其3秒内招式伤害及闪避率降低35%」给被打到的每个目标（裁决 2026-12-18）。-->
+  <Property ID="CS_single_wh3" Event="hit" Target="victim" Add="buf_CS_single_wh3" Source="manual"
+            Word="沙海之鸣" Clause="对自身周围15米内敌方造成伤害包并使其3秒内招式伤害及闪避率降低35%"/>
+
+  <!--出招过程的霸体状态给自身（裁决 2026-12-18；状态定义：不能被锁定，不能被击飞，击退，击倒）：出招即挂。
+      产物按「族里的后续状态」把它们关成了说不准哪一拍。-->
+  <Property ID="CS_jh_jsjf05" Event="cast" Target="self" Add="buf_CS_jh_jsjf05_02" Source="manual"
+            Word="弱霸体（黄）" Clause="（出招过程为黄霸体状态,攻击附带1秒僵直）"/>
+  <Property ID="CS_jh_qzjf03" Event="cast" Target="self" Add="buf_CS_jh_qzjf03_01" Source="manual"
+            Word="强霸体（红）" Clause="出招过程为红霸体状态"/>
+  <Property ID="CS_wh_hyj02" Event="cast" Target="self" Add="buf_CS_wh_hyj02_01" Source="manual"
+            Word="弱霸体（黄）" Clause="招式释放时为黄霸体状态且负面状态无法打断此次出招"/>
+
+  <!-- 2026-12-18 第二批裁决（用户逐条「解答」）：出招载体的几个根状态按裁决挂自身；太玄 / 曹沫劫桓公按裁决给目标。
+       同日审查（ponytail-review）按属性包与文本表关掉四行：黄泉恶水的根（傀儡对象的）、蛇伏于泥 / 曹沫劫桓公的根（没有属性包，只有图标）、
+       雷云滚拆斧标记（解除形态摘不掉）——原因写在各行的 Why。 -->
+
+  <!--大哉乾元：「使用招式自身跳至空中，并在空中滞留10秒」——根状态（10 秒）出招挂自身（裁决：给自身）。_01 无敌没裁，没挂。-->
+  <Property ID="CS_jh_jysg09" Event="cast" Target="self" Add="buf_CS_jh_jysg09" Source="manual"
+            Word="大哉乾元" Clause="使用招式自身跳至空中，并在空中滞留10秒"/>
+
+  <!--太玄镶华剑谱·蛇伏于泥（CS_dh_txxhjp02）：裁决给目标。审查 2026-12-18 关掉：这个根状态在文本表里没有名字（没有 buf_CS_dh_txxhjp02 名字行、
+      定义是占位），也没有属性包——挂给被打到的每个只有一个没名字的图标。它是「碰到敌方目标则击飞」的载体（EventProcess 10437），那一拍没做。-->
+  <Property ID="CS_dh_txxhjp02" Event="hit" Target="victim" Enabled="0" Add="buf_CS_dh_txxhjp02" Source="manual"
+            Why="审查 2026-12-18：状态没有名字（文本表里是占位）、没有属性包，挂给对方只有一个没名字的图标；「碰到敌方目标则击飞」没做，等能做时再开"
+            Word="蛇伏于泥" Clause="斩击周围敌人造成伤害包；招式可击飞未招架目标"/>
+
+  <!--曹沫劫桓公（CS_dh_txxhjp04）：状态定义「击破范围内所有敌方的招架」，裁决给目标。封招 3 秒（_01 闲门以终）在命中控制表里、带破防条件关着。
+      审查 2026-12-18 关掉：状态没有属性包，挂给对方只有一个图标；「击破范围内所有敌方的招架」没做。-->
+  <Property ID="CS_dh_txxhjp04" Event="hit" Target="victim" Enabled="0" Add="buf_CS_dh_txxhjp04" Source="manual"
+            Why="审查 2026-12-18：状态没有属性包，挂给对方只有一个图标；「击破范围内所有敌方的招架」没做，等能做时再开"
+            Word="曹沫劫桓公" Clause="击破范围内所有敌方的招架"/>
+
+  <!--风起云歌：「招式命中目标后2秒内可再次施展」的自身标记（本体与第二段各一个，2 秒）——裁决：给自身。-->
+  <Property ID="CS_jh_yfjb04" Event="hit" Target="self" Add="buf_CS_jh_yfjb04" Source="manual"
+            Word="风起云歌" Clause="招式命中目标后2秒内可再次施展，最多再施展两次"/>
+  <Property ID="CS_jh_yfjb04_1" Event="hit" Target="self" Add="buf_CS_jh_yfjb04_1" Source="manual"
+            Word="风起云歌" Clause="招式命中目标后2秒内可再次施展"/>
+
+  <!--箫（CS_th_bhcs04）：裁决给自身——「添加音律商」，出招即挂。-->
+  <Property ID="CS_th_bhcs04" Event="cast" Target="self" Add="buf_CS_th_bhcs04" Source="manual"
+            Word="箫" Clause="添加音律商，绕刺目标后心"/>
+
+  <!--雷云滚（CS_xt_yjjx06）：「拆解手中长斧进入“双持状态”」——拆斧标记裁决出招挂自身（5 分钟）。无法招架 3 秒（_01）命中控制表已挂。
+      审查 2026-12-18 关掉：同一招的解除形态 CS_xt_yjjx06_hide 没有摘它的动作（触发表没有「摘状态」），解除双持后标记还要留 5 分钟。-->
+  <Property ID="CS_xt_yjjx06" Event="cast" Target="self" Enabled="0" Add="buf_CS_xt_yjjx06" Source="manual"
+            Why="审查 2026-12-18：标记 5 分钟，解除形态 CS_xt_yjjx06_hide 没有摘它的动作——解除双持后标记还在；等触发表有「摘状态」的动作再开"
+            Word="拆斧标记" Clause="拆解手中长斧进入“双持状态”"/>
+
+  <!--黄泉恶水：「同时在自身脚下留下一道“黄泉”」——裁决根状态出招挂自身。审查 2026-12-18 关掉：这个状态是脚下那道黄泉（傀儡对象）的——
+      属性包是「给傀儡npc刷上创建者的所有威力值」「不能被攻击」「不能被击退,击飞,击倒,不能被技能锁定」，挂在出招人身上实测＝15 秒免受控、
+      15 秒不能被锁定、CantBeAttack=1、近身威力加成加上自己的近身威力，描述里只有「释放时为红霸体」。消散时对范围内敌方造成伤害是气场的事，没做；
+      「命中存在黄泉标记的敌方…昏迷」以标记为条件，命中控制表里那一行见 HitEffect_Override.xml。-->
+  <Property ID="CS_single_hqes" Event="cast" Target="self" Enabled="0" Add="buf_CS_single_hqes" Source="manual"
+            Why="审查 2026-12-18：这个状态是脚下那道黄泉（傀儡对象）的——属性包写着「给傀儡npc刷上创建者的所有威力值」「不能被攻击」「不能被击退,击飞,击倒」，挂在出招人身上＝15 秒免受控、不能被锁定、不能被攻击；等脚下那道黄泉有了对象再挂到它身上"
+            Word="黄泉恶水" Clause="同时在自身脚下留下一道“黄泉”"/>
+
+  <!--不可打断（武雄怒 CS_xt_gqml03）：裁决给自身——「若自身存在“志斗战”状态，则释放时为…霸体状态」，出招挂自身、带志斗战条件
+      （NPC 版写的是「释放时为不可打断状态」）。志斗战＝buf_CS_xt_gqml08_1（产物：内功 buf_CS_xt_gqml08 招架成功挂 _1；
+      buf_CS_xt_gqml08 是内功常驻 buff 的号，不在身上的 buff 列表里——2026-12-18 审查订正）。shortcut: 条件只认「身上有志斗战」，没有就整行不触发-->
+  <Property ID="CS_xt_gqml03" Event="cast" Target="self" Cond="buff:buf_CS_xt_gqml08_1" Add="buf_CS_xt_gqml03" Source="manual"
+            Word="不可打断" Clause="若自身存在“志斗战”状态，则释放时为黄霸体状态"/>
+
+  <!--CS_3times：「剩余次数」计数，裁决给自身（标记），出招即挂。-->
+  <Property ID="CS_3times" Event="cast" Target="self" Add="buf_CS_3times" Source="manual"
+            Word="剩余次数" Clause="对范围造成伤害包，强大的冲击力令自己周围的敌方单位眩晕"/>
+
+  <!--星落调息（wuji_CS_xmg_xtxjf01）：裁决给自身，是调息计时（「触发后进入4秒调息时间」）。触发它的那一拍要「心魔 / 挖宝 / 禁地玩法」
+      且「自身存在3层以上星芒」，引擎判不了——那一行能开时写成它的 CD=buf_wuji_CS_xmg_xtxjf01；这里只把产物行记的对象改成自身、写明原因。-->
+  <Property ID="wuji_CS_xmg_xtxjf01" Event="hit" Target="victim" Enabled="0" Add="buf_wuji_CS_xmg_xtxjf01" Source="manual"
+            Why="给自身的调息计时（触发后 4 秒）；触发它的黄霸体要「心魔 / 挖宝 / 禁地玩法」且「3 层以上星芒」，引擎判不了，等那一行能开时写成它的 CD"
+            Word="星落调息" Clause="（触发后进入4秒调息时间）"/>
+  <!-- 2026-12-19 v1.8（引擎扩了条件 / 事件 / 动作列，设计书 §十四）：生成器按描述还定不下来、逐行读能定的个案。
+       「负面给目标、增益给自身」；拿不准的没写，清单里带着原因。都可以在这里推翻。-->
+
+  <!--八卦（巽风 / 震雷 / 离火 / 坎水）：“并给其添加“风””是无条件的（后头那句是别的效果）；水劲是破防成功才给自己。-->
+  <Property ID="CS_jh_bgd03" Event="hit" Target="victim" Add="buf_CS_jh_bgd03" Source="manual"
+            Word="风劲" Clause="对目标造成伤害包；并给其添加“风”"/>
+  <Property ID="CS_jh_bgd04" Event="hit" Target="victim" Add="buf_CS_jh_bgd04" Source="manual"
+            Word="雷劲" Clause="对前方敌人造成伤害包；并给其添加“雷”"/>
+  <Property ID="CS_jh_bgd06" Event="hit" Target="victim" Add="buf_CS_jh_bgd06" Source="manual"
+            Word="火劲" Clause="对目标及其周围3米范围内敌人造成伤害包；并给敌人添加“火”"/>
+  <Property ID="CS_jh_bgd05" Event="hit" Target="self" Cond="broke" Add="buf_CS_jh_bgd05" Source="manual"
+            Word="水劲" Clause="破防成功时：自身添加“水”"/>
+
+  <!--春江潮：两句是两件事（生成器并不到一行）。没招架且目标没有流照 → 添 1 层流照；目标有 3 层流照 → 昏迷 2 秒并移除流照。-->
+  <Property ID="CS_jh_cjhyy01" Event="hit" Target="victim" Cond="unparried,ntbuff:buf_CS_jh_cjhyy08" Add="buf_CS_jh_cjhyy08" Source="manual"
+            Word="流照" Clause="若目标未招架且不存在“流照”状态，则添加1层“流照”状态"/>
+  <Property ID="CS_jh_cjhyy01" Event="hit" Target="victim" Cond="tbuffn:buf_CS_jh_cjhyy08:3" Ctrl="stun:2000" Remove="buf_CS_jh_cjhyy08" Source="manual"
+            Word="昏迷" Clause="若目标存在3层“流照”状态，则昏迷2秒并移除“流照”状态"/>
+
+  <!--飞爪：目标已经“气血混乱”（buf_CS_jh_dldm05，生成器这一轮起了行在挂）才挂铁索余劲。-->
+  <Property ID="CS_jh_dldm06" Event="hit" Target="victim" Cond="tbuff:buf_CS_jh_dldm05" Add="buf_CS_jh_dldm06" Source="manual"
+            Word="铁索余劲" Clause="若敌人已经“气血混乱”，则飞爪可对其造成“铁索余劲”"/>
+
+  <!--柳眉：男的挂柳眉(女)、女的挂柳眉(男)，无条件（两个都在才有颦眉细柳，那一行没写）。-->
+  <Property ID="CS_jh_mlyqj02_f" Event="hit" Target="victim" Add="buf_CS_jh_mlyqj02_f" Source="manual"
+            Word="柳眉(女)" Clause="并给目标添加柳眉(女)，持续10秒"/>
+  <Property ID="CS_jh_mlyqj02_m" Event="hit" Target="victim" Add="buf_CS_jh_mlyqj02_m" Source="manual"
+            Word="柳眉(男)" Clause="并给目标添加柳眉(男)，持续10秒"/>
+
+  <!--鲸吞：破防才给（裁决 2026-12-18：破防＝broke）。-->
+  <Property ID="CS_jh_qxz07" Event="hit" Target="victim" Cond="broke" Add="buf_CS_jh_qxz07" Source="manual"
+            Word="鲸吞" Clause="若成功破除敌人防御使其3秒内无法招架，并给该敌人添加“鲸吞”，减速80%，效果持续3秒"/>
+
+  <!--剑震八荒（禁轻功）：限制周围敌人使用轻功是这一招自己的效果，无条件给被打到的。-->
+  <Property ID="CS_jh_tqjf03" Event="hit" Target="victim" Add="buf_CS_jh_tqjf03" Source="manual"
+            Word="剑震八荒（禁轻功）" Clause="剑震八荒：限制周围敌人使用轻功，且大幅下降其移动速度"/>
+
+  <!--听风：目标被旋风定住、这一击又没被招架才挂；到期（5 秒）昏迷 1 秒——expire 事件、Ctrl 列。-->
+  <Property ID="CS_jh_xfsyt07" Event="hit" Target="victim" Cond="tctrl:root,unparried" Add="buf_CS_jh_xfsyt07" Source="manual"
+            Word="听风" Clause="若目标已被旋风影响而定身，则给其添加“听风”状态：5秒后昏迷1秒。（招架则不会触发昏迷）"/>
+  <Property ID="buf_CS_jh_xfsyt07" Event="expire" Ctrl="stun:1000" Source="manual"
+            Word="听风" Clause="5秒后昏迷1秒"/>
+
+  <!--金顶：目标在招架就定住 3 秒（“击破目标招架”没有动作列，只落定身）。-->
+  <Property ID="CS_jy_jgd04" Event="hit" Target="victim" Cond="parried" Ctrl="root:3000" Source="manual"
+            Word="无法移动" Clause="如果目标处于招架状态，则击破目标招架，使其无法移动，持续3秒"/>
+
+  <!--斩草除根：命中未招架目标给自己一层血战八方。-->
+  <Property ID="CS_jy_xsd02" Event="hit" Target="self" Cond="unparried" Add="buf_CS_jy_xsd04" Source="manual"
+            Word="血战八方" Clause="技能命中未招架目标时为自己添加一层“血战八方”状态"/>
+
+  <!--冰消叶散：破防才给内伤；自己没有逍遥身法时出招给一份 5 秒的。-->
+  <Property ID="CS_jz_xytf04" Event="hit" Target="victim" Cond="broke" Add="buf_CS_jz_xytf04" Source="manual"
+            Word="冰消叶散" Clause="击破敌人招架时，可将其击倒并导致内伤"/>
+  <Property ID="CS_jz_xytf04" Event="cast" Target="self" Cond="nbuff:buf_CS_jz_xytf05_01" Add="buf_CS_jz_xytf05_01" DurMS="5000" Source="manual"
+            Word="逍遥身法" Clause="若不存在逍遥身法，则获得一次持续5秒的逍遥身法"/>
+
+  <!--知音难觅：没招架、目标还没有知音难觅，双方各进 10 秒。-->
+  <Property ID="CS_kl_hqxxp06" Event="hit" Target="victim" Cond="unparried,ntbuff:buf_CS_kl_hqxxp06" Add="buf_CS_kl_hqxxp06" DurMS="10000" Source="manual"
+            Word="知音难觅" Clause="若目标未招架且未处于知音难觅状态下，则将目标与自身互相共鸣，进入10秒的知音难觅状态"/>
+  <Property ID="CS_kl_hqxxp06" Event="hit" Target="self" Cond="unparried,ntbuff:buf_CS_kl_hqxxp06" Add="buf_CS_kl_hqxxp06" DurMS="10000" Source="manual"
+            Word="知音难觅" Clause="同上：给自身那一份"/>
+
+  <!--灭风：招式被打断、或被闪避，各得一层（v1.8 的 break / miss 事件）。-->
+  <Property ID="CS_slzp_lzs07_hide" Event="break" Add="buf_CS_slzp_lzs07_hide" Source="manual"
+            Word="灭风" Clause="若招式被打断或闪避，则获得一层“灭风”状态"/>
+  <Property ID="CS_slzp_lzs07_hide" Event="miss" Add="buf_CS_slzp_lzs07_hide" Source="manual"
+            Word="灭风" Clause="同上"/>
+
+  <!--化龙：自身有 10 层扑食，命中后获得。-->
+  <Property ID="CS_jh_lhbwq02" Event="hit" Target="self" Cond="buffn:buf_CS_jh_lhbwq01:10" Add="buf_CS_jh_lhbwq02" Source="manual"
+            Word="化龙" Clause="若自身存在10层扑食状态，则获得“化龙”状态"/>
+
+  <!--飞凌九霄：给目标太阴真气；目标已经有太阳真气就阴阳合一 7 秒。-->
+  <Property ID="CS_ts_tsjf05" Event="hit" Target="victim" Add="buf_CS_ts_tsjf02" Source="manual"
+            Word="太阴真气" Clause="同时给目标添加“太阴真气”"/>
+  <Property ID="CS_ts_tsjf05" Event="hit" Target="victim" Cond="tbuff:buf_CS_ts_tsjf01" Add="buf_CS_ts_tsjf09" DurMS="7000" Source="manual"
+            Word="阴阳合一" Clause="若目标身上同时存在了“太阳、太阴真气”则阴阳合一，闪避率和招式伤害降低五成，持续7秒"/>
+
+  <!--云瑟：目标有浮天就减速；没招架又有 3 层浮天，改成定身 3 秒（这一种情形两行都会发，减速那一份多挂一次）。-->
+  <Property ID="CS_tyhg_yszyq04" Event="hit" Target="victim" Cond="tbuff:buf_CS_tyhg_yszyq01" Add="buf_CS_tyhg_yszyq04" Source="manual"
+            Word="减速" Clause="若目标存在浮天，则每存在1层浮天，使目标减速25%，持续3秒"/>
+  <Property ID="CS_tyhg_yszyq04" Event="hit" Target="victim" Cond="unparried,tbuffn:buf_CS_tyhg_yszyq01:3" Ctrl="root:3000" Source="manual"
+            Word="定身" Clause="若目标未招架且存在3层浮天，则改为定身3秒"/>
+
+  <!--犬嘴拔牙：自己血量低于 50% 时无视招架击飞目标（击飞那一种本来就无视招架）。-->
+  <Property ID="wuji_CS_gbzp_dgbf07" Event="hit" Target="victim" Cond="hp&lt;50" Ctrl="launch:1500" Source="manual"
+            Word="无视招架击飞" Clause="当自身血量低于50%时，将无视招架击飞目标"/>
+
+  <!--明灭：这一招被闪避了，自身攻击力提高 2 倍、6 秒（v1.8 的 miss 事件）。-->
+  <Property ID="wx_sl_lzs01" Event="miss" Add="buf_wx_sl_lzs01" DurMS="6000" Source="manual"
+            Word="明灭" Clause="如果目标闪避则自身攻击力提高2倍,持续6秒"/>
+
+  <!--魅影施展的招式（2026-12-20 分身出招）：CS_jh_myjf01_npc 的描述是占位串。生成器把「每次命中敌人都会添加
+      一层“疏影”」记到了主招 CS_jh_myjf01 头上；官服群战包里给受击者叠疏影（363B）的是分身的
+      CS_jh_myjf01_npc 命中（受击者 BufferInfo 计数逐击递增）。这里给 _npc 招加同一条，叠加上限取状态逐级行。-->
+  <Property ID="CS_jh_myjf01_npc" Event="hit" Enabled="1" Target="victim" Add="buf_CS_jh_myjf01_02"
+            Source="capture" Word="疏影" Clause="每次命中敌人都会添加一层“疏影”状态：减速、禁轻功"/>
+
+  <!--主招 CS_jh_myjf01 自己那一击不叠疏影（2026-12-20 用户裁决「主招的要去掉」）：叠疏影的是分身的每一击（上面
+      CS_jh_myjf01_npc 的行），关掉生成器记到主招头上的那一行。-->
+  <Property ID="CS_jh_myjf01" Event="hit" Target="victim" Add="buf_CS_jh_myjf01_02" Enabled="0"
+            Source="manual" Why="叠疏影的是分身的每一击（CS_jh_myjf01_npc 的行）；2026-12-20 用户裁决主招自己那一击不叠"
+            Word="疏影" Clause="每次命中敌人都会添加一层“疏影”状态：减速、禁轻功"/>
 </Object>

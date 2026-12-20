@@ -68,6 +68,9 @@ package fssoloworld
 //	buff 物品 行上带 AddBufferList / BufferID / Bufferid 的消耗品（菜肴 / 药丸 / 酒…）：
 //	         挂对应 buff（itembuff.go）；带读条的在读条结束才挂。显式 buff 列是
 //	         叠加面：别的效果面已成立（礼盒开包）时并进那份计划（mergeItemBuffs）。
+//	脚本步物品 任务脚本步的物品（1343 灭火的满水桶 useitem_museborn_2）：在燃烧的房子旁
+//	         使用 → 读条（功能包 1503）→ 办成那一步，不扣件；不在火旁带着提示拒收
+//	         （taskprop.go）。
 //	其余     回血药等只带 UseSkillPack 的药品（技能的事件效果包不在客户端树里）、带
 //	         LuaScript 的官服物品脚本（脚本本体缺失）等效果面未接 → 拒 + trace。
 
@@ -149,8 +152,13 @@ type itemUsePlan struct {
 	grants     []itembox.Grant          // 开包直接落账的行（特殊行；Box 族礼盒 / 补偿包，itembox.go）
 	boxRows    []itembox.Grant          // 两段式开箱的道具行（出到掉落箱视图、逐格拾取；itemboxopen.go）
 	deny       string                   // 门槛不过时的文案键（官服 m1[1, Desc]；空＝零应答）
-	denyArgs   []entergen.CustomValue   // deny 文案键后面的参数（带穴位名 / 重数的提示）
-	skipUse    bool                     // 落锚失败：效果没落定，整次使用作废（不读条、不扣件）
+	// deny 文案键后面的参数（带穴位名 / 重数的提示）
+	denyArgs []entergen.CustomValue
+	// denyCenter 门槛不过的提示走屏幕横幅 m1 [2, 键]（缺省 m1 [1, 键]）。
+	denyCenter bool
+	skipUse    bool // 落锚失败：效果没落定，整次使用作废（不读条、不扣件）
+	// prop 任务脚本步的物品（taskprop.go）：办成已接任务的当前步，不扣件。
+	prop *taskPropUse
 	// lua 物品脚本路径（itemuselua.go）：Go 没有效果面的物品按功能包 LuaScript 跑
 	// on_use；luaConsumed＝脚本自己扣了件，宿主不再扣。
 	lua         string
@@ -324,9 +332,11 @@ func (s *Server) useItemOnce(pl *Player, message entergen.CustomInbound, chain *
 			// 门槛不过（官服建号-05-轻功2.pcapng +219.266：没学 qinggong_4 时用
 			// book_qinggong_5）：单帧 m1[1, "desc_condition_6422"]，不读条不扣件。
 			s.sendFrames(pl, s.itemUseDenyFrames(pl, &plan))
+			s.trace("item use: %s 拒绝（%s）client=%d", item.ConfigID, plan.deny, pl.Conn1)
+		} else {
+			s.trace("item use: %s（script=%s FuncPack=%d 类=%s）效果面未接或无可生效目标 client=%d",
+				item.ConfigID, def.Script(), funcPack.ID, classPath(def.Script()), pl.Conn1)
 		}
-		s.trace("item use: %s（script=%s FuncPack=%d 类=%s）效果面未接或无可生效目标 client=%d",
-			item.ConfigID, def.Script(), funcPack.ID, classPath(def.Script()), pl.Conn1)
 		return
 	}
 
@@ -348,8 +358,13 @@ func (s *Server) useItemOnce(pl *Player, message entergen.CustomInbound, chain *
 	var flow *itemUseFlow
 	var boxOpen *npcLootBox
 	if deferred == nil && readBar {
-		deferred = s.itemUseAtFinish(pl, item, def, &plan, view, category, coolDownMS, nowMS,
-			func(box *npcLootBox) { flow.itemBox = box })
+		if plan.prop != nil {
+			// 脚本步物品（taskprop.go）：读完才办成那一步，不扣件。
+			deferred = func() [][]byte { return s.taskPropUseFrames(pl, plan.prop) }
+		} else {
+			deferred = s.itemUseAtFinish(pl, item, def, &plan, view, category, coolDownMS, nowMS,
+				func(box *npcLootBox) { flow.itemBox = box })
+		}
 	}
 	if deferred == nil {
 		s.applyItemUse(pl, item, def, &plan, tail)
@@ -369,7 +384,7 @@ func (s *Server) useItemOnce(pl *Player, message entergen.CustomInbound, chain *
 		if category > 0 && coolDownMS > 0 {
 			tail.frames = append(tail.frames, s.startItemCooldown(pl, category, coolDownMS, nowMS)...)
 		}
-		if !plan.luaConsumed && boxOpen == nil { // 物品脚本自己扣了件的不再扣（itemuselua.go）；开箱的扣在拾空 / 关箱
+		if !plan.luaConsumed && plan.prop == nil && boxOpen == nil { // 物品脚本自己扣了件的不再扣（itemuselua.go）；脚本步物品不扣；开箱的扣在拾空 / 关箱
 			tail.frames = append(tail.frames, s.consumeItemFrame(pl, index, view, slot)...)
 		}
 		if kind, id, ok := plan.learnedWuXue(); ok {
@@ -574,12 +589,16 @@ func (s *Server) itemReadInterruptOnMotion(pl *Player) {
 	}
 }
 
-// itemUseDenyFrames 预检不过的提示帧：m1[1, 文案键]，denyArgs 接在文案键后面（穴位
-// 道具的「X穴还未开通」带穴位名）。单件受理直接发；批量的第 2..N 件并进尾段，排在
-// 前面几件的效果帧之后（itemusebatch.go）。
+// itemUseDenyFrames 预检不过的提示帧：m1[1, 文案键]（plan.denyCenter 时是屏幕横幅
+// m1[2, 文案键]），denyArgs 接在文案键后面（穴位道具的「X穴还未开通」带穴位名）。单件
+// 受理直接发；批量的第 2..N 件并进尾段，排在前面几件的效果帧之后（itemusebatch.go）。
 func (s *Server) itemUseDenyFrames(pl *Player, plan *itemUsePlan) [][]byte {
+	kind := int32(1)
+	if plan.denyCenter {
+		kind = 2
+	}
 	b := newFrameBuilder(pl)
-	b.custom(1, append([]entergen.CustomValue{entergen.CustomInt(1), entergen.CustomString(plan.deny)}, plan.denyArgs...)...)
+	b.custom(1, append([]entergen.CustomValue{entergen.CustomInt(kind), entergen.CustomString(plan.deny)}, plan.denyArgs...)...)
 	return b.frames
 }
 
@@ -654,6 +673,10 @@ func bagRowBySeq(st *rolestate.RoleState, seq int64) int {
 // 登记时沿继承链取族上挂的预检（武学书 / 钱袋 / 扩容包），族上没挂＝效果面
 // 未接；类树缺席、缺族或 script 未登记 → 整套按模板行数据形态判定。
 func (s *Server) planItemUse(pl *Player, item rolestate.BagItem, def *itemdata.Definition) (itemUsePlan, bool) {
+	// 任务脚本步的物品（灭火的满水桶）先认：这一步在做、人在火旁才成立（taskprop.go）。
+	if plan, ok := s.planTaskPropUse(pl, def.ID()); ok || plan.deny != "" {
+		return plan, ok
+	}
 	// 体型药（小体格）先认：share/rule/body_item.ini 里有这一号的道具就走它的效果
 	// 面（bodysize.go）；不是 / 做不了（skipUse）再往下分派。
 	if plan, ok := s.planBodyItemUse(pl, def); ok || plan.skipUse {
@@ -826,6 +849,11 @@ func qingGongKnown(st *rolestate.RoleState, id string) bool {
 func (s *Server) applyItemUse(pl *Player, item rolestate.BagItem, def *itemdata.Definition, plan *itemUsePlan, b *frameBuilder) {
 	st := &pl.roleState
 	single := pl.haveRoleState && pl.roleState.GameStep == guideStepSingle
+	if plan.prop != nil {
+		// 脚本步物品（taskprop.go）：帧自成一批（横幅 → 记进度 → 对账撤物件 / 刷下一步的怪）。
+		b.frames = append(b.frames, s.taskPropUseFrames(pl, plan.prop)...)
+		return
+	}
 	if plan.lua != "" {
 		// 物品脚本 on_use：效果帧收进本批、排在扣件帧之前（itemuselua.go）。
 		s.applyLuaItemUse(pl, item, plan, b)

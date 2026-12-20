@@ -51,7 +51,7 @@ const (
 //	reactive  受击者日后做了什么才触发
 //	modifier  改的是别的招，或次数 / 延长一类的说明
 //	note      提到控制词但不是在施加（括号里的注释、「击飞状态中施展」）
-//	chance    提了几率没给数值
+//	chance    提了几率没给数值（按词分档：有概率 / 大概率 / 极大概率，见 ChanceWord*；数值在生成器的配置表里）
 //	scaled    时长是算出来的，取不到数
 //	cond:…    带条件，冒号后是条件原文
 type Effect struct {
@@ -60,7 +60,7 @@ type Effect struct {
 	DurMS       int     // 描述写明的时长；0 = 没写
 	Brief       bool    // 写的是「短暂」
 	DelayMS     int     // 「2秒后击倒」的延迟
-	Chance      int     // 100 = 没提几率；-1 = 提了没给数值
+	Chance      int     // 100 = 没提几率；负数 = 提了没给数值的档（ChanceWord*）
 	Dist        float64 // 「击退目标3米」
 	Target      string
 	Beat        string
@@ -544,21 +544,91 @@ func (m *Matcher) classify(lead, s string, a, b int) Effect {
 
 var (
 	chanceNumRe = regexp.MustCompile(`(\d+)\s*[%％]\s*(的)?\s*(几率|概率|机会)`)
-	chanceAnyRe = regexp.MustCompile(`几率|概率|机会`)
+	chanceAnyRe = regexp.MustCompile(`几率|概率|机会|有可能`)
+	// 几率词的档（只写了词、没给数值）：数值不在这里——生成器按档从配置表取百分比（2026-12-20 用户定的起步值
+	// 有概率 10%、大概率 50%、极大概率 70%）。高的先认（「极大概率」里带着「大概率」）。
+	chanceHighRe = regexp.MustCompile(`极大概率|极(?:其|大)(?:的)?(?:几率|概率)|非常(?:有)?可能|极有可能`)
+	chanceMidRe  = regexp.MustCompile(`大概率|很大(?:的)?(?:几率|概率)|较大(?:的)?(?:几率|概率)|很高(?:的)?(?:几率|概率)|很有可能|较(?:为)?(?:有)?可能`)
+	// 「极低概率」：比「有概率」还低的一档（ChanceWordVeryLow）——三档的起步值里没有它，配置表里写了这一档才有数。
+	chanceVeryLowRe = regexp.MustCompile(`极低概率|极低(?:的)?(?:几率|概率)|(?:几率|概率)极低`)
 )
 
-// chanceOf 几率：给了百分比取数；提了没给数返回 -1；没提返回 100。
+// 几率词的档（Chance，负数）：解析器只分档，数值在配置表（Buff_Trigger_Chance.xml 的 Grade 列按名字对）；数值几率不在这里。
+const (
+	ChanceWordLow  = -1 // 有概率 / 有几率 / 有可能 / 几率 / 概率 / 机会
+	ChanceWordMid  = -2 // 大概率 / 很大的几率 / 较大几率 / 很有可能
+	ChanceWordHigh = -3 // 极大概率 / 极有可能 / 非常有可能
+	// 极低概率：2026-12-20 用户只定了三档的起步值，这一档配置表（Buff_Trigger_Chance.xml）里写了才有数；
+	// 没写的生成器把这种行关着（tools/datagen/bufftrigger/chance.go）。
+	ChanceWordVeryLow = -4
+)
+
+// ChanceWordGrade 档的名字 → 档（配置表 Buff_Trigger_Chance.xml 的 Grade 列）；不认的返回 100。
+func ChanceWordGrade(name string) int {
+	switch name {
+	case "有概率":
+		return ChanceWordLow
+	case "大概率":
+		return ChanceWordMid
+	case "极大概率":
+		return ChanceWordHigh
+	case "极低概率":
+		return ChanceWordVeryLow
+	}
+	return 100
+}
+
+// ChanceGradeOf 一段文字的几率档：几处里提到的那几档取最高的；没提返回 100（数值几率的不归这里）。
+func ChanceGradeOf(text string) int {
+	return chanceGradeOf(text, chanceAnyRe)
+}
+
+func chanceGradeOf(text string, any *regexp.Regexp) int {
+	switch {
+	case chanceHighRe.MatchString(text):
+		return ChanceWordHigh
+	case chanceMidRe.MatchString(text):
+		return ChanceWordMid
+	case any.MatchString(chanceVeryLowRe.ReplaceAllString(text, "")): // 「极低概率」里的「概率」不算有概率那一档
+		return ChanceWordLow
+	case chanceVeryLowRe.MatchString(text): // 别的都没提、只提了极低概率才是这一档（一句里几档都提的取最高的）
+		return ChanceWordVeryLow
+	}
+	return 100
+}
+
+// chanceOf 几率：给了百分比取数；提了没给数按词分档（ChanceWord*）；没提返回 100。
 func chanceOf(segL, prefix, clauseR string) int {
+	grade := 100
 	for _, text := range []string{segL, prefix, clauseR} {
 		if m := chanceNumRe.FindStringSubmatch(text); m != nil {
 			n, _ := strconv.Atoi(m[1])
 			return n
 		}
-		if chanceAnyRe.MatchString(text) {
-			return -1
+		if g := chanceGradeOf(text, chanceAnyRe); easier(g, grade) {
+			grade = g
 		}
 	}
-	return 100
+	return grade
+}
+
+// easier 档 a 比 b 更容易出（没提返回 100，谁都比它容易）。极低概率是 -4：档位不按数值大小比。
+func easier(a, b int) bool {
+	return gradeRank(a) > gradeRank(b)
+}
+
+func gradeRank(g int) int {
+	switch g {
+	case ChanceWordVeryLow:
+		return 0
+	case ChanceWordLow:
+		return 1
+	case ChanceWordMid:
+		return 2
+	case ChanceWordHigh:
+		return 3
+	}
+	return -1
 }
 
 var (

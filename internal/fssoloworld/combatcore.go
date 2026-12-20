@@ -316,6 +316,9 @@ type frameSink struct {
 	// tail 收尾：这个汇下发完之后才做的事（AI 玩家补刀的任务帧要排在本汇的死亡帧
 	// 之后出线路——给生成者另起一个汇，挂在这里；见 afterFlush）。
 	tail []func()
+	// actor 替 audience 出手的技能召唤物（summon.go）：对外的帧里攻方写它（actorObject）；只发给
+	// audience 的私有帧（怒 / 战意 / 连击 / 关系行）与结算都还是 audience 自己的。nil＝亲自出手。
+	actor *npcFighter
 }
 
 // sinkFor 为玩家建帧汇（audience = 该玩家；广播主体经 subject 追加）。
@@ -406,6 +409,26 @@ func (k *frameSink) playerPriv(who *Player, name string, value entergen.Property
 func (k *frameSink) playerCustom(who *Player, messageID int32, values ...entergen.CustomValue) {
 	frame, err := entergen.CustomMessageFrame(messageID, values...)
 	k.player(who, frame, err)
+}
+
+// peerCustom 只给对端、主体本人不收的 who 的自定义帧：官服受击者自己的线路上没有自己的 m18
+// （复活.pcapng 本人挨 175 次 m24 17、0 条 m18），受击动作客户端自己放。
+func (k *frameSink) peerCustom(who *Player, messageID int32, values ...entergen.CustomValue) {
+	frame, err := entergen.CustomMessageFrame(messageID, values...)
+	if who.bot != nil {
+		k.player(who, frame, err) // 机器人没有本人线路，对端只经它的出口收帧（flush 的 toPeers 不带机器人主体）
+		return
+	}
+	k.addFor(who, frame, err, false, false, true)
+}
+
+// peerProp 只给对端的 who 的单属性帧：重伤中挨打的 LogicState=121 官服攻方线两次（队伍.pcapng
+// 3131.832）、本人线路没有（复活.pcapng 267.941：SP → MPRatio → MP → m24 19）。
+func (k *frameSink) peerProp(who *Player, name string, value entergen.PropertyValue) {
+	id := who.wireIdent()
+	frame, err := entergen.ObjectPropertyFrame(id.objectID, id.ownerID, 0,
+		[]entergen.IndexedProperty{entergen.NamedProperty(name, value)})
+	k.peerProps(who, frame, err)
 }
 
 // playerObject 玩家 who 的对象值（自定义消息里）。
@@ -716,6 +739,15 @@ func (k *frameSink) npcValue(f *npcFighter) entergen.CustomValue {
 
 func (k *frameSink) playerObject() entergen.CustomValue {
 	return entergen.CustomObject(k.ident.objectID, k.ident.ownerID)
+}
+
+// actorObject 对外的帧里攻方的对象值：召唤物替 audience 出手时是召唤物（见 frameSink.actor），
+// 否则是 audience 本人。
+func (k *frameSink) actorObject() entergen.CustomValue {
+	if k.actor != nil {
+		return k.npcValue(k.actor)
+	}
+	return k.playerObject()
 }
 
 // relationAddFrame / relationTouchFrame fight_relation_rec 加行 / 刷新行的帧

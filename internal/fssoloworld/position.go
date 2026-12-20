@@ -160,6 +160,7 @@ func (s *Server) handleMovementUpload(pl *Player, message entergen.CustomInbound
 	// 回显的那一条记录带出来：腾空各态转给旁观者的就是它。
 	entry, echoed := s.notePlayerMove(pl, values, pos)
 	s.itemReadInterruptOnMotion(pl) // 读条中途走动 / 腾空：打断（itemuse.go；位置没被收编的上报走不到这里）
+	s.autoParryOnMotion(pl)         // 自动举的架：走动 / 腾空即收（autoparry.go）
 	// 玩家互见（presence.go）：行走（state 7 地面布局：idx6/7 目的地、idx8 速度）转一条行走记录，
 	// 停步 / 原地转向（state 4）转一条停止记录；起跳 8 / 腾空 6 / 轻功布局的 7（冲刺 / 滑翔）转本人
 	// 回显的那一条物理记录（官服旁观者收的就是带跳跃 / 滑翔标志位的它，群战包 §9.7；2026-12-18 补，

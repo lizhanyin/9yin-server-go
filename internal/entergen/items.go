@@ -416,11 +416,14 @@ func equipItemViewRow(item rolestate.EquipItem) []ViewProperty {
 	}
 	level = itemLevelOf(item.ItemTraits, level)
 	hardiness, maxHardiness := instanceHardiness(item.ItemTraits)
+	// 可堆叠暗器整叠穿在槽 23：行带整叠的件数与叠上限（官服 #5550 Amount=60 MaxAmount=60，
+	// 每扔一镖单属性帧 Amount−1）；单件装备照发 1 / 1。
+	amount := max(item.Amount, 1)
 	props := []ViewProperty{
 		{playerIdx("ConfigID"), StringValue(item.ConfigID)},
 		{playerIdx("ItemType"), Int32Value(int32(item.ItemType))},
-		{playerIdx("Amount"), Int32Value(1)},
-		{playerIdx("MaxAmount"), Int32Value(1)},
+		{playerIdx("Amount"), Int32Value(int32(amount))},
+		{playerIdx("MaxAmount"), Int32Value(int32(max(item.MaxAmount, amount)))},
 		{playerIdx("BindStatus"), Int32Value(int32(item.Bind))},
 		{playerIdx("UniqueID"), StringValue(uid)},
 	}

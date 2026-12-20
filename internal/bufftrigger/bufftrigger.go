@@ -45,6 +45,19 @@ const (
 	EventDodge = "dodge" // 我闪避开了别人的攻击
 )
 
+// v1.8（2026-12-19）加的事件。「expire / stack 只在 buff 载体上有、被自然到期（或叠层）那一刻发；
+// 后五个是「对手动作」与「招式内部节拍」的挂点。黑金那边的 EventId 枚举没落盘（FsGame.dll 里硬编码），
+// 这里写在表头与设计书 §十四。
+const (
+	EventExpire   = "expire"   // 我身上这个载体到期了（自然到期才算；被清除、被触发行的 Remove 摘掉的不发）
+	EventStack    = "stack"    // 我身上这个载体又叠了一层（叠层 buff 的层数 +1 那一刻；首挂不算）
+	EventMiss     = "miss"     // 我这一招被对方闪避开了（other＝闪开的那一个）
+	EventBreak    = "break"    // 我的出招被打断（other＝打断我的人）
+	EventKnock    = "knock"    // 我被击退 / 击飞 / 拉近 / 击倒（other＝施放者）
+	EventQingGong = "qinggong" // 我用轻功起飞（没有对手方）
+	EventFinish   = "finish"   // 我这一招收招了（自然收招；被打断的不发；skill＝这一招）
+)
+
 // ExtraDamageLua 伤害动作行的兜底脚本（行上 Calc 非零）：引擎随 exe 带一份，脚本根里有
 // 同名文件时以它为准。引擎先把伤害算好（triggerDamage），再调 on_trigger(self, carrier,
 // event, other, skill, dealt, parried, damage, damage_type)，脚本 nx_damage 打出去。
@@ -64,27 +77,72 @@ const (
 	CondBuff      = "buff:"     // 自身带着某个状态：buff:buf_xxx
 )
 
+// 招式描述里「击破招架 / 目标带着某状态 / 倒地 / 空中」这类条件（2026-12-18 加；逗号分隔里的一节）。
+const (
+	CondGuardBreak = "broke"  // 破防＝虚招破招架（用户 2026-12-20 裁决）：虚招命中举架的人——那一击不按招架算、伤害照实际算，之后不能格挡；技能描述里的「破防成功」都指它。没举架的、打怪的、被闪开的不算；只在攻方打玩家的 hit 上带着
+	CondTargetBuff = "tbuff:" // 对方带着某个状态：tbuff:buf_xxx
+	CondTargetDown = "tdown"  // 对方倒地（被击倒的受控在身，或重伤 / 休克）
+	CondTargetAir  = "tair"   // 对方在空中（只认玩家：位移镜像的空中态）
+)
+
+// v1.8（2026-12-19）加的条件词：状态的有无与层数、对方的血量 / 位置 / 受控、场合、招式内部的节拍。
+const (
+	CondNoBuff        = "nbuff:"   // 自身没有某个状态：nbuff:buf_xxx
+	CondNoTargetBuff  = "ntbuff:"  // 对方没有某个状态：ntbuff:buf_xxx（没有对手方时条件不成立）
+	CondBuffN         = "buffn:"   // 自身某个状态叠到 N 层及以上：buffn:buf_xxx:3
+	CondTargetBuffN   = "tbuffn:"  // 对方某个状态叠到 N 层及以上：tbuffn:buf_xxx:3
+	CondTargetHPBelow = "thp<"     // 对方气血低于 N%：thp<30
+	CondTargetHPAbove = "thp>"     // 对方气血高于 N%
+	CondBack          = "back"     // 我在对方背后（对方朝向与「对方 → 我」的夹角大于 90°）
+	CondNPC           = "npc"      // 对方是 NPC
+	CondTargetCtrl    = "tctrl:"   // 对方受着某种控制（种类号见 ControlKind.xml）：tctrl:root
+	CondTargetNoParry = "tnoparry" // 对方无法招架（禁招架的受控在身）
+	CondTargetMale    = "tmale"    // 对方是男性（玩家看建号性别；NPC 的性别没跟，不算）
+	CondClone         = "clone"    // 自己在禁地（副本实例）里
+	CondFirstHit      = "firsthit" // 这是这一招的第一击（hit）
+	CondLastHit       = "lasthit"  // 这是这一招的最后一击（hit；单段的招第一击就是最后一击）
+	CondRecast        = "recast"   // 再次施展：上一招也是这一招（cast）
+)
+
+// v1.8 加的作用对象（Target）。
+const (
+	TargetCaster  = "caster"   // 载体的施加者（buff 是谁挂的；招式载体就是自己）
+	TargetEnemies = "enemies:" // 以自己为圆心 R 米内的敌对目标各一份：enemies:7（敌对＝现有攻击门放行的玩家＋打得着的 NPC）
+	TargetAllies  = "allies:"  // R 米内的队友各一份（含自己；没在队里只有自己）：allies:7
+	TargetMates   = "mates:"   // R 米内的队友各一份，不含自己（「周围小队队友每秒获得怒气（自身不回）」）：mates:20
+	TargetAimed   = "aimed"    // 出招选中的那一个人（不过攻击门：给队友挂状态的有益行以它为落点；v1.13）：只在 cast 上有，没选目标这一行不算触发
+)
+
 // Trigger 一行（Buff_Trigger.xml / Buff_Trigger_Override.xml）。
 type Trigger struct {
 	ID    string // 载体：buff 的 ConfigID，或招式的 ConfigID
 	Level int    // 载体等级；0 = 全部等级
 
-	Event        string
-	Enabled      bool
-	Chance       int    // 百分比；缺省 100
-	Cond         string // 机器可判的条件（见 Cond*）
-	Why          string // 关着的原因（Enabled=false 时必写）
-	Target       string // Add 的作用对象：skilldesc.TargetSelf（缺省）/ TargetAttacker / TargetVictim
-	Add          string // 要挂的状态（ConfigID）
-	AddLevel     int    // Add 的等级；0 = 跟载体等级
-	DurMS        int    // 覆写 Add 的时长；0 = 状态逐级行的 LifeTime
-	Heal         string // 直接回血：N 点 / N%max / N%cur
-	MP           string // 直接回内力：同上
-	CD           string // 冷却状态：在身期间这一行不再触发（时长取它逐级行的 LifeTime）
-	CDMS         int    // 冷却毫秒（没写 CD 时的引擎内冷却）
-	Count        int    // 满 N 次才执行（条件成立的事件每来一次计一次，执行后归零）；0 = 每次都判
-	Lua          string // 兜底脚本（非空时调 on_trigger，不走通用动作）
-	Calc         int    // 伤害计算行（Skill_DamageCalculate 的行号：公式号、伤害系、实参都在那一行）；引擎按招式命中的同一条结算，把伤害传给 on_trigger
+	Event    string
+	Enabled  bool
+	Chance   int    // 百分比；缺省 100
+	Cond     string // 机器可判的条件（见 Cond*）
+	Why      string // 关着的原因（Enabled=false 时必写）
+	Target   string // Add 的作用对象：skilldesc.TargetSelf（缺省）/ TargetAttacker / TargetVictim；v1.8 / v1.13 的（caster / enemies:R / allies:R / mates:R / aimed）见下
+	Add      string // 要挂的状态（ConfigID）
+	AddLevel int    // Add 的等级；0 = 跟载体等级
+	DurMS    int    // 覆写 Add 的时长；0 = 状态逐级行的 LifeTime
+	Overlay  int    // 覆写 Add 的叠加上限；0 = 状态逐级行的 OverlayCount
+	Heal     string // 直接回血：N 点 / N%max / N%cur
+	MP       string // 直接回内力：同上
+	CD       string // 冷却状态：在身期间这一行不再触发（时长取它逐级行的 LifeTime）
+	CDMS     int    // 冷却毫秒（没写 CD 时的引擎内冷却）
+	Count    int    // 满 N 次才执行（条件成立的事件每来一次计一次，执行后归零）；0 = 每次都判
+	Lua      string // 兜底脚本（非空时调 on_trigger，不走通用动作）
+	Calc     int    // 伤害计算行（Skill_DamageCalculate 的行号：公式号、伤害系、实参都在那一行）；引擎按招式命中的同一条结算，把伤害传给 on_trigger
+
+	// v1.8 加的列。
+	Remove       string // 摘状态（按 Target；逗号分隔的状态号；carrier＝载体自己）
+	Cost         string // 消耗：hp:N / mp:N（点数），或 状态号:N（层数）/ 状态号:all——不够这一行不触发（不计数、不起冷却），触发即扣
+	DelayMS      int    // 动作延后多少毫秒（条件 / 消耗 / 冷却 / 计次 / 几率都在触发那一刻定；消耗也在那一刻扣）
+	Ctrl         string // 按种类施加控制（走命中受控的同一条路）：种类号:毫秒，如 stun:2000
+	Stacks       string // Add 挂上的起始层数：数字，或 like:状态号（取目标身上那个状态的层数；每层缩放用）
+	Arg          string // 给兜底脚本的自由串（on_trigger 的第 10 个参数）
 	Source       string // desc 生成 / manual 人工
 	Word, Clause string // 依据原文
 
@@ -96,6 +154,9 @@ type Trigger struct {
 // ResetOrd 清掉装载时按文件次序编的同键序号（生成器回读比对用）。
 func (t *Trigger) ResetOrd() { t.ord = 0 }
 
+// FromOverride 这一行来自订正表（Buff_Trigger_Override.xml），不是生成产物。
+func (t Trigger) FromOverride() bool { return t.fromOverride }
+
 // CondList 机器条件的列表（去空）。
 func (t Trigger) CondList() []string {
 	var out []string
@@ -105,6 +166,15 @@ func (t Trigger) CondList() []string {
 		}
 	}
 	return out
+}
+
+// RuleKey 一条规则的键（引擎的冷却与计次按它记）：动作列全带上——v1.8 起只写 Ctrl / Remove 的行
+// 与只写 Add 的行同事件同对象也各是一条规则，不能共用一份冷却 / 计数。
+func (t Trigger) RuleKey() string {
+	return strings.Join([]string{t.Event, t.Target, t.Add, strconv.Itoa(t.AddLevel), strconv.Itoa(t.DurMS),
+		strconv.Itoa(t.Overlay), t.Lua, t.Cond, t.CD, strconv.Itoa(t.CDMS), strconv.Itoa(t.Count),
+		strconv.Itoa(t.Chance), t.Heal, t.MP, t.Remove, t.Cost, strconv.Itoa(t.DelayMS), t.Ctrl, t.Stacks, t.Arg},
+		"\x00")
 }
 
 // triggerKey 行键：事件、作用对象、挂的状态。同一载体在一个事件下可以有几行（挂不同的
@@ -367,14 +437,19 @@ func parseTrigger(r map[string]string, override bool) (Trigger, error) {
 			return t, fmt.Errorf("Event=\"*\" 只用来关行")
 		}
 		wildcard = true
-	case EventHit, EventBeHit, EventParry, EventCast, EventDodge:
+	case EventHit, EventBeHit, EventParry, EventCast, EventDodge, EventExpire, EventStack, EventMiss, EventBreak,
+		EventKnock, EventQingGong, EventFinish:
 	default:
 		return t, fmt.Errorf("Event %q 不认识", t.Event)
 	}
+	t.Remove, t.Cost, t.Ctrl, t.Stacks = strings.TrimSpace(r["Remove"]), strings.TrimSpace(r["Cost"]),
+		strings.TrimSpace(r["Ctrl"]), strings.TrimSpace(r["Stacks"])
+	t.Arg = strings.TrimSpace(r["Arg"])
 	for _, item := range []struct {
 		name string
 		to   *int
-	}{{"Level", &t.Level}, {"AddLevel", &t.AddLevel}, {"DurMS", &t.DurMS}, {"CDMS", &t.CDMS}, {"Count", &t.Count}, {"Calc", &t.Calc}} {
+	}{{"Level", &t.Level}, {"AddLevel", &t.AddLevel}, {"DurMS", &t.DurMS}, {"Overlay", &t.Overlay}, {"CDMS", &t.CDMS},
+		{"Count", &t.Count}, {"Calc", &t.Calc}, {"DelayMS", &t.DelayMS}} {
 		if *item.to, err = nonNegative(r[item.name], item.name); err != nil {
 			return t, err
 		}
@@ -404,6 +479,14 @@ func parseTrigger(r map[string]string, override bool) (Trigger, error) {
 	if !validAmount(t.Heal) || !validAmount(t.MP) {
 		return t, fmt.Errorf("Heal / MP 只认「N」「N%%max」「N%%cur」")
 	}
+	for _, check := range []struct {
+		name, value string
+		ok          func(string) bool
+	}{{"Remove", t.Remove, validRemove}, {"Cost", t.Cost, validCost}, {"Ctrl", t.Ctrl, validCtrl}, {"Stacks", t.Stacks, validStacks}} {
+		if !check.ok(check.value) {
+			return t, fmt.Errorf("%s=%q 写法不对", check.name, check.value)
+		}
+	}
 	if !t.Enabled && t.Why == "" {
 		return t, fmt.Errorf("关着的行要写 Why 说明原因")
 	}
@@ -411,17 +494,79 @@ func parseTrigger(r map[string]string, override bool) (Trigger, error) {
 }
 
 func knownTarget(target string) bool {
-	return target == skilldesc.TargetSelf || target == skilldesc.TargetAttacker || target == skilldesc.TargetVictim
+	if target == skilldesc.TargetSelf || target == skilldesc.TargetAttacker || target == skilldesc.TargetVictim || target == TargetCaster ||
+		target == TargetAimed {
+		return true
+	}
+	for _, prefix := range []string{TargetEnemies, TargetAllies, TargetMates} {
+		if rest, ok := strings.CutPrefix(target, prefix); ok {
+			n, err := strconv.Atoi(rest)
+			return err == nil && n > 0
+		}
+	}
+	return false
+}
+
+// validRemove 摘状态的写法：状态号，逗号分隔（carrier＝载体自己）。
+func validRemove(s string) bool {
+	if s == "" {
+		return true
+	}
+	for _, id := range strings.Split(s, ",") {
+		if strings.TrimSpace(id) == "" {
+			return false
+		}
+	}
+	return true
+}
+
+// validCost 消耗的写法：hp:N / mp:N（点数），或 状态号:N（层数）/ 状态号:all。
+func validCost(s string) bool {
+	if s == "" {
+		return true
+	}
+	key, rest, ok := strings.Cut(s, ":")
+	if !ok || key == "" {
+		return false
+	}
+	if rest == "all" {
+		return key != "hp" && key != "mp"
+	}
+	n, err := strconv.Atoi(rest)
+	return err == nil && n > 0
+}
+
+// validCtrl 控制动作的写法：种类号:毫秒。
+func validCtrl(s string) bool {
+	if s == "" {
+		return true
+	}
+	kind, ms, ok := strings.Cut(s, ":")
+	n, err := strconv.Atoi(ms)
+	return ok && kind != "" && err == nil && n > 0
+}
+
+// validStacks 起始层数的写法：数字，或 like:状态号。
+func validStacks(s string) bool {
+	if s == "" {
+		return true
+	}
+	if id, ok := strings.CutPrefix(s, "like:"); ok {
+		return id != ""
+	}
+	n, err := strconv.Atoi(s)
+	return err == nil && n > 0
 }
 
 // knownCond 机器条件的词：固定词，或「hp<30」「mp>40」这类带数的比较。
 func knownCond(cond string) bool {
-	for _, fixed := range []string{CondUnparried, CondParried, CondPlayer, CondCrit} {
+	for _, fixed := range []string{CondUnparried, CondParried, CondPlayer, CondCrit, CondGuardBreak, CondTargetDown, CondTargetAir,
+		CondBack, CondNPC, CondTargetNoParry, CondTargetMale, CondClone, CondFirstHit, CondLastHit, CondRecast} {
 		if cond == fixed {
 			return true
 		}
 	}
-	for _, prefix := range []string{CondHPBelow, CondMPBelow, CondMPAbove} {
+	for _, prefix := range []string{CondHPBelow, CondMPBelow, CondMPAbove, CondTargetHPBelow, CondTargetHPAbove} {
 		if rest, ok := strings.CutPrefix(cond, prefix); ok {
 			_, err := strconv.Atoi(rest)
 			return err == nil
@@ -431,7 +576,19 @@ func knownCond(cond string) bool {
 		n, err := strconv.Atoi(rest)
 		return err == nil && n >= 0 && n <= 4
 	}
-	return strings.HasPrefix(cond, CondBuff) && len(cond) > len(CondBuff)
+	for _, prefix := range []string{CondBuff, CondTargetBuff, CondNoBuff, CondNoTargetBuff, CondTargetCtrl} {
+		if rest, ok := strings.CutPrefix(cond, prefix); ok {
+			return rest != ""
+		}
+	}
+	for _, prefix := range []string{CondBuffN, CondTargetBuffN} {
+		if rest, ok := strings.CutPrefix(cond, prefix); ok {
+			id, layers, cut := strings.Cut(rest, ":")
+			n, err := strconv.Atoi(layers)
+			return cut && id != "" && err == nil && n > 0
+		}
+	}
+	return false
 }
 
 // validAmount 直接回复的写法：N 点，或 N%max（上限的百分比）、N%cur（当前值的百分比）。

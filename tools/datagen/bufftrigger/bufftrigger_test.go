@@ -20,7 +20,7 @@ type fakeBuff struct {
 	lives   map[int]int // 逐级时长（有时优先于 life）
 	visible bool
 	event   int
-	overlay int // 叠加上限
+	overlay int  // 叠加上限
 	harm    bool // IsDamage：状态栏当负面显示的
 }
 

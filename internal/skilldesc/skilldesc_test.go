@@ -325,3 +325,47 @@ func TestMetersOf(t *testing.T) {
 	one(t, "垂直向上击飞周围8米的玩家", Effect{Kind: "launch", Target: TargetVictim})
 	one(t, "若玩家未招架则向上击飞30米", Effect{Kind: "launch", Target: TargetVictim, Dist: 30, Unparried: true})
 }
+
+// 几率只写了词的按档（2026-12-20：数值在生成器的配置表里）：有几率 / 有可能是有概率档，很大的几率是大概率档，
+// 极大概率 / 非常有可能是极大概率档——「极大概率」里带着「大概率」，高的先认；数值几率的不归这里。
+func TestChanceGrade(t *testing.T) {
+	cases := map[string]int{
+		"攻击时有几率提高自身30%所有招式伤害": ChanceWordLow,
+		"每次出招都有可能使真气自由运转":     ChanceWordLow,
+		"意识模糊，有一定几率错伤自己":      ChanceWordLow,
+		"每次出招都会有很大的几率摔倒在地":    ChanceWordMid,
+		"较大几率使目标定身":           ChanceWordMid,
+		"极大概率免疫这一次控制":         ChanceWordHigh,
+		"非常有可能使目标定身":          ChanceWordHigh,
+		"极有可能触发额外伤害":          ChanceWordHigh,
+		"每次进攻造成伤害均有极低概率封招3秒":  ChanceWordVeryLow,
+		"极低概率封招，大概率减速":        ChanceWordMid, // 一句里几档都提的取最高的
+		"有几率封招，极低概率减速":        ChanceWordLow,
+		"攻击时使目标减速":            100,
+	}
+	for text, want := range cases {
+		if got := ChanceGradeOf(text); got != want {
+			t.Errorf("%q 的档是 %d，应为 %d", text, got, want)
+		}
+	}
+	if got := chanceOf("", "极低概率触发", "极大概率触发"); got != ChanceWordHigh {
+		t.Errorf("几处各提了一档取最容易的（极低概率压不过极大概率）: %d", got)
+	}
+	if got := chanceOf("", "极低概率触发", "有几率触发"); got != ChanceWordLow {
+		t.Errorf("极低概率压不过有几率: %d", got)
+	}
+	if got := chanceOf("极低概率触发", "", ""); got != ChanceWordVeryLow {
+		t.Errorf("只提了极低概率: %d", got)
+	}
+	if got := chanceOf("", "有几率触发", "极大概率触发"); got != ChanceWordHigh {
+		t.Errorf("几处各提了一档取最高的: %d", got)
+	}
+	if got := chanceOf("有几率触发", "", "30%几率触发"); got != 30 {
+		t.Errorf("数值几率优先: %d", got)
+	}
+	for name, grade := range map[string]int{"有概率": ChanceWordLow, "大概率": ChanceWordMid, "极大概率": ChanceWordHigh, "极低概率": ChanceWordVeryLow} {
+		if ChanceWordGrade(name) != grade || ChanceWordGrade("必定") != 100 {
+			t.Errorf("档名 %q 对不上 %d", name, grade)
+		}
+	}
+}

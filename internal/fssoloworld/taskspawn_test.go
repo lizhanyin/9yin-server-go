@@ -105,9 +105,16 @@ func taskSpawnAccept1341(t *testing.T, s *Server, pl *Player) {
 	}
 }
 
-// taskSpawnMonsters 玩家场上的任务怪（尸体停留期内的也在内）。
+// taskSpawnMonsters 玩家场上的任务怪（尸体停留期内的也在内）。脚本步的场景物件不算——
+// taskprop.go 的燃烧的房子也登记在任务对象名下，但它不是怪（taskprop_test.go 单独看它）。
 func taskSpawnMonsters(s *Server, pl *Player) []npcfeed.Spawn {
-	return s.dynamic.taskSpawnsOf(persistKey(pl.Conn1, pl.Conn2), taskSpawnScene)
+	var out []npcfeed.Spawn
+	for _, spawn := range s.dynamic.taskSpawnsOf(persistKey(pl.Conn1, pl.Conn2), taskSpawnScene) {
+		if !taskPropIsProp(spawn.ConfigID) {
+			out = append(out, spawn)
+		}
+	}
+	return out
 }
 
 // taskSpawnLiveMonsters 场上还活着的任务怪（已打死的、尸体还没清的不算）。
@@ -372,19 +379,12 @@ func TestTaskSpawnGuide1341ReachThenKill(t *testing.T) {
 // 步骤怪：1346 的杀怪步 521 目标是崔仁兴，摆放里另有八个杀手（护驾）。杀掉目标
 // 这一步就过——还活着的护驾发 0x0E 撤掉，尸体不动。
 func TestTaskSpawnStepDoneDespawnsLeftovers(t *testing.T) {
-	t.Setenv("NINEYIN_TASK_SPAWN_TASKS", "1341,1346") // 1346 缺省不放开（见 taskspawn.go 文件头）
 	s, pl, frames := newTaskSpawnFixture(t, 42)
-	completePreTasks(s, pl, 1346)
-	if !s.acceptNPCTask(pl, 1346, "test") {
-		t.Fatal("接取 1346 失败")
-	}
-	// 第一步是事件步（占位推进）；过去之后杀怪步 521 成为当前步，怪刷在摆点上。
-	if len(pl.taskSpawns) != 0 {
-		t.Fatalf("事件步不该有刷怪会话: %+v", pl.taskSpawns)
-	}
-	s.npcTaskStubTick(pl, 1346)
+	// 第一步是事件步：走到村长家记满、影像 478 结束（guidestep_test.go guideToFinalBattle）之后
+	// 杀怪步 521 成为当前步，怪刷在摆点上。
+	guideToFinalBattle(t, s, pl)
 	if track := pl.roleState.TaskTrackOf(1346); track.Step != 2 {
-		t.Fatalf("事件步占位后应在杀怪步 521: %+v", track)
+		t.Fatalf("影像 478 结束后应在杀怪步 521: %+v", track)
 	}
 	var boss, killers = npcfeed.Spawn{}, map[uint32]npcfeed.Spawn{}
 	for _, spawn := range taskSpawnMonsters(s, pl) {
@@ -746,9 +746,10 @@ func TestTaskSpawnYieldsWhenNotApplicable(t *testing.T) {
 	}
 }
 
-// 摆的怪里没有猎杀行要的那只（1343 的 523：目标是 cantsuccess，摆的是燃烧的房子）：
-// 杀了也记不上，不算刷得出——照旧占位推进。
-func TestTaskSpawnNeedsHuntTargetPlaced(t *testing.T) {
+// 猎杀目标写的是 cantsuccess 的脚本步（1343 的 523：摆的是燃烧的房子）：不是杀怪，是场景
+// 物件进场（taskprop.go）——方案里有物件、有用物品的触发器，没有怪。其余照旧占位 / 刷怪
+// 的边界与整条流程在 taskprop_test.go。
+func TestTaskSpawnScriptStepPlanIsProp(t *testing.T) {
 	t.Setenv("NINEYIN_TASK_SPAWN_TASKS", "1343")
 	s, pl, _ := newTaskSpawnFixture(t, 51)
 	completePreTasks(s, pl, 1343)
@@ -757,8 +758,27 @@ func TestTaskSpawnNeedsHuntTargetPlaced(t *testing.T) {
 	}
 	task := catalogTask(s.npcTaskCatalogOf(), 1343)
 	step523 := taskSpawnStep(t, s, 1343, 523)
-	if _, spawnable := s.taskSpawnPlanOf(taskSpawnScene, task, step523); spawnable {
-		t.Fatalf("523 没有可杀的猎杀目标，不该判成刷得出: key=%q", step523.Key)
+	if step523.Key != "cantsuccess" {
+		t.Fatalf("前提：523 的猎杀目标写的是 cantsuccess，实得 %q", step523.Key)
+	}
+	plan, spawnable := s.taskSpawnPlanOf(taskSpawnScene, task, step523)
+	if !spawnable || plan.prop == nil || plan.synth != nil || len(plan.monsters) != 0 {
+		t.Fatalf("523 应按场景物件刷得出（没有怪、不现合成）: ok=%t %+v", spawnable, plan)
+	}
+	house := plan.prop.spawn
+	if !strings.EqualFold(house.ConfigID, taskPropHouseID) ||
+		math.Abs(float64(house.X)-103.999) > 1e-3 || math.Abs(float64(house.Y)-16.068) > 1e-3 ||
+		math.Abs(float64(house.Z)-(-126.524)) > 1e-3 || math.Abs(float64(house.Orient)-1.84) > 1e-3 ||
+		house.Scale != [3]float32{0.75, 0.75, 0.75} {
+		t.Fatalf("燃烧的房子应刷在摆放点上、带摆放的朝向与缩放: %+v", house)
+	}
+	// 触发器只剩 museborn_ydtx_8a（房子那一行不再当触发器）；半径是摆放行的 radius。
+	if len(plan.triggers) != 1 || math.Abs(plan.triggers[0].x-taskPropFireX) > 1e-3 ||
+		math.Abs(plan.triggers[0].z-taskPropFireZ) > 1e-3 || plan.triggers[0].radius != taskPropFireRadius {
+		t.Fatalf("523 的触发器应只有 museborn_ydtx_8a（半径 10）: %+v", plan.triggers)
+	}
+	if plan.prop.buff != taskPropSteps[523].buffStatic {
+		t.Fatalf("物件身上的火焰 buff 静态号 = %X, want %X", plan.prop.buff, taskPropSteps[523].buffStatic)
 	}
 	if placed := s.sceneNPCCatalog(taskSpawnScene).taskSpawnsFor(523); len(placed) == 0 {
 		t.Fatal("523 在摆放表里应有行（否则这条用例没测到东西）")
@@ -766,34 +786,9 @@ func TestTaskSpawnNeedsHuntTargetPlaced(t *testing.T) {
 	// 519（护院三只＝目标）与 520（韩枫＝目标）照常刷得出。
 	for _, index := range []int{519, 520} {
 		step := taskSpawnStep(t, s, 1343, index)
-		if plan, ok := s.taskSpawnPlanOf(taskSpawnScene, task, step); !ok || len(plan.monsters) == 0 {
+		if plan, ok := s.taskSpawnPlanOf(taskSpawnScene, task, step); !ok || len(plan.monsters) == 0 || plan.prop != nil {
 			t.Errorf("步骤 %d 应刷得出: ok=%t %+v", index, ok, plan)
 		}
-	}
-	// 1343 从 519 走到 523：519 的三只护院是真怪（占位让位），得杀了才过。
-	if track := pl.roleState.TaskTrackOf(1343); track.Step != 1 || len(taskSpawnMonsters(s, pl)) != 3 {
-		t.Fatalf("1343 接取后应刷出护院三只: %+v monsters=%+v", track, taskSpawnMonsters(s, pl))
-	}
-	s.npcTaskStubTick(pl, 1343)
-	if track := pl.roleState.TaskTrackOf(1343); track.Step != 1 || len(track.Cur) != 0 {
-		t.Fatalf("519 刷得出真怪，占位推进不该记: %+v", track)
-	}
-	for _, spawn := range taskSpawnMonsters(s, pl) {
-		killTaskMonster(s, pl, s.fighterFor(taskSpawnScene, spawn))
-	}
-	// 交互步 575 走对话确认（这里直接记满），到 523。
-	s.npcTaskLocked(pl, func() {
-		s.npcTaskStepDone(pl, 1343, npcTaskStepTail{})
-	})
-	if track := pl.roleState.TaskTrackOf(1343); track.Step != 3 {
-		t.Fatalf("交互步过后应在 523: %+v", track)
-	}
-	s.npcTaskStubTick(pl, 1343)
-	if track := pl.roleState.TaskTrackOf(1343); track.Step != 4 || track.Cur[2] != 1 {
-		t.Fatalf("523 应照旧占位推进到 520: %+v", track)
-	}
-	if live := taskSpawnLiveMonsters(s, pl); len(live) != 1 || live[0].ConfigID != "bossborn003002" {
-		t.Fatalf("520 应刷出韩枫: %+v", live)
 	}
 }
 
@@ -810,6 +805,11 @@ func TestTaskSpawnFailureFallsBackToStub(t *testing.T) {
 	ss := pl.taskSpawns[1341]
 	if ss == nil || !ss.failed || ss.spawned {
 		t.Fatalf("刷失败应记在会话上: %+v", ss)
+	}
+	// 成为当前步那一下方案刷得出、没排过占位定时器（npcTaskAutoSteps 在对账之前跑）：刷失败
+	// 要当场排，不然这一步没人推进、卡到重登。
+	if seq := pl.taskStubSeq[1341]; seq == 0 {
+		t.Fatalf("刷失败要当场排占位定时器: %+v", pl.taskStubSeq)
 	}
 	pl.npcMu.Lock()
 	pl.npcVisible = map[uint32]bool{}
@@ -881,9 +881,9 @@ func TestTaskSpawnPlanSynthetic(t *testing.T) {
 	}
 }
 
-// 放开范围：缺省 1341 与 1343（2026-12-13 起；此前只放 1341——第二段领了暗器之后屋顶
-// 不出怪）；1346 这类没对过官服流程的照旧占位，NINEYIN_TASK_SPAWN_TASKS 放开之后才刷，
-// 显式给了任务表就按表来。
+// 放开范围：缺省 1341、1343、1349、1346（2026-12-13 起 1343；2026-12-20 起后两个——此前
+// 第二段领了暗器之后屋顶不出怪、打木桩与最后的战斗都是占位）；显式给了任务表就按表来，
+// 表里没有的照旧占位。
 func TestTaskSpawnDefaultTasks(t *testing.T) {
 	s, pl, _ := newTaskSpawnFixture(t, 54)
 	completePreTasks(s, pl, 1343)
@@ -898,18 +898,30 @@ func TestTaskSpawnDefaultTasks(t *testing.T) {
 		t.Fatalf("缺省放开的 519 是真怪，占位推进不该记: %+v", track)
 	}
 
+	// 1346 缺省放开（2026-12-20 起）：事件步走到点、影像 478 结束后 521 的崔仁兴＋八个杀手刷在摆点上。
 	s, pl, _ = newTaskSpawnFixture(t, 55)
+	guideToFinalBattle(t, s, pl)
+	if monsters := taskSpawnMonsters(s, pl); len(monsters) != 9 {
+		t.Fatalf("1346 缺省应刷出崔仁兴＋杀手八只: %+v", monsters)
+	}
+	s.npcTaskStubTick(pl, 1346)
+	if track := pl.roleState.TaskTrackOf(1346); track.Step != 2 || len(track.Cur) != 1 {
+		t.Fatalf("缺省放开的 521 是真怪，占位推进不该记: %+v", track)
+	}
+
+	s, pl, _ = newTaskSpawnFixture(t, 59)
+	t.Setenv("NINEYIN_TASK_SPAWN_TASKS", "1341")
 	completePreTasks(s, pl, 1346)
 	if !s.acceptNPCTask(pl, 1346, "test") {
 		t.Fatal("接取 1346 失败")
 	}
 	s.npcTaskStubTick(pl, 1346) // 事件步 568 占位过去，杀怪步 521 成为当前步
 	if ss := pl.taskSpawns[1346]; ss != nil || len(taskSpawnMonsters(s, pl)) != 0 {
-		t.Fatalf("1346 缺省不该刷: %+v", ss)
+		t.Fatalf("显式任务表里没有 1346 就不该刷: %+v", ss)
 	}
 	s.npcTaskStubTick(pl, 1346)
 	if track := pl.roleState.TaskTrackOf(1346); track.Step != 3 || track.Cur[1] != 1 {
-		t.Fatalf("1346 缺省应照旧占位推进: %+v", track)
+		t.Fatalf("1346 没放开应照旧占位推进: %+v", track)
 	}
 
 	s, pl, _ = newTaskSpawnFixture(t, 57)

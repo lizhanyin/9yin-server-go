@@ -63,6 +63,12 @@ func (s *Server) pendingSceneSwitch(pl *Player) *sceneSwitchState {
 
 // transferPlayer 执行传送/切图（gm scene 与传送门共用执行器）：
 // 同场景目标=仅 0x1F 落位；跨场景=完整重入序列（异步段 goroutine 发）。
+// sameSceneDestination 目的地与玩家在同一个场景实例：比场景键（目录 + 实例号），同一副本资源里的
+// 两个实例互为跨场景（销毁再进不能被当成同场景传送，clonescene.go §6.2）。
+func sameSceneDestination(pl *Player, dest sceneDestination) bool {
+	return dest.Resource == pl.roleState.Resource && dest.Instance == pl.playerInstanceNo()
+}
+
 func (s *Server) transferPlayer(pl *Player, dest sceneDestination, source string) error {
 	if !pl.haveRoleState {
 		return errors.New("no role state (not entered)")
@@ -73,9 +79,7 @@ func (s *Server) transferPlayer(pl *Player, dest sceneDestination, source string
 	if dest.Config == "" || dest.Resource == "" {
 		return fmt.Errorf("bad destination (config=%q resource=%q)", dest.Config, dest.Resource)
 	}
-	// 同场景判定比场景键（目录 + 实例号）：同一副本资源里的两个实例互为
-	// 跨场景（销毁再进不能被当成同场景传送，clonescene.go §6.2）。
-	sameScene := dest.Resource == pl.roleState.Resource && dest.Instance == pl.playerInstanceNo()
+	sameScene := sameSceneDestination(pl, dest)
 	if sameScene {
 		s.closeCorpseLootBox(pl, true)
 		// 同场景传送：0x1F 落位 + 存档（gm tp 同款；不动 NPC 视口）。
@@ -191,8 +195,15 @@ func (s *Server) transferPlayer(pl *Player, dest sceneDestination, source string
 			// 0x0B 之前，先于客户端切图后的 107 转储（2026-11-24 官服抓包：
 			// 切景 0x09 表重发 → 属性帧 → m705 → m414 → 0x0B）。旧「连接级
 			// 不重发」致切图后个性配置不恢复。
-			if customizing, cerr := entergen.CustomizingFrame(pl.roleState); cerr == nil && customizing != nil {
-				s.sendToClient(pl, customizing)
+			if customizing, cerr := entergen.CustomizingFrame(pl.roleState); cerr == nil {
+				if customizing != nil || entergen.ShotWeaponAutoFillOn(pl.roleState) {
+					if autoFill, aerr := entergen.ShotWeaponAutoFillFrame(pl.roleState); aerr == nil {
+						s.sendToClient(pl, autoFill) // 683 自动填充暗器开关排在 705 前（登录段同位）
+					}
+				}
+				if customizing != nil {
+					s.sendToClient(pl, customizing)
+				}
 			}
 			// 新手引导阶段簇（m705 后、0x0B 前——上方官服切景序实证；建号
 			// 首登同位，见 entergen.GuideEntryFrames。黑幕窗弹出时机，缺发/

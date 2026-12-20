@@ -128,6 +128,10 @@ func playerVitalBatchProps(ctx Context) []IndexedProperty {
 		ap("CapitalType1", Int64Value(state.Money)),
 		ap("CapitalType2", Int64Value(state.OfficialSilver)),
 		ap("CapitalType0", Int64Value(state.Gold)),
+		// 疗伤计数两位（官方表是 word；官服 复活.pcapng 28.369：0x0D 存档值是 1 / 1，这里发 0 / 0——
+		// 重登连续疗伤从头算，当日次数换了自然日按 0 发）。
+		ap("ReliveCount", WordValue(0)),
+		ap("DailyReliveCount", WordValue(uint16(rolestate.ReliveDayCount(&state)))),
 	)
 
 	// BufferListStr：2433 表在名（fork 线外服表无此名停发——方言门控按

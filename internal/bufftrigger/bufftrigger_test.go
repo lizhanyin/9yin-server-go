@@ -159,6 +159,7 @@ func TestParseErrors(t *testing.T) {
 		"伤害系越界":      `<Property ID="buf_a" Event="behit" Cond="dmg:5" Heal="10"/>`,
 		"伤害系不是数":     `<Property ID="buf_a" Event="behit" Cond="dmg:刚" Heal="10"/>`,
 		"状态条件没写状态":   `<Property ID="buf_a" Event="behit" Cond="buff:" Heal="10"/>`,
+		"对方状态没写状态":   `<Property ID="buf_a" Event="behit" Cond="tbuff:" Heal="10"/>`,
 		"Count 负数":   `<Property ID="buf_a" Event="behit" Count="-3" Heal="10"/>`,
 	}
 	for name, row := range cases {
@@ -196,6 +197,11 @@ func TestDmgBuffCondAndCount(t *testing.T) {
 	row := cat.For("buf_a", 1, EventBeHit)[0]
 	if row.Count != 3 || row.CondList()[0] != CondDmg+"1" || row.CondList()[1] != CondBuff+"buf_x" {
 		t.Errorf("伤害系 / 状态条件与计次没读出来: %+v", row)
+	}
+	// 2026-12-18 加的条件词：破防、对方倒地 / 在空中、对方带着某状态。
+	row = mustLoad(t, `<Object><Property ID="buf_a" Event="hit" Target="victim" Cond="broke,tdown,tair,tbuff:buf_y,player" Add="buf_z"/></Object>`, "").For("buf_a", 1, EventHit)[0]
+	if got := strings.Join(row.CondList(), ","); got != "broke,tdown,tair,tbuff:buf_y,player" {
+		t.Errorf("破防 / 姿态 / 对方状态的条件词没读出来: %q", got)
 	}
 }
 
@@ -366,5 +372,54 @@ func TestCalcDamageRow(t *testing.T) {
 </Object>`, `<Object><Property ID="buf_d" Level="1" Event="hit" Chance="30" Lua="bufftrigger/extra_damage.lua" Calc="33613"/></Object>`)
 	if rows := cat.For("buf_d", 1, EventHit); len(rows) != 1 || rows[0].Chance != 30 || rows[0].Calc != 33613 {
 		t.Fatalf("订正开行后 Calc / Lua 以订正为准: %+v", rows)
+	}
+}
+
+// v1.8（2026-12-19）加的事件、条件词、作用对象与列：到期 / 叠层 / 被闪避 / 被打断 / 被位移 / 轻功 / 收招；
+// 没有某状态、N 层、对方血量、背后、NPC、受控、禁地、第一击 / 最后一击、再次施展；施加者 / 范围敌对 /
+// 队友；摘状态 / 消耗 / 延时 / 控制 / 起始层数 / 给脚本的串。
+func TestV18EventsCondsTargetsColumns(t *testing.T) {
+	for _, event := range []string{EventExpire, EventStack, EventMiss, EventBreak, EventKnock, EventQingGong, EventFinish} {
+		if rows := mustLoad(t, `<Object><Property ID="buf_a" Event="`+event+`" Heal="5"/></Object>`, "").For("buf_a", 1, event); len(rows) != 1 {
+			t.Fatalf("事件 %s 不认识", event)
+		}
+	}
+	cond := "nbuff:buf_p,ntbuff:buf_q,buffn:buf_r:3,tbuffn:buf_s:5,thp<30,thp>60,back,npc,tctrl:root,tnoparry,tmale,clone,firsthit,lasthit,recast"
+	row := mustLoad(t, `<Object><Property ID="buf_a" Event="cast" Target="enemies:7" Cond="nbuff:buf_p,ntbuff:buf_q,buffn:buf_r:3,tbuffn:buf_s:5,thp&lt;30,thp&gt;60,back,npc,tctrl:root,tnoparry,tmale,clone,firsthit,lasthit,recast" Add="buf_z" Remove="buf_y,carrier" Cost="buf_w:all" DelayMS="500" Ctrl="stun:2000" Stacks="like:buf_v" Arg="CS_x:hit:1" Lua="bufftrigger/longtail.lua"/></Object>`, "").For("buf_a", 1, EventCast)[0]
+	if strings.Join(row.CondList(), ",") != cond {
+		t.Errorf("v1.8 的条件词没读出来: %q", row.Cond)
+	}
+	if row.Target != "enemies:7" || row.Remove != "buf_y,carrier" || row.Cost != "buf_w:all" || row.DelayMS != 500 ||
+		row.Ctrl != "stun:2000" || row.Stacks != "like:buf_v" || row.Arg != "CS_x:hit:1" {
+		t.Errorf("v1.8 的列没读出来: %+v", row)
+	}
+	if rows := mustLoad(t, `<Object><Property ID="buf_a" Event="hit" Target="allies:3" Add="buf_b"/><Property ID="buf_a" Event="hit" Target="caster" Remove="carrier"/></Object>`, "").For("buf_a", 1, EventHit); len(rows) != 2 {
+		t.Fatalf("allies / caster 两种作用对象不认识: %+v", rows)
+	}
+	// v1.13（2026-12-20）：mates:R（队友、不含自己）与 aimed（出招选中的那一个人）两种作用对象。
+	if rows := mustLoad(t, `<Object><Property ID="buf_a" Event="cast" Target="mates:20" Add="buf_b"/></Object>`, "").For("buf_a", 1, EventCast); len(rows) != 1 || rows[0].Target != "mates:20" {
+		t.Fatalf("mates:R 不认识: %+v", rows)
+	}
+	if rows := mustLoad(t, `<Object><Property ID="buf_a" Event="cast" Target="aimed" Add="buf_b"/></Object>`, "").For("buf_a", 1, EventCast); len(rows) != 1 || rows[0].Target != "aimed" {
+		t.Fatalf("aimed 不认识: %+v", rows)
+	}
+	bad := map[string]string{
+		"范围不是数":    `Target="enemies:x"`,
+		"范围没有数":    `Target="allies:"`,
+		"队友范围不是数":  `Target="mates:x"`,
+		"层数没写":     `Cond="buffn:buf_r"`,
+		"层数不是数":    `Cond="buffn:buf_r:a"`,
+		"没有状态没写状态": `Cond="nbuff:"`,
+		"消耗写法":     `Cost="hp:all"`,
+		"消耗不是数":    `Cost="mp:x"`,
+		"控制写法":     `Ctrl="stun"`,
+		"起始层数写法":   `Stacks="many"`,
+		"摘状态写法":    `Remove="buf_a,,"`,
+		"延时不是整数":   `DelayMS="1s"`,
+	}
+	for name, attr := range bad {
+		if _, err := Load(writeTables(t, `<Object><Property ID="buf_a" Event="hit" `+attr+` Add="buf_b"/></Object>`, "")); err == nil {
+			t.Errorf("%s：应当报错", name)
+		}
 	}
 }
