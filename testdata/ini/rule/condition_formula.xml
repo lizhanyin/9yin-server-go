@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="gb2312"?>
 <Object>
-	<Property ID = "50010" Formula = "10122&10123&10124&10125" Desc = "4108任务限制" />
-	<Property ID = "50011" Formula = "298|299|300" Desc = "副职等级大于等于3级" />
-	<Property ID = "50012" Formula = "299|300" Desc = "副职等级大于等于4级" />
+	<!-- 公式：Formula = "条件号&条件号|条件号"（& 与、| 或、可带括号），与部署根 share/rule/condition_formula.ini 同号同义。
+	     此前这里的 50010–50012 是黑金那一版的号：share 里没有，它们引用的号在两边含义又不同，2026-12-21 去掉了。
+	     本服加的公式写在这里，号段同 condition.xml（900001 起；基础条件与公式共用一个号段）。 -->
 </Object>

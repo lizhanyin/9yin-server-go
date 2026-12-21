@@ -138,3 +138,90 @@ func TestEquipmentClosureRealData(t *testing.T) {
 		t.Errorf("规则表装载异常：公式 %d 条、基础条件 %d 条", len(e.formulas), len(e.rows))
 	}
 }
+
+// TestLoadXMLSupplement ini/rule/condition*.xml（同一张表的 XML 写法）只补 INI 没有的号：新号能求、
+// 同号的以 INI 为准（基础条件与公式都是）、XML 公式串得起两边的行；INI 缺席照旧报错（XML 顶不了正表）。
+func TestLoadXMLSupplement(t *testing.T) {
+	files := map[string]string{
+		"share/rule/condition.ini": "[1]\nType=1\nName=PowerLevel\nPara1=<>\nmin=1\nmax=10\n" +
+			"[3]\nType=1\nName=CurNeiGongWuXing\nPara1===\nmin=7\n" +
+			"[900001]\nType=1\nName=Sex\nPara1===\nmin=2\n",
+		"share/rule/condition_formula.ini": "[100]\nFormula=1&3\n",
+		"ini/rule/condition.xml": "<Object>\r\n" +
+			"  <Property ID = \"900001\" Type = \"1\" Name = \"Sex\" Para1 = \"==\" min = \"1\" Desc = \"同号：应被 INI 顶掉\" />\r\n" +
+			"  <Property ID = \"900002\" Type = \"1\" Name = \"InParry\" Para1 = \"==\" min = \"1\" />\r\n" +
+			"  <Property ID = \"900003\" Type = \"2\" Name = \"BufferContainer\" Para1 = \"buf_x\" min = \"1\" />\r\n" +
+			"</Object>\r\n",
+		"ini/rule/condition_formula.xml": "<Object>\r\n  <Property ID = \"900010\" Formula = \"1&900002|900003\" />\r\n" +
+			"  <Property ID = \"100\" Formula = \"1\" />\r\n</Object>\r\n",
+	}
+	e, err := Load(writeTree(t, files), []string{"100", "900001", "900002", "900003", "900010"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	v := recordView{view: view{"PowerLevel": "5", "CurNeiGongWuXing": "1", "Sex": "2", "InParry": "1"},
+		containers: map[string]map[string]int64{"BufferContainer": {"buf_x": 1}}}
+	for id, want := range map[string]bool{"900001": true, "900002": true, "900003": true, "900010": true, "100": false} {
+		if got := e.Satisfied(v, id); got != want {
+			t.Errorf("%s = %v（应 %v）", id, got, want)
+		}
+	}
+	if leaf, _ := e.Leaf("900001"); leaf.Min != "2" || leaf.Desc != "" {
+		t.Errorf("同号应以 INI 为准：%+v", leaf)
+	}
+
+	// 全量模式同样补。
+	full, err := Load(writeTree(t, files), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v.view["InParry"], v.containers = "0", nil
+	if full.Satisfied(v, "900002") || full.Satisfied(v, "900010") {
+		t.Error("InParry=0、没有 buf_x：900002、900010 应不满足")
+	}
+	v.view["InParry"] = "1"
+	if !full.Satisfied(v, "900010") {
+		t.Error("InParry=1：900010 应满足")
+	}
+
+	if _, err := Load(writeTree(t, map[string]string{"ini/rule/condition.xml": files["ini/rule/condition.xml"]}), nil); err == nil {
+		t.Fatal("INI 缺席要报错")
+	}
+}
+
+// TestLoadXMLBrokenAndCase XML 补充表写坏了不连累正表（INI 的条件照常求值，原因记在 Stats.Broken）；
+// XML 的列名不分大小写（手写的 `Min="1"` 不能悄悄当没写）。
+func TestLoadXMLBrokenAndCase(t *testing.T) {
+	files := map[string]string{
+		"share/rule/condition.ini":         "[1]\nType=1\nName=PowerLevel\nPara1=<>\nmin=1\nmax=10\n",
+		"share/rule/condition_formula.ini": "[100]\nFormula=1\n",
+		"ini/rule/condition.xml":           "<Object>\r\n\t<Property id=\"900001\" type=\"1\" NAME=\"InParry\" PARA1=\"==\" Min=\"1\" />\r\n</Object>\r\n",
+		"ini/rule/condition_formula.xml":   "<Object>\r\n\t<Property ID=\"900010\" formula=\"1|900001\" />\r\n</Object>\r\n",
+	}
+	e, err := Load(writeTree(t, files), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v := recordView{view: view{"PowerLevel": "50", "InParry": "1"}}
+	if !e.Satisfied(v, "900001") || !e.Satisfied(v, "900010") || e.Satisfied(v, "1") {
+		t.Errorf("列名不分大小写应照常求值：900001 / 900010 应满足、1 不该满足")
+	}
+	if e.Stats.Broken != "" {
+		t.Errorf("XML 没坏，Stats.Broken = %q", e.Stats.Broken)
+	}
+
+	files["ini/rule/condition.xml"] = "<Object>\r\n\t<Property ID=\"900001\" Type=\"1\" Name=\"InParry\" Para1=\"==\"\r\n</Object>\r\n" // 引号没闭合
+	e, err = Load(writeTree(t, files), nil)
+	if err != nil {
+		t.Fatalf("XML 写坏了不该让 Load 失败：%v", err)
+	}
+	if !strings.Contains(e.Stats.Broken, "condition.xml") {
+		t.Errorf("Stats.Broken 应记下读不了的那一份，得到 %q", e.Stats.Broken)
+	}
+	if e.Satisfied(v, "900001") || e.Satisfied(v, "900010") {
+		t.Error("坏的那一份不读：XML 里的号应求不了")
+	}
+	if !e.Satisfied(recordView{view: view{"PowerLevel": "5"}}, "1") {
+		t.Error("正表（INI）的条件应照常求值")
+	}
+}

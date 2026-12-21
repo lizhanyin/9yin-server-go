@@ -3,6 +3,7 @@ package config
 import (
 	"bytes"
 	"encoding/xml"
+	"errors"
 	"fmt"
 	"io"
 	"strconv"
@@ -127,6 +128,96 @@ func ParseObject(raw []byte) (*ObjectDoc, error) {
 		doc.Rows = append(doc.Rows, row)
 	}
 	return doc, nil
+}
+
+// ParseObjectLenient 同 ParseObject，按黑金客户端的宽松写法读：引号里可以出现没转义的
+// < > &（ini/rule/condition.xml 的 Para1="<>"、公式里裸写的 &10123）。只认 <Property … /> 行，
+// 别的元素跳过；属性没写成 名字="值"、引号没闭合才报错。标准写法走 ParseObject，这里是
+// 它读不动时的回落（internal/rule）和官服原档 condition*.xml 的读法（internal/condrule）。
+func ParseObjectLenient(raw []byte) (*ObjectDoc, error) {
+	text, err := toUTF8(raw)
+	if err != nil {
+		return nil, fmt.Errorf("GBK 转码失败: %w", err)
+	}
+	s := stripComments(text)
+	doc := &ObjectDoc{}
+	for {
+		i := bytes.Index(s, propertyOpen)
+		if i < 0 {
+			break
+		}
+		rest := s[i+len(propertyOpen):]
+		if len(rest) > 0 && !lenientSpace(rest[0]) && rest[0] != '/' && rest[0] != '>' { // <PropertyX 不是它
+			s = rest
+			continue
+		}
+		row, tail, err := lenientRow(rest)
+		if err != nil {
+			return nil, err
+		}
+		if len(row) > 0 {
+			doc.Rows = append(doc.Rows, row)
+		}
+		s = tail
+	}
+	if !bytes.Contains(text, objectClose) { // 宽松只松引号里的字符：写断的文件照样报错
+		return nil, errors.New("文件没写完：缺 </Object>")
+	}
+	return doc, nil
+}
+
+var (
+	propertyOpen = []byte("<Property")
+	objectClose  = []byte("</Object>")
+	// xmlEntities XML 的五个预定义实体。不用 html.UnescapeString：它连不带分号的 HTML 名字
+	// （`&copy`）也还原；数值实体这里不还原（官服原档没用过）。
+	xmlEntities = strings.NewReplacer("&lt;", "<", "&gt;", ">", "&quot;", `"`, "&apos;", "'", "&amp;", "&")
+)
+
+func lenientSpace(b byte) bool { return b == ' ' || b == '\t' || b == '\r' || b == '\n' }
+
+// lenientRow <Property 之后到行尾（/> 或 >）的属性：名字 = "值"。值里的 < > & 原样收（五个
+// 预定义实体照常还原）；空白只在名字、等号、引号之间跳，引号里的不动。
+func lenientRow(s []byte) (Row, []byte, error) {
+	skip := func() {
+		for len(s) > 0 && lenientSpace(s[0]) {
+			s = s[1:]
+		}
+	}
+	row := Row{}
+	for {
+		skip()
+		switch {
+		case len(s) == 0:
+			return nil, nil, errors.New("Property 行没写完")
+		case s[0] == '>':
+			return row, s[1:], nil
+		case s[0] == '/' && len(s) > 1 && s[1] == '>':
+			return row, s[2:], nil
+		}
+		n := 0
+		for n < len(s) && s[n] != '=' && !lenientSpace(s[n]) {
+			n++
+		}
+		name := string(s[:n])
+		s = s[n:]
+		skip()
+		if name == "" || len(s) == 0 || s[0] != '=' {
+			return nil, nil, fmt.Errorf("Property 的属性 %q 要写成 名字=\"值\"", name)
+		}
+		s = s[1:]
+		skip()
+		if len(s) == 0 || s[0] != '"' {
+			return nil, nil, fmt.Errorf("Property 的属性 %s 的值要用双引号", name)
+		}
+		s = s[1:]
+		end := bytes.IndexByte(s, '"')
+		if end < 0 {
+			return nil, nil, fmt.Errorf("Property 的属性 %s 的引号没闭合", name)
+		}
+		row[name] = xmlEntities.Replace(string(s[:end]))
+		s = s[end+1:]
+	}
 }
 
 func stripComments(b []byte) []byte {

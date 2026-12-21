@@ -423,3 +423,17 @@ func TestV18EventsCondsTargetsColumns(t *testing.T) {
 		}
 	}
 }
+
+// TestRuleRefConds c: / tc: 引用词（v1.14）：条件号要是数字；表里写错的装载时报错。
+func TestRuleRefConds(t *testing.T) {
+	for _, cond := range []string{CondRule + "900001", CondTargetRule + "1"} {
+		if !knownCond(cond) {
+			t.Errorf("%q 应是认得的条件", cond)
+		}
+	}
+	for _, cond := range []string{CondRule, CondRule + "x", CondTargetRule + "1:2", "crit:", CondRule + "0", CondTargetRule + "0", CondRule + "-1"} {
+		if knownCond(cond) {
+			t.Errorf("%q 不该认", cond)
+		}
+	}
+}

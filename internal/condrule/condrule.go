@@ -1,6 +1,10 @@
 // Package condrule 规则表条件的求值：rule/condition.ini 的基础条件经
 // rule/condition_formula.ini 的公式组合（& 与、| 或、括号；& 优先于 |）。
 //
+// 数据根的 ini/rule/condition.xml / condition_formula.xml 是同一张表的 XML 写法（黑金客户端的写法，
+// 引号里带没转义的 < > &，按宽松写法读），一并装上、只补 INI 没有的号：本服自己加的条件（状态类：
+// InParry 格挡中、BufferContainer 在身状态、HPRatio …）写在那里，号段从 900001 起。
+//
 // 只收调用方直接引用的条件及其传递闭包（两张表四万多节，全装太浪费）。基础条件
 // 按「Type + Name」归到一种读法（forms.go），读法决定从取值面的哪一接口取数：
 //
@@ -53,7 +57,9 @@ import (
 	"sync"
 	"time"
 
+	"github.com/lizhanyin/9yin-server-go/internal/config"
 	"github.com/lizhanyin/9yin-server-go/internal/fskit"
+	"github.com/lizhanyin/9yin-server-go/internal/mpq/res"
 	"github.com/lizhanyin/9yin-server-go/internal/sharedata"
 )
 
@@ -90,6 +96,9 @@ type Stats struct {
 	Conditions       int            // 闭包内能求值的条件数（含公式；记录类叶子算能求——要取值面实现 Records）
 	Unsupported      int            // 闭包内求不了的条件数
 	UnsupportedByKey map[string]int // 求不了的基础条件按「类型/名称」计数
+	// Broken ini/rule/condition*.xml 读不了的原因（空＝没事）：它是补充表，坏了不连累正表——
+	// INI 的条件照常求值，这一份不读，原因记在这里由装载方打出来。
+	Broken string
 }
 
 // Evaluator 一个条件闭包的求值器。
@@ -157,10 +166,12 @@ type node struct {
 
 // Load 装两张规则表，只为 direct（及其公式闭包）建求值树；direct 为 nil 是全量模式
 // （基础条件全收、建树按需，Stats 不预先统计）。allow 是登记为恒真的条件 ID（见包
-// 注释）。规则表缺席返回错误。
+// 注释）。规则表缺席返回错误。数据根里另有 ini/rule/condition.xml / condition_formula.xml
+// （同一张表的 XML 写法）时一并装上，只补 INI 没有的号（见 Load 里的注释）。
 func Load(root string, direct []string, allow ...string) (*Evaluator, error) {
 	e := &Evaluator{rows: map[string]*row{}, formulas: map[string]string{}, nodes: map[string]*node{}, bad: map[string]bool{},
 		allowed: map[string]bool{}, exprs: map[string]*Expr{}}
+	xmlFormulas := map[string]bool{} // 公式来自 XML 的号
 	for _, id := range allow {
 		if id = strings.TrimSpace(id); id != "" {
 			e.allowed[id] = true
@@ -169,6 +180,17 @@ func Load(root string, direct []string, allow ...string) (*Evaluator, error) {
 	e.Stats.UnsupportedByKey = map[string]int{}
 	if err := e.load(filepath.Join(root, "share", "rule", "condition_formula.ini"), func(section, key, value string) error {
 		if key == "Formula" {
+			e.formulas[section] = strings.TrimSpace(value)
+		}
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+	// ini/rule/condition*.xml 是同一张表的 XML 写法（有才读）：只补 INI 没有的号，同一个号两边都有
+	// 的以 INI 为准——仓里那份 2026-12-21 已按 share 对齐；别的版本的 XML 拷进来同号不同义，这一条兜住。
+	if err := e.loadXML(filepath.Join(root, "ini", "rule", "condition_formula.xml"), func(section, key, value string) error {
+		if strings.EqualFold(key, "Formula") && e.formulas[section] == "" {
+			xmlFormulas[section] = true
 			e.formulas[section] = strings.TrimSpace(value)
 		}
 		return nil
@@ -194,7 +216,30 @@ func Load(root string, direct []string, allow ...string) (*Evaluator, error) {
 			queue = append(queue, formulaIDs(formula)...)
 		}
 	}
+	var xmlRows map[string]*row
+	if err := e.loadXML(filepath.Join(root, "ini", "rule", "condition.xml"), func(section, key, value string) error {
+		if direct != nil && (!need[section] || e.formulas[section] != "") {
+			return nil
+		}
+		if xmlRows == nil {
+			xmlRows = map[string]*row{}
+		}
+		r := xmlRows[section]
+		if r == nil {
+			r = &row{}
+			xmlRows[section] = r
+		}
+		r.set(key, value)
+		return nil
+	}); err != nil {
+		return nil, err
+	}
 	if err := e.load(filepath.Join(root, "share", "rule", "condition.ini"), func(section, key, value string) error {
+		delete(xmlRows, section)  // INI 有这个号：以 INI 为准
+		if xmlFormulas[section] { // INI 里它是基础条件：XML 的公式不顶它
+			delete(e.formulas, section)
+			delete(xmlFormulas, section)
+		}
 		if direct != nil && (!need[section] || e.formulas[section] != "") {
 			return nil
 		}
@@ -203,35 +248,13 @@ func Load(root string, direct []string, allow ...string) (*Evaluator, error) {
 			r = &row{}
 			e.rows[section] = r
 		}
-		switch key {
-		case "Type":
-			r.typ = strings.TrimSpace(value)
-		case "Name":
-			r.name = strings.TrimSpace(value)
-		case "Not":
-			r.not = strings.TrimSpace(value)
-		case "Para1":
-			r.para = strings.TrimSpace(value)
-		case "Para2":
-			r.para2 = strings.TrimSpace(value)
-		case "Para3":
-			r.para3 = strings.TrimSpace(value)
-		case "Para4":
-			r.para4 = strings.TrimSpace(value)
-		case "Para5":
-			r.para5 = strings.TrimSpace(value)
-		case "Para6":
-			r.para6 = strings.TrimSpace(value)
-		case "min":
-			r.min, r.hasMin = strings.TrimSpace(value), true
-		case "max":
-			r.max, r.hasMax = strings.TrimSpace(value), true
-		case "Desc":
-			r.desc = strings.TrimSpace(value)
-		}
+		r.set(key, value)
 		return nil
 	}); err != nil {
 		return nil, err
+	}
+	for id, r := range xmlRows {
+		e.rows[id] = r
 	}
 	if direct != nil { // 指定了直接引用：闭包全部建树并统计；全量模式按需建树
 		ids := make([]string, 0, len(need))
@@ -254,6 +277,77 @@ func (e *Evaluator) load(path string, cb func(section, key, value string) error)
 		return fmt.Errorf("condrule: 缺 %s: %w", filepath.Base(path), err)
 	}
 	return fskit.ParseItems(data, cb)
+}
+
+// loadXML 同 load，读 Object/Property XML（黑金宽松写法：引号里的 < > &，config.ParseObjectLenient）。
+// 文件不在不算错——XML 是补充，INI 才是正表；读不了也不算错，原因记进 Stats.Broken。
+func (e *Evaluator) loadXML(path string, cb func(section, key, value string) error) error {
+	if _, err := res.Stat(path); err != nil {
+		return nil
+	}
+	raw, err := res.ReadFile(path)
+	if err != nil {
+		return e.xmlBroken(path, err)
+	}
+	doc, err := config.ParseObjectLenient(raw)
+	if err != nil {
+		return e.xmlBroken(path, err)
+	}
+	for _, props := range doc.Rows {
+		id := ""
+		for key, value := range props {
+			if strings.EqualFold(key, "ID") {
+				id = strings.TrimSpace(value)
+			}
+		}
+		if id == "" {
+			continue
+		}
+		for key, value := range props {
+			if err := cb(id, key, value); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func (e *Evaluator) xmlBroken(path string, err error) error {
+	if e.Stats.Broken != "" {
+		e.Stats.Broken += "；"
+	}
+	e.Stats.Broken += filepath.Base(path) + ": " + err.Error()
+	return nil
+}
+
+// set 一列原文进行（列名同 condition.ini）。不分大小写：XML 是手写的，`Min="1"` 不能悄悄当没写。
+func (r *row) set(key, value string) {
+	switch strings.ToLower(key) {
+	case "type":
+		r.typ = strings.TrimSpace(value)
+	case "name":
+		r.name = strings.TrimSpace(value)
+	case "not":
+		r.not = strings.TrimSpace(value)
+	case "para1":
+		r.para = strings.TrimSpace(value)
+	case "para2":
+		r.para2 = strings.TrimSpace(value)
+	case "para3":
+		r.para3 = strings.TrimSpace(value)
+	case "para4":
+		r.para4 = strings.TrimSpace(value)
+	case "para5":
+		r.para5 = strings.TrimSpace(value)
+	case "para6":
+		r.para6 = strings.TrimSpace(value)
+	case "min":
+		r.min, r.hasMin = strings.TrimSpace(value), true
+	case "max":
+		r.max, r.hasMax = strings.TrimSpace(value), true
+	case "desc":
+		r.desc = strings.TrimSpace(value)
+	}
 }
 
 // compile 为一个条件建树；求不了的记入 Stats（每个 ID 只记一次）。

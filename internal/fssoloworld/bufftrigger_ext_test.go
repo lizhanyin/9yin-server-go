@@ -7,11 +7,17 @@ package fssoloworld
 import (
 	"fmt"
 	"math"
+	"os"
+	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/lizhanyin/9yin-server-go/internal/bufftrigger"
+	"github.com/lizhanyin/9yin-server-go/internal/condrule"
 	"github.com/lizhanyin/9yin-server-go/internal/entergen"
+	"github.com/lizhanyin/9yin-server-go/internal/rolestate"
 )
 
 // stacksOn 给 pl 身上直接放一个叠层 buff（层数 / 上限；1 分钟）。
@@ -626,5 +632,101 @@ end
 	a := f.cast(f.a, basicAttack, f.b) // cast 的帧在受理簇里就发完了
 	if got := strings.Join(a, " | "); !strings.Contains(got, "m777(s:arg:zs:cast:1") {
 		t.Fatalf("脚本应拿到 Arg:\n%s", got)
+	}
+}
+
+// TestTriggerRuleRef c: / tc: 按条件号引用规则表（v1.14）：看自己 / 看对方、对方是 NPC，公式跟着能用；
+// 求不了的号不成立。条件表现铺（INI 写法；ini/rule 下 XML 的补充见 internal/condrule 的测试）。
+func TestTriggerRuleRef(t *testing.T) {
+	root := t.TempDir()
+	for name, body := range map[string]string{
+		"share/rule/condition.ini": "[900001]\nType=2\nName=BufferContainer\nPara1=" + trigFollow + "\nmin=1\n" +
+			"[900002]\nType=1\nName=HPRatio\nPara1=<>\nmin=50\n" +
+			"[900003]\nType=8\nName=Origin_Completed\nPara1=7\nmin=1\n",
+		"share/rule/condition_formula.ini": "[900010]\nFormula=900001|900003\n",
+	} {
+		path := filepath.Join(root, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	e, err := condrule.Load(root, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// 求值器直接放进这台服的缓存（正路要数据根里有 share/rule/condition*.ini，夹具里没有）。
+	useRules := func(s *Server) {
+		s.trigger.mu.Lock()
+		s.trigger.eval, s.trigger.evalTried = e, true
+		s.trigger.mu.Unlock()
+	}
+
+	onA := func(f *pvpFixture) { carrierOn(f, f.a, trigFollow, 1) }
+	onB := func(f *pvpFixture) { carrierOn(f, f.b, trigFollow, 1) }
+	fullB := func(f *pvpFixture) { f.setHP(f.b, 1000, 1000) }
+	lowB := func(f *pvpFixture) { f.setHP(f.b, 30, 100) }
+	savedA := func(f *pvpFixture) {
+		f.a.roleState.Buffs = []rolestate.ActiveBuff{{ConfigID: trigFollow, Level: 1}} // 只在存档行里：不算
+	}
+	for _, tc := range []struct {
+		cond  string
+		setup func(*pvpFixture)
+		want  int
+	}{
+		{"c:900001", onA, 14},
+		{"c:900001", savedA, 0},
+		{"c:900001", nil, 0},
+		{"tc:900001", onB, 14},
+		{"tc:900001", onA, 0},
+		{"tc:900002", fullB, 14},
+		{"tc:900002", lowB, 0},
+		{"c:900003", nil, 0},
+		{"c:900010", onA, 14},
+		{"c:900010", nil, 0},
+		{"c:999999", nil, 0},
+		{"unparried,c:900001", onA, 14},
+	} {
+		setup := func(f *pvpFixture) {
+			useRules(f.s)
+			if tc.setup != nil {
+				tc.setup(f)
+			}
+		}
+		if got := hitCondDelta(t, tc.cond, setup, nil); got != tc.want {
+			t.Errorf("Cond=%q：内力变化 %d（应 %d）", tc.cond, got, tc.want)
+		}
+	}
+
+	// 对方是 NPC：tc: 看它的在身状态（战斗在身列表）与血量；身份这类对 NPC 取不到，不成立。
+	cf := newCombatFixture(t, 1, nil)
+	useRules(cf.s)
+	npc := triggerEvent{other: npcHandle(cf.monster)}
+	npcOK := func(cond string) bool { return cf.s.triggerCondOK(cf.pl, bufftrigger.Trigger{Cond: cond}, npc) }
+	if npcOK("tc:900001") || npcOK("c:900003") {
+		t.Fatal("怪身上没有 trigFollow、身份位图对 NPC 取不到：都不该成立")
+	}
+	if !npcOK("tc:900002") {
+		t.Fatal("怪满血：tc:900002 应成立")
+	}
+	cf.monster.mu.Lock()
+	cf.monster.buffs = append(cf.monster.buffs, combatBuff{id: trigFollow, level: 2})
+	cf.monster.hp = cf.monster.maxHPLocked() / 10
+	cf.monster.mu.Unlock()
+	if !npcOK("tc:900001") {
+		t.Fatal("怪身上有 trigFollow：tc:900001 应成立")
+	}
+	if npcOK("tc:900002") {
+		t.Fatal("怪剩一成血：tc:900002 不该成立")
+	}
+
+	// 只有 c: / tc: 算条件号：别的词、别的带参数的条件不算；去重、按表序。
+	cat := withTriggers(t, `
+  <Property ID="a" Event="hit" Cond="unparried,c:900001" MP="7"/>
+  <Property ID="b" Event="hit" Cond="buff:buf_x,tc:900001,c:900010" MP="7"/>`)
+	if got := triggerRuleIDs(cat); !reflect.DeepEqual(got, []string{"900001", "900010"}) {
+		t.Fatalf("triggerRuleIDs = %v", got)
 	}
 }

@@ -104,6 +104,15 @@ const (
 	CondRecast        = "recast"   // 再次施展：上一招也是这一招（cast）
 )
 
+// v1.14（2026-12-21）加的引用词：按条件号引用规则表（数据根 ini/rule/condition*.xml 与
+// share/rule/condition*.ini，internal/condrule）——状态类条件（InParry 格挡中、BufferContainer
+// 在身状态、HPRatio 血量、Origin_Completed 身份、EquipBox 已穿装备…）写在表里，这里只写号；
+// 公式（& 与、| 或、Not）跟着能用。同一个号看谁由词定，表里的行不写对象。
+const (
+	CondRule       = "c:"  // 规则表的条件号，看自己：c:900001
+	CondTargetRule = "tc:" // 同上，看对方：tc:900001（没有对手方时条件不成立；NPC 答得出在身状态与血量）
+)
+
 // v1.8 加的作用对象（Target）。
 const (
 	TargetCaster  = "caster"   // 载体的施加者（buff 是谁挂的；招式载体就是自己）
@@ -586,6 +595,12 @@ func knownCond(cond string) bool {
 			id, layers, cut := strings.Cut(rest, ":")
 			n, err := strconv.Atoi(layers)
 			return cut && id != "" && err == nil && n > 0
+		}
+	}
+	for _, prefix := range []string{CondRule, CondTargetRule} {
+		if rest, ok := strings.CutPrefix(cond, prefix); ok {
+			n, err := strconv.Atoi(rest) // 0 是规则表的「没有条件」，写进来等于这一行无条件
+			return err == nil && n > 0
 		}
 	}
 	return false

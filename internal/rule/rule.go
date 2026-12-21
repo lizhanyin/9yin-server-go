@@ -474,6 +474,9 @@ func readRuleFile(s *state, path, rel string, seen map[string]string) {
 	}
 	doc, err := config.ParseObject(raw)
 	if err != nil {
+		doc, err = config.ParseObjectLenient(raw) // 黑金宽松写法（引号里的 < > &）：condition*.xml 这些官服原档
+	}
+	if err != nil {
 		s.broken = append(s.broken, rel+": "+err.Error())
 		return
 	}

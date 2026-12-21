@@ -18,6 +18,7 @@
     <Property Grade="极大概率" Chance="70"/>
 -->
 <Object>
+  <Property Grade="极低概率" Chance="3"/>
   <Property Grade="有概率" Chance="10"/>
   <Property Grade="大概率" Chance="50"/>
   <Property Grade="极大概率" Chance="70"/>

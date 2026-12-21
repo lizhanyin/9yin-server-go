@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/lizhanyin/9yin-server-go/internal/bufftrigger"
+	"github.com/lizhanyin/9yin-server-go/internal/condrule"
 	"github.com/lizhanyin/9yin-server-go/internal/entergen"
 	"github.com/lizhanyin/9yin-server-go/internal/script"
 	"github.com/lizhanyin/9yin-server-go/internal/skilldata"
@@ -84,9 +85,94 @@ func (s *Server) condExt(pl *Player, cond string, ev triggerEvent) (handled, ok 
 		return true, total > 0 && index == total
 	case cond == bufftrigger.CondRecast:
 		return true, ev.skill != "" && pl.lastCastSkill() == ev.skill
+	case strings.HasPrefix(cond, bufftrigger.CondRule), strings.HasPrefix(cond, bufftrigger.CondTargetRule):
+		id, onOther := strings.CutPrefix(cond, bufftrigger.CondTargetRule)
+		if !onOther {
+			id, _ = strings.CutPrefix(cond, bufftrigger.CondRule)
+		}
+		who := self
+		if onOther {
+			who = other
+		}
+		return true, s.triggerRuleOK(who, id)
 	}
 	return false, true
 }
+
+// ---- 条件号的引用（c: / tc:，v1.14）----
+
+// triggerRuleIDs 触发行 c: / tc: 引用到的条件号（去重、表序）；别的条件词不算。求值器同事件总线
+// 触发器的 rule 条件共用一个（triggerCondEvaluator）。
+func triggerRuleIDs(cat *bufftrigger.Catalog) []string {
+	var out []string
+	seen := map[string]bool{}
+	cat.Each(func(t bufftrigger.Trigger) bool {
+		for _, cond := range t.CondList() {
+			if id := strings.TrimPrefix(strings.TrimPrefix(cond, bufftrigger.CondRule), bufftrigger.CondTargetRule); id != cond && id != "" && !seen[id] {
+				seen[id] = true
+				out = append(out, id)
+			}
+		}
+		return true
+	})
+	return out
+}
+
+// triggerRuleOK 规则表的一个条件号在 who 身上满不满足：玩家的取值面同任务闸 / 身份条件
+// （condview.go），NPC 只有血量与在身状态答得出。人不在、条件表没装上、条件求不了＝不成立
+// （同别的对方类条件）。
+func (s *Server) triggerRuleOK(who script.Handle, id string) bool {
+	e := s.triggerCondEvaluator()
+	if e == nil || !who.Valid() {
+		return false
+	}
+	switch who.Kind {
+	case script.KindPlayer:
+		if pl := s.playerByKey(who.ID); pl != nil {
+			return e.Satisfied(s.condViewOf(pl, nil), id)
+		}
+	case script.KindNPC:
+		if c := s.combatantOf(who); c != nil {
+			return e.Satisfied(&npcCondView{s: s, h: who, hp: c.hp, maxHP: c.maxHP}, id)
+		}
+	}
+	return false
+}
+
+// npcCondView NPC 的取值面：血量（战斗体读面的快照）与在身状态（战斗在身列表）；别的属性、
+// 记录行、位图一概取不到。
+type npcCondView struct {
+	s         *Server
+	h         script.Handle
+	hp, maxHP int
+}
+
+// Records 是运行时按接口断言取的：方法名或签名写错编译不报，NPC 上的在身状态条件会悄悄恒不成立。
+var _ condrule.Records = (*npcCondView)(nil)
+
+func (v *npcCondView) Prop(name string) (string, bool) {
+	switch name {
+	case "HP":
+		return strconv.Itoa(v.hp), true
+	case "MaxHP":
+		return strconv.Itoa(v.maxHP), true
+	case "HPRatio":
+		return strconv.Itoa(int(hpRatio(v.hp, v.maxHP))), true
+	}
+	return "", false
+}
+
+func (v *npcCondView) Container(name, id, prop string) (int64, bool) {
+	if name != "BufferContainer" {
+		return 0, false
+	}
+	found, known := int64(0), false
+	v.s.withBuffs(v.h, func(list *[]combatBuff) { found, known = liveBuff(*list, id, prop) })
+	return found, known || prop == ""
+}
+
+func (v *npcCondView) Cell(string, string, int) (int64, bool) { return 0, false }
+func (v *npcCondView) Flag(string, int64) bool                { return false }
 
 // absent 目标身上没有某个状态（状态号空的不算成立）。
 func (s *Server) absent(target script.Handle, id string) bool {

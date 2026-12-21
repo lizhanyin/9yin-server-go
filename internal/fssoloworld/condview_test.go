@@ -7,10 +7,12 @@ package fssoloworld
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/lizhanyin/9yin-server-go/internal/entergen"
 	"github.com/lizhanyin/9yin-server-go/internal/rolestate"
 	"github.com/lizhanyin/9yin-server-go/internal/taskdata"
 )
@@ -130,7 +132,12 @@ func TestCondViewReadings(t *testing.T) {
 	st.Skills = append(st.Skills, rolestate.StarterSkill{ConfigID: "zs_base01_0h", Level: 2, MaxLevel: 5})
 	st.QingGongSkills = []string{"QG_SL_001"}
 	st.QingGongLevel = map[string]int32{"QG_SL_001": 1}
-	st.Buffs = []rolestate.ActiveBuff{{ConfigID: "buf_Clone002_Dex", Level: 1}, {ConfigID: "buf_ng_jh_306_db1", Level: 1}}
+	// 在身状态：在线玩家看战斗在身列表，不看存档行（2026-12-21 起；存档行那一口径见 TestCondViewLiveState）。
+	cst := &pl.combat
+	cst.mu.Lock()
+	s.ensureLiveLocked(cst, pl)
+	cst.live.buffs = append(cst.live.buffs, combatBuff{id: "buf_Clone002_Dex", level: 1}, combatBuff{id: "buf_ng_jh_306_db1", level: 1})
+	cst.mu.Unlock()
 	st.Life.Jobs = []rolestate.LifeJob{{ID: "sh_jq", Level: 1}, {ID: "sh_kg", Level: 1, Exp: 319}}
 	st.ClonePassLevels = []rolestate.CloneSuccessLevel{{Config: `ini\scene\clone001`, Levels: [4]int{2, 0, 0, 0}}}
 	st.OriginGotten = []int32{1}
@@ -162,8 +169,10 @@ func TestCondViewReadings(t *testing.T) {
 	// 临界值与反向：熟练度 320、声望跨级、buff 层数超出区间、到期的 buff、换了剧本。
 	st.Life.Jobs[1].Exp = 320
 	st.Reputes[0].Count = 4000
-	st.Buffs[1].Level = 2
-	st.Buffs[0].ExpireAt = now.Add(-time.Second).UnixMilli()
+	cst.mu.Lock()
+	cst.live.buffs[1].level = 2
+	cst.live.buffs = cst.live.buffs[1:] // 到期的 buff 引擎会从在身列表摘掉：这里直接摘
+	cst.mu.Unlock()
 	st.Book = "book2"
 	expect("临界", map[string]bool{"731": true, "111087": true, "18144": false, "9322": false, "10293": false})
 	// 进度记满＝可提交（状态 2）：1450 要的是「进行中」，不成立。
@@ -242,5 +251,71 @@ func TestReputeLevelRow(t *testing.T) {
 	s.reputeLevelLogin(pl)
 	if pl.roleState.Reputes[0].Flag != 3 {
 		t.Fatalf("登录对齐后第三格 = %d, want 3", pl.roleState.Reputes[0].Flag)
+	}
+}
+
+// TestCondViewLiveState 状态类属性与在身状态（2026-12-21）：在线玩家看实时值与战斗在身列表，不读
+// 存档行；只有存档的取值面看存档行、答不出实时值。
+func TestCondViewLiveState(t *testing.T) {
+	s := newNpcTestServer(t)
+	pl := newTaskTestPlayer(t, 61)
+	v := s.condViewOf(pl, nil)
+	want := func(name, value string) {
+		t.Helper()
+		if got, ok := v.Prop(name); !ok || got != value {
+			t.Errorf("%s = %q, %t（应 %s）", name, got, ok, value)
+		}
+	}
+	want("InParry", "0")
+	pl.parrying = true
+	want("InParry", "1")
+	pl.parrying = false
+
+	st := &pl.combat
+	st.mu.Lock()
+	s.ensureLiveLocked(st, pl)
+	st.ensureVitals(pl)
+	st.live.hp, st.live.maxHP, st.mp = 150, 600, 30
+	maxMP := playerMaxMP(pl)
+	st.mu.Unlock()
+	want("HP", "150")
+	want("HPRatio", "25")
+	want("MP", "30")
+	want("MPRatio", strconv.Itoa(int(mpRatio(30, maxMP))))
+
+	want("WeaponType", "0")
+	pl.roleState.Equips = []rolestate.EquipItem{{Slot: entergen.EquipSlotWeapon, ConfigID: "blade_test", ItemType: 110}}
+	want("WeaponType", "110")
+
+	// 在身状态：战斗列表里有、存档行里没有 → 认；存档行里有、战斗列表里没有 → 不认。
+	st.mu.Lock()
+	st.live.buffs = append(st.live.buffs, combatBuff{id: "buf_live_test", level: 3})
+	st.mu.Unlock()
+	pl.roleState.Buffs = []rolestate.ActiveBuff{{ConfigID: "buf_saved_only", Level: 1}}
+	if n, ok := v.Container("BufferContainer", "buf_live_test", ""); !ok || n != 1 {
+		t.Errorf("在身状态 buf_live_test = %d, %t（应 1）", n, ok)
+	}
+	if n, ok := v.Container("BufferContainer", "buf_live_test", "Level"); !ok || n != 3 {
+		t.Errorf("在身状态 buf_live_test 的档 = %d, %t（应 3）", n, ok)
+	}
+	if n, _ := v.Container("BufferContainer", "buf_saved_only", ""); n != 0 {
+		t.Errorf("只在存档行里的 buf_saved_only = %d（在线玩家应按战斗在身列表算 0）", n)
+	}
+
+	// 只有存档的取值面：看存档行，答不出实时值。
+	saved := s.stateCondView(&pl.roleState)
+	if n, _ := saved.Container("BufferContainer", "buf_saved_only", ""); n != 1 {
+		t.Errorf("存档取值面 buf_saved_only = %d（应 1）", n)
+	}
+	if n, _ := saved.Container("BufferContainer", "buf_live_test", ""); n != 0 {
+		t.Errorf("存档取值面 buf_live_test = %d（应 0）", n)
+	}
+	for _, name := range []string{"InParry", "HP", "HPRatio", "MP", "MPRatio"} {
+		if got, ok := saved.Prop(name); ok {
+			t.Errorf("存档取值面不该答得出 %s，得到 %q", name, got)
+		}
+	}
+	if got, ok := saved.Prop("WeaponType"); !ok || got != "110" {
+		t.Errorf("存档取值面 WeaponType = %q, %t（应 110）", got, ok)
 	}
 }

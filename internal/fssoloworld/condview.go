@@ -12,8 +12,11 @@ package fssoloworld
 //	                  等级、名俊两件、门派七件（rolestate.SchoolState）、内功点数
 //	                  四件、经脉四件、称号、三种货币、GM 白名单的九个属性；其余数值
 //	                  属性问战斗面板（已建好的那份，不现建）。认不到＝取不到。
-//	容器 Type 2 / 3   ToolBox＝背包件数；BufferContainer＝在效 buff（存档行 + 已穿
-//	                  装备给的）；Skill / NeiGong＝已学武学与层数；EquipBox＝已穿件数；
+//	                  状态类（2026-12-21，只有在线玩家有）：InParry 格挡中、HP / HPRatio /
+//	                  MP / MPRatio 当前值；WeaponType 手持武器的物品种类（存档就有）。
+//	容器 Type 2 / 3   ToolBox＝背包件数；BufferContainer＝在效 buff（在线玩家看战斗
+//	                  在身列表；只有存档的看存档行 + 已穿装备给的）；Skill / NeiGong＝
+//	                  已学武学与层数；EquipBox＝已穿件数；
 //	                  XueWei / JingMai＝经脉系统；QingGong＝轻功层数与上限。
 //	记录行 Type 4 / 5 Task_Accepted 状态格（各步完成＝2）；Repute_Record 数值 / 等级
 //	                  （等级按 repute_level.ini）；job_rec 各列；clone_success_level_rec。
@@ -191,6 +194,10 @@ func (v *condView) Prop(name string) (string, bool) {
 		return strconv.Itoa(int(st.School.SchoolMark)), true
 	case "SchoolRuleValue":
 		return strconv.Itoa(int(st.School.SchoolRuleValue)), true
+	case "WeaponType":
+		return strconv.Itoa(int(heldWeaponType(st))), true
+	case "InParry", "HP", "HPRatio", "MP", "MPRatio":
+		return v.liveProp(name)
 	}
 	if n, ok := gmPropOf(st, name); ok {
 		return strconv.FormatInt(n, 10), true
@@ -202,6 +209,37 @@ func (v *condView) Prop(name string) (string, bool) {
 		}
 	}
 	return "", false
+}
+
+// liveProp 状态类的属性（实时值，用户 2026-12-21 加）：InParry 格挡权威位（手动按住与自动举架
+// 都算）、HP / MP 当前值与百分比（同下发的 HPRatio / MPRatio 帧，截整）。只有存档的取值面取不到。
+// 锁同 combatantOf：各战斗锁之外调。
+func (v *condView) liveProp(name string) (string, bool) {
+	if v.pl == nil {
+		return "", false
+	}
+	pl := v.pl
+	if name == "InParry" {
+		pl.parryMu.Lock()
+		parrying := pl.parrying
+		pl.parryMu.Unlock()
+		return strconv.Itoa(btoi(parrying)), true
+	}
+	st := &pl.combat
+	st.mu.Lock()
+	v.s.ensureLiveLocked(st, pl)
+	st.ensureVitals(pl)
+	hp, maxHP, mp, maxMP := st.live.hp, st.live.maxHP, st.mp, playerMaxMP(pl)
+	st.mu.Unlock()
+	switch name {
+	case "HP":
+		return strconv.Itoa(hp), true
+	case "MP":
+		return strconv.Itoa(mp), true
+	case "HPRatio":
+		return strconv.Itoa(int(hpRatio(hp, maxHP))), true
+	}
+	return strconv.Itoa(int(mpRatio(mp, maxMP))), true
 }
 
 // ---- 容器（Type 2 / 3）----
@@ -271,9 +309,27 @@ func layerColumn(prop string, level, maxLevel int) (int64, bool) {
 	return 0, false
 }
 
-// buffValue 身上有没有这个 buff：存档行（面板镜像，含战斗通路挂上去的）与已穿
-// 装备给的 buff（套装 / 特效）。空 prop＝有没有，Level＝层数。
+// liveBuff 战斗在身列表里 id 那一格（layerColumn 的口径：空 prop＝有没有，Level＝档）；不在 ok=false。
+func liveBuff(list []combatBuff, id, prop string) (int64, bool) {
+	for i := range list {
+		if b := list[i]; strings.EqualFold(b.id, id) {
+			return layerColumn(prop, b.level, 0)
+		}
+	}
+	return 0, false
+}
+
+// buffValue 身上有没有这个 buff。在线玩家看战斗在身列表（用户 2026-12-21：以它为准）；只有存档的
+// 取值面（面板行级条件）看存档行与已穿装备给的 buff（套装 / 特效）。空 prop＝有没有，Level＝档。
 func (v *condView) buffValue(id, prop string) (int64, bool) {
+	if v.pl != nil {
+		st := &v.pl.combat
+		st.mu.Lock()
+		v.s.ensureLiveLocked(st, v.pl)
+		found, known := liveBuff(st.live.buffs, id, prop)
+		st.mu.Unlock()
+		return found, known || prop == ""
+	}
 	now := combatNow().UnixMilli()
 	for i := range v.st.Buffs {
 		b := &v.st.Buffs[i]

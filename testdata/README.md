@@ -251,7 +251,17 @@ item_prop_modify_static/item_seed_static.xml` + `ItemTypeList.xml`；22 文件�
 - **换 exe 必须同时跑 `deploy.bat`**：数据根里现成的官服 `ini/rule`（2014 年的数值：跑 5 / 走 1.5 / 跳 4.5、
   信箱 100）也会被读，只换 exe 不镜像就静默吃那几个值。世界进程启动头几行是对账结果：没读到表 / 键缺 /
   值坏 / `[异于缺省]`（表值与代码缺省不同的键）都在那里。
-- `SencePathMap.xml` / `condition.xml` / `condition_formula.xml` 不是合法 XML（黑金宽松解析），服务端解不动、不读。
+- `SencePathMap.xml` / `condition.xml` 不是严格合法的 XML（黑金宽松写法：引号里有没转义的 `<` `>` `&`），`internal/rule` 与
+  `internal/condrule` 按宽松解析读（`config.ParseObjectLenient`；只还原 XML 的五个预定义实体，写断的文件照样报错）。
+- **条件表**（2026-12-21）：`condition.xml` 的官服 133 行是部署根 `share/rule/condition.ini` 的 XML 版（同号同义，当日按 share 重写——
+  此前是黑金 2014 年的另一版，同号不同义）；`condition_formula.xml` 只有注释、零行。`internal/condrule` 装条件时先读部署根的
+  `share/rule/condition*.ini`，再补读这两份、**只收 INI 里没有的号**（同号以 INI 为准；XML 写坏不连累 INI，原因记在 `Stats.Broken`
+  打日志；列名不分大小写）——**本服自己加的条件写在 `ini/rule/condition.xml`，号从 900001 起**；要对齐别的官服号，从 share 抄，
+  不要拷别的版本的 XML。状态类检测的 Name：`InParry`（格挡中）、`HP` / `HPRatio` / `MP` / `MPRatio`（实时血量内力）、`WeaponType`
+  （手持武器的物种类）；原有的 `BufferContainer`（在身状态，在线玩家读战斗在身列表）、`EquipBox`（已穿）、
+  `Origin_Completed`（已获得身份）照用。取值面在 `internal/fssoloworld/condview.go`。
+  事件触发表 `ini/Skill/Buff_Trigger.xml` 用 `Cond="c:号"`（看自己）/ `tc:号`（看对方）引用，如 `Event="parry" Cond="tc:<某状态的号>"`
+  ＝格挡了带着那个状态的人的攻击。
 
 ## captures/ — 原服抓包与 golden 用例
 

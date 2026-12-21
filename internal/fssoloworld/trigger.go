@@ -524,8 +524,8 @@ func (s *Server) triggerProp(pl *Player, name string) (string, bool) {
 }
 
 // triggerCondEvaluator rule 类条件的求值器（internal/condrule：condition.ini 各读法
-// + condition_formula 公式树），只为登记面引用到的条件号建闭包；只建一次
-// （之后 triggerRegister 的新条件号要重算得先 triggerReset）。
+// + condition_formula 公式树），只为登记面的 rule 条件与事件触发行 c: / tc: 引用到的条件号
+// 建闭包；只建一次（之后 triggerRegister 的新条件号要重算得先 triggerReset）。
 func (s *Server) triggerCondEvaluator() *condrule.Evaluator {
 	s.trigger.mu.Lock()
 	defer s.trigger.mu.Unlock()
@@ -534,13 +534,21 @@ func (s *Server) triggerCondEvaluator() *condrule.Evaluator {
 	}
 	s.trigger.evalTried = true
 	direct, seen := []string(nil), map[string]bool{}
+	add := func(id string) {
+		if id != "" && !seen[id] {
+			seen[id] = true
+			direct = append(direct, id)
+		}
+	}
 	for _, t := range s.trigger.data {
 		for _, c := range t.Conditions {
-			if c.Kind == "rule" && c.Prop != "" && !seen[c.Prop] {
-				seen[c.Prop] = true
-				direct = append(direct, c.Prop)
+			if c.Kind == "rule" {
+				add(c.Prop)
 			}
 		}
+	}
+	for _, id := range triggerRuleIDs(s.triggers()) { // 事件触发行的 c: / tc:（bufftrigger_ext.go）
+		add(id)
 	}
 	roots := skillDataRoots() // 与内功书门槛（bookGateOf）同一组数据根
 	if len(direct) == 0 || len(roots) == 0 {
@@ -548,8 +556,11 @@ func (s *Server) triggerCondEvaluator() *condrule.Evaluator {
 	}
 	e, err := condrule.Load(roots[0], direct)
 	if err != nil {
-		s.trace("trigger: 条件表装载失败（rule 类条件恒不满足）：%v", err)
+		s.trace("trigger: 条件表装载失败（rule / c: / tc: 类条件恒不满足）：%v", err)
 		return nil
+	}
+	if e.Stats.Broken != "" {
+		s.trace("trigger: 条件表的 XML 补充读不了（ini/rule/condition*.xml 那一份没读）：%s", e.Stats.Broken)
 	}
 	s.trigger.eval = e
 	return e

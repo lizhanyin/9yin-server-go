@@ -70,6 +70,9 @@ func (s *Server) taskGateEvaluator(catalog *taskdata.Catalog) *condrule.Evaluato
 	taskGateEval = evaluator
 	s.trace("npc task: 接取条件求值器：直接条件 %d 个，闭包 %d 个，求不了 %d 个 %+v",
 		len(direct), evaluator.Stats.Conditions, evaluator.Stats.Unsupported, evaluator.Stats.UnsupportedByKey)
+	if evaluator.Stats.Broken != "" {
+		s.trace("npc task: 条件表的 XML 补充读不了（ini/rule/condition*.xml 那一份没读）：%s", evaluator.Stats.Broken)
+	}
 	return evaluator
 }
 

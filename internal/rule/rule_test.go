@@ -251,3 +251,17 @@ func TestUnreadableFileIsReportedNotFatal(t *testing.T) {
 		t.Fatalf("解不动的文件要记进 Broken：%v", rep.Broken)
 	}
 }
+
+// TestLenientFileIsRead 黑金宽松写法（引号里没转义的 < > &）的文件标准解析读不动，按宽松解析读：
+// 键照常取到，不列成解不动（rule/condition*.xml 这些官服原档）。
+func TestLenientFileIsRead(t *testing.T) {
+	withRoot(t, map[string][]byte{
+		"Len.xml": []byte("<Object><Property ID=\"L\" Value=\"7\" Note=\"a<b&c\"/></Object>"),
+	})
+	if got := Int("Len", "L", "Value", 0, ""); got != 7 {
+		t.Fatalf("宽松写法的文件里的键应读到，得到 %v", got)
+	}
+	if rep := Audit(); len(rep.Broken) != 0 {
+		t.Fatalf("读得了的文件不该列成解不动：%v", rep.Broken)
+	}
+}

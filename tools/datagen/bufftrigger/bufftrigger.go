@@ -2646,6 +2646,8 @@ func render(rows []tables.Trigger) []byte {
 	sb.WriteString("               back（我在对方背后）/ npc（对手是 NPC）/ tctrl:种类（对方受控在身：stun / root / knockdown / launch …）/ tnoparry（对方无法招架）\n")
 	sb.WriteString("               clone（禁地里）/ firsthit / lasthit（这一招的第一击、最后一击，只在 hit 上成立）/ recast（上一招也是这一招）\n")
 	sb.WriteString("               tmale（对方是男性：只认玩家的建号性别，NPC 不算）\n")
+	sb.WriteString("               v1.14：c:条件号 / tc:条件号（按号引用规则表 ini/rule/condition*.xml 与 share/rule/condition*.ini：InParry 格挡中、\n")
+	sb.WriteString("               BufferContainer 在身状态、HPRatio 血量、Origin_Completed 身份、EquipBox 已穿装备…；c 看自己、tc 看对方）\n")
 	sb.WriteString("    Target     self 自己（缺省）/ victim 受击者（hit 的对手方）/ attacker 攻击者；\n")
 	sb.WriteString("               v1.8：caster 载体是谁挂的 / enemies:R 自己 R 米内的敌对目标各一份 / allies:R R 米内的队友各一份（含自己）；\n")
 	sb.WriteString("               v1.13：mates:R R 米内的队友各一份（不含自己）/ aimed 出招选中的那一个人（不过攻击门；只在 cast 上有，没选目标不算触发）\n")
