@@ -1052,10 +1052,10 @@ func TestPresenceRide(t *testing.T) {
 	mountOwned(s, a, 9513, 6, true)
 	s.rideStartRequest(a)
 	// 上马帧组（1750ms 到点）：旁观者收本簇里的公开位 CurSkillCanNoLimit=0（peermirror.go
-	// 本人镜像；官服对端线路上这一位是带对象号的 0x10），再收 0x2D 外观增量。
+	// 本人镜像；官服对端线路上这一位是带对象号的 0x10），再收骑乘 buff 槽串的 0x2D 与外观增量。
 	got := cardCapture(t, b, func() { timers.fire() })
-	if len(got) != 2 || got[0][0] != 0x10 || got[1][0] != 0x2D {
-		t.Fatalf("上马旁观者应收 CurSkillCanNoLimit 清零与一帧 0x2D：%x", got)
+	if len(got) != 3 || got[0][0] != 0x10 || got[1][0] != 0x2D || got[2][0] != 0x2D {
+		t.Fatalf("上马旁观者应收 CurSkillCanNoLimit 清零与两帧 0x2D：%x", got)
 	}
 	if props := cardFrameProps(t, got[0]); len(props) != 1 || props["CurSkillCanNoLimit"] != "0" {
 		t.Fatalf("上马旁观者首帧=%v", props)
@@ -1063,12 +1063,15 @@ func TestPresenceRide(t *testing.T) {
 	if binary.LittleEndian.Uint32(got[0][2:]) != presenceIDA.objectID || binary.LittleEndian.Uint32(got[0][6:]) != presenceIDA.ownerID {
 		t.Fatalf("CurSkillCanNoLimit 帧的对象应是骑手：%x", got[0])
 	}
-	if delta := presenceDelta(t, got[1], presenceIDA); !presenceHas(delta, map[string]string{"Mount": "mount_9513", "CurRiderType": "4"}) {
+	if delta := presenceDelta(t, got[1], presenceIDA); !presenceHas(delta, map[string]string{"BufferInfo3": "95,E000101,1001,0,0,0"}) {
+		t.Fatalf("上马旁观者收骑乘 buff 槽串=%v", delta)
+	}
+	if delta := presenceDelta(t, got[2], presenceIDA); !presenceHas(delta, map[string]string{"Mount": "mount_9513", "CurRiderType": "4"}) {
 		t.Fatalf("上马旁观者收=%v", delta)
 	}
 	// 下马技：Mount 回空串，CurRiderType 不清。旁观者另收本人下马技的公共战斗帧
-	//（peermirror.go 本人镜像：CurSkillTarget → m205 riding_dismount → CurSkillTarget=0；
-	// 0x2D 在前——rideDismountFrames 先推外观增量）。
+	//（peermirror.go 本人镜像：CurSkillTarget → m205 riding_dismount → 骑乘 buff 清槽的 0x2D
+	// → CurSkillTarget=0；0x2D 在前——rideDismountFrames 先推外观增量）。
 	got = cardCapture(t, b, func() { s.dispatchCustom(a, rideMsg(961, customStr("riding_dismount"))) })
 	if len(got) == 0 || got[0][0] != 0x2D {
 		t.Fatalf("下马旁观者首帧应是 0x2D：%x", got)
@@ -1076,10 +1079,13 @@ func TestPresenceRide(t *testing.T) {
 	if delta := presenceDelta(t, got[0], presenceIDA); !presenceHas(delta, map[string]string{"Mount": ""}) {
 		t.Fatalf("下马旁观者收=%v", delta)
 	}
-	if rest := describeFrames(t, got[1:], time.Unix(0, 0)); len(rest) != 3 ||
+	if rest := describeFrames(t, got[1:], time.Unix(0, 0)); len(rest) != 4 ||
 		!strings.HasPrefix(rest[0], "CurSkillTarget=") || !strings.Contains(rest[1], "s:riding_dismount") ||
-		rest[2] != "CurSkillTarget=o:0/0" {
-		t.Fatalf("下马旁观者应收本人的 CurSkillTarget → m205 → CurSkillTarget=0：%v", rest)
+		rest[2] != "op2D" || rest[3] != "CurSkillTarget=o:0/0" {
+		t.Fatalf("下马旁观者应收本人的 CurSkillTarget → m205 → 清槽 → CurSkillTarget=0：%v", rest)
+	}
+	if delta := presenceDelta(t, got[3], presenceIDA); !presenceHas(delta, map[string]string{"BufferInfo3": ""}) {
+		t.Fatalf("下马旁观者收骑乘 buff 清槽=%v", delta)
 	}
 	// 下马后重建：建档不带 Mount，CurRiderType 还在（官服下马不清）。
 	s.presenceLeave(a)

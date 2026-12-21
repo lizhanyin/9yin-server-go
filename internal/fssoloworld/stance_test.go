@@ -324,13 +324,14 @@ func TestStanceCastGrantsPersistentBuff(t *testing.T) {
 	f.drain()
 	f.pump(time.Second)
 	// 官服入门 1037.088：CurTargetCount=1 → BufferInfoN → m169 挂 → m205 → 收招。架招没有
-	// 打击目标，本人私有帧只有槽串与挂帧；旁人只收 m205 与收招。
+	// 打击目标，本人私有帧只有槽串与挂帧；旁人收槽串（0x2D，peermirror.go）、m205 与收招。
 	pvpCheck(t, "判定 b", f.take(f.b),
 		"view41.1:CurTargetCount=1", "b:BufferInfo3=13DB,E000202,2002,1,0,0",
 		"m169(i:0,s:buf_CS_tm_jsc05,b,b,s:丁戊己,s:丁戊己,i:T64,i:9)",
 		"m205(b,s:"+stanceJSC+",b)", "b:CurSkillID=", "b:CurSkillTarget=o:0/0")
-	pvpCheck(t, "判定 a", f.take(f.a), "m205(b,s:"+stanceJSC+",b)", "b:CurSkillTarget=o:0/0")
-	pvpCheck(t, "判定 c", f.take(f.c), "m205(b,s:"+stanceJSC+",b)", "b:CurSkillTarget=o:0/0")
+	slot := "allprop(b:BufferInfo3=13DB,E000202,2002,1,0,0)"
+	pvpCheck(t, "判定 a", f.take(f.a), slot, "m205(b,s:"+stanceJSC+",b)", "b:CurSkillTarget=o:0/0")
+	pvpCheck(t, "判定 c", f.take(f.c), slot, "m205(b,s:"+stanceJSC+",b)", "b:CurSkillTarget=o:0/0")
 	// 没有时限：没有到期时刻；槽串末两段 0,0。
 	buffs := f.s.buffsOf(playerHandle(f.b))
 	if len(buffs) != 1 || buffs[0].id != "buf_CS_tm_jsc05" || !buffs[0].expireAt.IsZero() {
@@ -363,7 +364,8 @@ func TestStanceRecastAndSwitch(t *testing.T) {
 		"b:BufferInfo3=13DB,E000202,2002,1,0,0",
 		"m169(i:0,s:buf_CS_tm_jsc05,b,b,s:丁戊己,s:丁戊己,i:T64,i:9)",
 		"m205(b,s:"+stanceJSC+",b)", "b:CurSkillID=", "b:CurSkillTarget=o:0/0")
-	pvpCheck(t, "重出 a", f.take(f.a), "m205(b,s:"+stanceJSC+",b)", "b:CurSkillTarget=o:0/0")
+	pvpCheck(t, "重出 a", f.take(f.a), "allprop(b:BufferInfo3=)", "allprop(b:BufferInfo3=13DB,E000202,2002,1,0,0)",
+		"m205(b,s:"+stanceJSC+",b)", "b:CurSkillTarget=o:0/0")
 
 	f.pump(pub + time.Second)
 	f.cast(f.b, stanceQFJF, f.b)
@@ -397,7 +399,7 @@ func TestStanceWujiVariant(t *testing.T) {
 // ---- 格挡成功：后续 buff ----
 
 // stanceExpiryRe 槽串里的到期时刻（1601 纪元毫秒的十六进制）随夹具时钟变，抹成 <exp>。
-var stanceExpiryRe = regexp.MustCompile(`(BufferInfo\d=[0-9A-F]+,[0-9A-F]+,[0-9A-F]+,\d,)C[0-9A-F]+(,\d)$`)
+var stanceExpiryRe = regexp.MustCompile(`(BufferInfo\d=[0-9A-F]+,[0-9A-F]+,[0-9A-F]+,\d,)C[0-9A-F]+(,\d)`)
 
 // stanceLine 一条线路的帧序：抹到期时刻，去掉离开战斗时插进来的关系行删除 / 状态帧。
 func stanceLine(parts []string) []string {
@@ -534,26 +536,28 @@ func TestStanceParryFollowUpOnAttacker(t *testing.T) {
 	parried := "m24(b,i:8,i:1,a,s:zs_normal_00,w:丁戊己,w:甲乙丙)"
 	grant := "m169(i:0,s:buf_CS_jz_lyfh04_wj01,a,b,s:甲乙丙,s:丁戊己,i:T64,i:16393)"
 	remove := "m169(i:1,s:buf_CS_jz_lyfh04_wj01,a,b,s:甲乙丙,s:丁戊己,i:T64,i:16393)"
-	pinned := []string{"a:MoveSpeed=-15.600", "a:RunSpeedAdd=-19.500", "a:CantUseQingGong=1"}
+	// 定身包带 JumpSpeedAdd（d5ce995 起进面板、变了就推），与移速两位同簇。
+	pinned := []string{"a:MoveSpeed=-15.600", "a:RunSpeedAdd=-19.500", "a:JumpSpeedAdd=-20.000", "a:CantUseQingGong=1"}
 	a, b, c := f.strike()
 	pvpCheck(t, "首挂 a", stanceLine(a),
 		"view41.1:CurTargetCount=1", "b:LogicState=1", "a:rec114+row0{c0=obj(234881538/8194),c1=T}", "a:LogicState=1",
-		parried, pinned[0], pinned[1], pinned[2], "a:BufferInfo3=575F,E000201,2001,1,<exp>,0", grant,
+		parried, pinned[0], pinned[1], pinned[2], pinned[3], "a:BufferInfo3=575F,E000201,2001,1,<exp>,0", grant,
 		pvpHit("b", "a", 1), "a:MaxHits=1", "m205(a,s:zs_normal_00,b)",
 		"allprop(b:SP=2,ParryRatio=93,FP=2,HPRatio=99,MPRatio=94,LastObject=b)",
 		"a:rec114[0.1]=T",
-		parried, remove, "a:BufferInfo3=", "a:MoveSpeed=3.900", "a:RunSpeedAdd=0.000", "a:CantUseQingGong=0",
-		pinned[0], pinned[1], pinned[2], "a:BufferInfo3=575F,E000201,2001,1,<exp>,0", grant,
+		parried, remove, "a:BufferInfo3=", "a:MoveSpeed=3.900", "a:RunSpeedAdd=0.000", "a:JumpSpeedAdd=0.000", "a:CantUseQingGong=0",
+		pinned[0], pinned[1], pinned[2], pinned[3], "a:BufferInfo3=575F,E000201,2001,1,<exp>,0", grant,
 		pvpHit("b", "a", 1), "m24(a,i:10,i:2)", "a:MaxHits=2", "m205(a,s:zs_normal_00,b)",
 		"allprop(b:SP=4,ParryRatio=86,FP=4)", "a:CurSkillID=")
-	// 被招架的人（出架招的那个）身上没有后续 buff，他的线路里也没有攻击者的私有帧。
-	pvpCheck(t, "首挂 b", b,
+	// 被招架的人（出架招的那个）身上没有后续 buff，他的线路里没有攻击者的 m169 与属性位，
+	// 只有攻击者槽串的 0x2D（peermirror.go）。
+	pvpCheck(t, "首挂 b", stanceLine(b),
 		"b:rec114+row0{c0=obj(234881537/8193),c1=T}", "b:LogicState=1", "a:LogicState=1",
 		"b:rec115+row0{c0=obj(234881537/8193),c1=T,c2=甲乙丙}",
-		parried, "b:SP=2", "b:ParryRatio=93", "b:ParryValue=67", "b:FP=2", "b:HPRatio=99", "b:HP=999",
+		parried, "allprop(a:BufferInfo3=575F,E000201,2001,1,<exp>,0)", "b:SP=2", "b:ParryRatio=93", "b:ParryValue=67", "b:FP=2", "b:HPRatio=99", "b:HP=999",
 		pvpHit("b", "a", 1), "m205(a,s:zs_normal_00,b)", "allprop(a:LastObject=b)",
 		"b:rec114[0.1]=T", "b:rec115[0.1]=T",
-		parried, "b:SP=4", "b:ParryRatio=86", "b:ParryValue=62", "b:FP=4", "b:HP=998",
+		parried, "allprop(a:BufferInfo3=)", "allprop(a:BufferInfo3=575F,E000201,2001,1,<exp>,0)", "b:SP=4", "b:ParryRatio=86", "b:ParryValue=62", "b:FP=4", "b:HP=998",
 		pvpHit("b", "a", 1), "m205(a,s:zs_normal_00,b)")
 	pvpHas(t, "c", c, parried)
 	if got := f.buffsTextOf(f.a); got != "buf_CS_jz_lyfh04_wj01,5s" {
@@ -566,12 +570,12 @@ func TestStanceParryFollowUpOnAttacker(t *testing.T) {
 	a, b, _ = f.strikeAgain()
 	pvpCheck(t, "再触发 a", stanceLine(a),
 		"view41.1:CurTargetCount=1", "a:rec114[0.1]=T",
-		parried, remove, "a:BufferInfo3=", "a:MoveSpeed=3.900", "a:RunSpeedAdd=0.000", "a:CantUseQingGong=0",
-		pinned[0], pinned[1], pinned[2], "a:BufferInfo3=575F,E000201,2001,1,<exp>,0", grant,
+		parried, remove, "a:BufferInfo3=", "a:MoveSpeed=3.900", "a:RunSpeedAdd=0.000", "a:JumpSpeedAdd=0.000", "a:CantUseQingGong=0",
+		pinned[0], pinned[1], pinned[2], pinned[3], "a:BufferInfo3=575F,E000201,2001,1,<exp>,0", grant,
 		pvpHit("b", "a", 1), "m205(a,s:zs_normal_00,b)", "allprop(b:SP=6,ParryRatio=79,FP=6)",
 		"a:rec114[0.1]=T",
-		parried, remove, "a:BufferInfo3=", "a:MoveSpeed=3.900", "a:RunSpeedAdd=0.000", "a:CantUseQingGong=0",
-		pinned[0], pinned[1], pinned[2], "a:BufferInfo3=575F,E000201,2001,1,<exp>,0", grant,
+		parried, remove, "a:BufferInfo3=", "a:MoveSpeed=3.900", "a:RunSpeedAdd=0.000", "a:JumpSpeedAdd=0.000", "a:CantUseQingGong=0",
+		pinned[0], pinned[1], pinned[2], pinned[3], "a:BufferInfo3=575F,E000201,2001,1,<exp>,0", grant,
 		pvpHit("b", "a", 1), "m24(a,i:10,i:2)", "m205(a,s:zs_normal_00,b)",
 		"allprop(b:SP=8,ParryRatio=72,FP=8)", "a:CurSkillID=")
 	if strings.Contains(strings.Join(b, " | "), "wj01") {
@@ -580,7 +584,7 @@ func TestStanceParryFollowUpOnAttacker(t *testing.T) {
 	f.take(f.c)
 	f.pump(12 * time.Second)
 	pvpCheck(t, "到期 a", stanceLine(f.take(f.a)),
-		remove, "a:BufferInfo3=", "a:MoveSpeed=3.900", "a:RunSpeedAdd=0.000", "a:CantUseQingGong=0")
+		remove, "a:BufferInfo3=", "a:MoveSpeed=3.900", "a:RunSpeedAdd=0.000", "a:JumpSpeedAdd=0.000", "a:CantUseQingGong=0")
 	if got := f.buffsTextOf(f.a); got != "" {
 		t.Fatalf("到期后攻击者身上不该再有后续 buff: %s", got)
 	}

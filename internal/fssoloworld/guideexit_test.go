@@ -58,6 +58,25 @@ func guideLinesThrough(lines []string, stop string) []string {
 	return lines
 }
 
+// guideWaitFired 等到触发器记进单发台账——行为链全部跑完才记，即「这个触发器办完了」
+// （只等它中途的某一帧，后面的行为与台账可能还没落地）。
+func guideWaitFired(t *testing.T, pl *Player, id string) {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		pl.taskMu.Lock()
+		fired := triggerFiredHas(&pl.roleState, id)
+		pl.taskMu.Unlock()
+		if fired {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("没等到触发器 %s 记台账", id)
+		}
+		time.Sleep(2 * time.Millisecond)
+	}
+}
+
 // guideEndSoon 引导办结事件的排程调短（须在 newGuideTestPlayer 之后、链尾交掉之前）。
 func guideEndSoon(t *testing.T) {
 	t.Helper()
@@ -571,4 +590,51 @@ func TestGuideSkipGrantsBirthplacePair(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestGuideEndGiftOnceAtFinish 过完引导礼包（配置里的 guide_end_gift，缺省停用，这里登记
+// 一份开启的）按「整包替换」口径走真实流程：NINEYIN_GUIDE_TASK_PRIZE=off 关掉逐张的官方
+// 完成奖励，链尾 1346 交掉本身什么都不给；引导办结那一拍礼包落档（物品 / 碎银 / 历练 /
+// 声望），收尾链照走完、人照出图；每角色一次——收尾链再发 player:OnGuideFinish（断线
+// 重登补发 / gm guide end）不重发。
+func TestGuideEndGiftOnceAtFinish(t *testing.T) {
+	t.Setenv("NINEYIN_GUIDE_TASK_PRIZE", "off")
+	s, pl, sink := newGuideEndPlayer(t, 299)
+	s.triggerRegister(&eventbus.StageTrigger{ID: guideEndGiftID, Source: "player:" + eventOnGuideFinish, Once: true,
+		Behaviors: []eventbus.StageBehavior{
+			{Kind: "item", Op: "give", Text: "9645", Items: []eventbus.StageItem{{ID: "item_skipsp_001", Num: 1}}},
+			{Kind: "common", Op: "add", Prop: "money", Value: 47000},
+			{Kind: "livepoint", Op: "groove", Prop: "5", Value: 32000},
+			{Kind: "repute", Op: "add", Prop: "repute_jianghu", Value: 700, Text: "2"},
+		}})
+	st := &pl.roleState
+	money, groove5, rows := st.Money, st.LiveGrooves[5], len(st.BagItems)
+	// 链尾交掉：官方完成奖励（1346：碎银 20000 + 两件物品）不发。
+	guideFinishTail(s, pl)
+	sink.reset()
+	guideWaitLine(t, sink, `m1 1 "9645" "item_skipsp_001" 1`)
+	guideWaitFired(t, pl, guideEndGiftID)
+	check := func(what string) {
+		t.Helper()
+		pl.taskMu.Lock()
+		defer pl.taskMu.Unlock()
+		if st.Money != money+47000 || st.LiveGrooves[5] != groove5+32000 || len(st.BagItems) != rows+1 {
+			t.Fatalf("%s：money=%d（原 %d） groove5=%d（原 %d） 背包行=%d（原 %d），要 +47000 / +32000 / +1",
+				what, st.Money, money, st.LiveGrooves[5], groove5, len(st.BagItems), rows)
+		}
+		if countBagItems(pl, "item_skipsp_001") != 1 {
+			t.Fatalf("%s：礼包物品未入包：%+v", what, st.BagItems)
+		}
+		if len(st.Reputes) != 1 || st.Reputes[0].Name != "repute_jianghu" || st.Reputes[0].Count != 700 {
+			t.Fatalf("%s：礼包声望落点不对：%+v", what, st.Reputes)
+		}
+	}
+	check("礼包落点")
+	// 收尾链不受影响：影像结束 → 固定发放 → 出图。
+	s.handleMovieMsg(pl, customMsg(806, customInt(guideEndMovieID)), 806)
+	guideWaitLine(t, sink, "0C")
+	guideLeftWant(t, s, pl)
+	// 收尾链重发办结事件：单发闸拦住，不重发。
+	s.npcTaskLocked(pl, func() { s.firePlayerEvent(pl, eventOnGuideFinish, nil) })
+	check("礼包重发了")
 }

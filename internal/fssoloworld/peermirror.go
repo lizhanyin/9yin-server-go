@@ -27,14 +27,16 @@ package fssoloworld
 // 对端，不过镜像（过就是双份；只有受击者的私有帧走 sendToClient，它们不经别的路径
 // 到对端，里面夹着的公开状态位靠镜像过去）。
 //
-// 官服对端还收得到别人的 buff 槽（BufferInfo3–11，0x2D 里变了就带）与 PKMode：buff 槽
-// 这里没镜像（待裁决，进度 §129）；PKMode 走 pkmode.go 的 pushPlayerPropsToPeers。
+// 官服对端还收得到别人的 buff 槽（BufferInfo3–11，0x2D 里变了就带）：本人的槽串帧经
+// sendToClient 时转成 0x2D 给对端（peerBuffSlotFrame）；PKMode 走 pkmode.go 的
+// pushPlayerPropsToPeers。
 //
 // 机器人不走这里（它的出口在 botmirror.go：没有连接，「本来会收到」的帧经
 // sendToClient 分流过去）。NINEYIN_PLAYER_PRESENCE=off 时互见整体关停，镜像随之关。
 
 import (
 	"encoding/binary"
+	"strings"
 
 	"github.com/lizhanyin/9yin-server-go/internal/clientdata"
 	"github.com/lizhanyin/9yin-server-go/internal/entergen"
@@ -75,12 +77,63 @@ func (s *Server) sendToClient(pl *Player, frame []byte) {
 }
 
 // mirrorSelfFrame 本人镜像：在场景里的真人、帧是白名单内主体为自己的公共帧 →
-// 发给看得到 pl 的全部客户端。
+// 发给看得到 pl 的全部客户端；buff 槽串帧转成 0x2D（peerBuffSlotFrame），其余不转。
 func (s *Server) mirrorSelfFrame(pl *Player, frame []byte) {
-	if !s.selfMirrorOn(pl) || !mirrorSelfFrame(pl, frame) {
+	if !s.selfMirrorOn(pl) {
 		return
 	}
+	if !mirrorSelfFrame(pl, frame) {
+		frame = peerBuffSlotFrame(pl, frame)
+	}
 	s.presenceSend(pl, frame)
+}
+
+// wireFixedSize 定长线型的字节宽（键是表里的原始线型码）：过 0x10 帧里别的属性时跳值用。
+// 不能用映射后的 Type——它把 f64 的 6 并成了 0。7＝窄串、8＝宽串不在这里（长度在值里）。
+var wireFixedSize = map[int]int{1: 1, 2: 2, 3: 4, 5: 4, 4: 8, 6: 8, 9: 8}
+
+// peerBuffSlotFrame 本人 0x10 属性帧里的 buff 槽串（BufferInfoN）给对端的那一份：官服形制
+// 是 0x2D 带变了的那几槽（队伍.pcapng B 线 3036.464 `BufferInfo4='11EE,…'`），m169 只到
+// 本人。帧里没有槽串返回 nil。
+func peerBuffSlotFrame(pl *Player, frame []byte) []byte {
+	// [0x10][0][obj u32][own u32][属性数 u16]{属性号 u16, 值}
+	id := pl.wireIdent()
+	if len(frame) < 12 || frame[0] != 0x10 || frame[1] != 0 ||
+		binary.LittleEndian.Uint32(frame[2:]) != id.objectID || binary.LittleEndian.Uint32(frame[6:]) != id.ownerID {
+		return nil
+	}
+	var slots []entergen.IndexedProperty
+	for props, offset := int(binary.LittleEndian.Uint16(frame[10:])), 12; props > 0 && offset+2 <= len(frame); props-- {
+		entry, ok := clientdata.PropertyByIndex(int(binary.LittleEndian.Uint16(frame[offset:])))
+		if !ok {
+			break
+		}
+		offset += 2
+		if n, known := wireFixedSize[entry.TypeCode]; known {
+			offset += n
+			continue
+		}
+		length := 0
+		if (entry.TypeCode == 7 || entry.TypeCode == 8) && offset+4 <= len(frame) {
+			length = int(binary.LittleEndian.Uint32(frame[offset:])) // 串长含 NUL 尾
+		}
+		if length < 1 || offset+4+length > len(frame) {
+			break
+		}
+		if entry.TypeCode == 7 && strings.HasPrefix(entry.Name, "BufferInfo") {
+			slots = append(slots, entergen.NamedProperty(entry.Name,
+				entergen.StringValue(string(frame[offset+4:offset+3+length]))))
+		}
+		offset += 4 + length
+	}
+	if len(slots) == 0 {
+		return nil
+	}
+	// 1 个对象、属性数不过帧里的 u16：不会出错。
+	out, _ := entergen.ServerAllPropFrame([]entergen.AllPropEntry{{
+		ObjectID: id.objectID, OwnerID: id.ownerID, Props: slots,
+	}})
+	return out
 }
 
 // selfMirrorOn 此刻要不要给这个玩家的对端转帧：真人、在线、在互见关系里（进了

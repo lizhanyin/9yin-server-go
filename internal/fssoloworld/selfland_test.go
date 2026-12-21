@@ -251,8 +251,10 @@ func TestSelfLandSanHuanTaoYue(t *testing.T) {
 			landing = landing[1:] // 同一招再出：CurTargetCount 没变，不发（官服 3061.761）
 		}
 		pvpCheck(t, fmt.Sprintf("第 %d 次判定 b", n+1), stanceLine(f.take(f.b)), landing...)
+		// 旁人：落地后收槽串的 0x2D（官服 B 线 3036.464 `BufferInfo4='11EE,…'`；m169 只到本人）。
 		for _, who := range []*Player{f.a, f.c} {
-			pvpCheck(t, "判定 旁人", f.take(who), "m205(b,s:"+sanHuan+",b)", "b:CurSkillTarget=o:0/0")
+			pvpCheck(t, "判定 旁人", stanceLine(f.take(who)), "allprop(b:BufferInfo3=11EE,E000202,2002,1,<exp>,0)",
+				"m205(b,s:"+sanHuan+",b)", "b:CurSkillTarget=o:0/0")
 		}
 		if got := f.buffsTextOf(f.b); got != "buf_CS_wd_tjj03,4s" {
 			t.Fatalf("身上应是 4 秒的三环套月: %s", got)
@@ -268,14 +270,17 @@ func TestSelfLandSanHuanTaoYue(t *testing.T) {
 				tick = fmt.Sprintf("m24(b,i:18,i:%d,i:%d,i:0,s:buf_CS_wd_tjj03,s:Buffer,w:丁戊己,w:丁戊己)", actual, gain)
 			}
 			last := []string{tick}
+			peer := []string{}
 			if i == 4 {
 				// 末拍与到期同刻：拍在前、摘在后。
 				last = append(last, "m169(i:1,s:buf_CS_wd_tjj03,b,b,s:丁戊己,s:丁戊己,i:T64,i:513)", "b:BufferInfo3=")
+				peer = append(peer, "allprop(b:BufferInfo3=)") // 对端：比值先到，清槽的 0x2D 在后
 			}
 			pvpCheck(t, fmt.Sprintf("第 %d 次 拍 %d b", n+1, i), f.take(f.b), append([]string{
 				fmt.Sprintf("b:MPRatio=%d", mpRatio(mp, maxMP)), fmt.Sprintf("b:MP=%d", mp)}, last...)...)
 			for _, who := range []*Player{f.a, f.c} {
-				pvpCheck(t, fmt.Sprintf("第 %d 次 拍 %d 旁人", n+1, i), f.take(who), fmt.Sprintf("allprop(b:MPRatio=%d)", mpRatio(mp, maxMP)))
+				pvpCheck(t, fmt.Sprintf("第 %d 次 拍 %d 旁人", n+1, i), f.take(who),
+					append([]string{fmt.Sprintf("allprop(b:MPRatio=%d)", mpRatio(mp, maxMP))}, peer...)...)
 			}
 		}
 		if got := f.mp(f.b); got != mp {

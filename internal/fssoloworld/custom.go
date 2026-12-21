@@ -565,6 +565,12 @@ func (s *Server) dispatchCustom(pl *Player, message entergen.CustomInbound) {
 		// 团队 / 分配方式 / 品质下限＋邀请 445 / 应答 101 / 踢出 311 / 转让 313 / 成员设置
 		// 308 / 队标 326；445 / 311 也认江湖伙伴（companionteam.go）。
 		s.handleTeamCommand(pl, id, message)
+	case clientCustomRequest:
+		// msg100 通用交互请求 [100, 类型, 宽串 名字]：只接切磋 15——对机器人发起、机器人
+		// 无条件应战（botduel.go）；别的类型照旧不接。
+		if s.requireRoleState(pl, id) {
+			s.handleChallenge(pl, message.Values)
+		}
 	case clientCustomTiguan, clientCustomTiguanRoll:
 		// msg865 踢馆 [865,子令,…] / msg868 [868,1] 压轮盘（tiguan.go；参考服自推口径）。
 		s.handleTiguanCommand(pl, id, message)

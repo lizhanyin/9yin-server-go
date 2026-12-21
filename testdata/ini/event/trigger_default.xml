@@ -62,7 +62,30 @@
     「放完影像再给任务」照 guide_end / guide_end_done 写：一条触发器 movie play，另一条
     source="player:OnMovieEnd" 加 <condition kind="arg" prop="movie" op="=" value="影像号"/>。
     行为链先预检后执行：任一行为预检不过（目录缺 / 背包邮箱都满…）这次不触发、
-    不记台账，下次同类事件再试。-->
+    不记台账，下次同类事件再试。
+
+    新手引导礼包——「跳过引导 / 过完引导给什么」改这两处（官服两份抓包定版：
+    资料\初始账号登陆-跳过引导-男 #1695..#1727、初始账号登陆-完整引导-女 #1931..#12525）：
+      跳过引导（再战江湖）  guide_skip 里标「礼包」的那几行：单机引导包 ×1 → 历练五档
+                            （一/二级 5 点、三级 10、四级 15、五级 32）→ 江湖声望 700；没有碎银
+      过完引导（初出茅庐）  官服是引导链逐张任务的完成奖励（任务目录 Prize 表 1340~1349，
+                            每交一张发一次），合计：碎银 47000、江湖声望 700、历练 62 点
+                            （一/二/三级各 5、四级 15、五级 32）、物品 5 种 8 件。
+                            · 加一份：启用 guide_end_gift（引导办结那一刻、收尾影像之前发，每角色一次）
+                            · 整包换成自己定的：启用 guide_end_gift，并在 env.server 设
+                              NINEYIN_GUIDE_TASK_PRIZE=off 关掉逐张的官方完成奖励
+                              （任务面板仍按客户端数据显示官服奖励，实际不发）
+                            · 只启用不关＝逐张的与礼包两份都发
+      礼包里套的箱子    单机引导包（跳过线的奖励本体）与闯荡江湖礼包一（过完引导 1346 的奖励里）
+                        开出来是什么，在 ini/Item/item_boxes.xml。两只的内容客户端数据里都没有
+                        （官服掉落表不随客户端发布，文案也没写清单）：单机引导包是 tools/boxgen/
+                        overrides.xml 的人工覆写（＝引导线的物品奖励，里头再套一只闯荡江湖
+                        礼包一）；闯荡江湖礼包一是生成器的「分布兜底」（overrides_distribution.xml，
+                        按同类箱估的 7 种实物，不是官服值）。要改箱子里的东西：在 overrides.xml
+                        写一箱（同号人工表盖过分布兜底）重跑生成；别手改 item_boxes.xml
+    两处能写的行一样：item give（物品，可多行多件）/ common add money|official|gold（碎银 /
+    官银 / 黄金，只推余额帧）/ livepoint groove（按档加历练，1000＝1 点）/ repute add（声望）/
+    mail send（邮件）。-->
 <trigger>
     <!--学江湖内功（ng_jh_ 族，非坐忘功）→ 开通阴跷脉、阳跷脉。官服策略「习得江湖
         内功才能开跷脉」不在客户端数据里（docs/combat/内功点数计算.md）；引导开的
@@ -97,7 +120,7 @@
         入包 + m1 9645 → 历练 5 槽 → 江湖声望 700）→ 学坐忘功 → 开通十六经脉（官服 16 行）
         → 打坐调息（本服跳线授予，官服不推）→ 入江湖（HelpStepID 按出生地 / PowerLevel /
         解锁）→ 切出生地（排在整簇之后）。预检没过（背包邮箱都满）→ 整条不触发、不置阶段，
-        玩家可再点。要改奖励改这里。
+        玩家可再点。要改礼包改下面标「礼包」的几行（流程行别动）。
         task accept 的 1647,28111 是抓包样本（鸡鸣驿）的车夫任务 / 回家任务：任务号属于这
         两族时服务端按玩家出生地换发同族那一张（千灯镇 1646/24105、烟雨庄 1645/22096、
         成都 1648/34096；洛阳数据里两张都没有）——官服两条线出图那一拍都是按出生地发
@@ -109,6 +132,12 @@
         <behavior kind="relive" op="set" text="birthplace"/>
         <behavior kind="task" op="done" prop="1346"
                   text="1339,1340,1341,1342,1343,1344,1345,1346,1347,1348,1349,1597"/>
+        <!--礼包（跳过引导给什么；官服男号 #1695..#1727）：单机引导包 → 历练五档 → 江湖声望。
+            单机引导包是箱子，官服跳过簇没开它（整份抓包没有一次使用道具）；里面装什么客户端文案
+            没写清单（「里面装着单机引导的奖励」），官服掉落表 drop_item_skipsp_001 也不在客户端
+            数据里。本服按「引导的奖励」给它人工覆写＝引导线的物品奖励，里头再套一只闯荡江湖
+            礼包一（tools/boxgen/overrides.xml → ini/Item/item_boxes.xml）。要跳过直接拿实物，
+            就把这一行换成实物（过完引导那 5 种见 guide_end_gift）。-->
         <behavior kind="item" op="give" prop="record" text="9645">
             <item id="item_skipsp_001" num="1"/>
         </behavior>
@@ -123,6 +152,31 @@
         <behavior kind="skill" op="learn" text="zs_default_01" prop="silent"/>
         <behavior kind="guide" op="enterworld"/>
         <behavior kind="scene" op="goto" text="birthplace"/>
+    </trigger>
+
+    <!--过完引导礼包（缺省停用）。挂在引导办结上（引导链尾 1346 交掉约半秒后，与
+        guide_end 同一事件）、排在它前面：紧随官服最后一张任务的完成簇之后、收尾影像之前
+        发；每角色一次（台账落档，断线重登 / gm guide end 重走收尾链不重发）。预检没过
+        （背包邮箱都满）这次不发也不记账——但收尾链照常把人送出副本，这个事件不会再
+        来：日志有「guide_end_gift 预检不过」，补发用 gm trigger <who> fire guide_end_gift。
+        下面的数是官服完整引导-女整条链的合计（见文件头「新手引导礼包」），启用即得；要
+        换成自己定的就改这几行。只启用不在 env.server 设 NINEYIN_GUIDE_TASK_PRIZE=off，
+        引导链逐张的官方完成奖励照发，等于两份都给。-->
+    <trigger id="guide_end_gift" source="player:OnGuideFinish" enabled="false" desc="过完引导礼包">
+        <behavior kind="item" op="give" text="9645">
+            <item id="book_qinggong_7_fc" num="1"/>
+            <item id="zhenqi_item_005" num="3"/>
+            <item id="additem_0020" num="2"/>
+            <item id="additem_0011" num="1"/>
+            <item id="box_cdjh_001" num="1"/>
+        </behavior>
+        <behavior kind="common" op="add" prop="money" value="47000"/>
+        <behavior kind="livepoint" op="groove" prop="1" value="5000"/>
+        <behavior kind="livepoint" op="groove" prop="2" value="5000"/>
+        <behavior kind="livepoint" op="groove" prop="3" value="5000"/>
+        <behavior kind="livepoint" op="groove" prop="4" value="15000"/>
+        <behavior kind="livepoint" op="groove" prop="5" value="32000"/>
+        <behavior kind="repute" op="add" prop="repute_jianghu" value="700" text="2"/>
     </trigger>
 
     <!--初出茅庐线走完（引导链尾 1346 交掉约半秒后发 player:OnGuideFinish，guideexit.go）→

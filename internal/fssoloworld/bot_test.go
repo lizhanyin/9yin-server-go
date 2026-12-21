@@ -329,6 +329,29 @@ func TestBotMirrorSubjectRule(t *testing.T) {
 	}
 }
 
+// TestBotMirrorBuffSlot 机器人的 buff 槽串帧（0x10 BufferInfoN）与真人同口径：出口转成 0x2D
+// 给看得到它的玩家；别的属性帧照旧丢弃。
+func TestBotMirrorBuffSlot(t *testing.T) {
+	f := newBotFixture(t, botFollow, 8)
+	obj, own := f.botKey()
+	prop := func(name string, value entergen.PropertyValue) {
+		frame, err := entergen.ObjectPropertyFrame(obj, own, 0,
+			[]entergen.IndexedProperty{entergen.NamedProperty(name, value)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		f.s.sendToClient(f.bot, frame)
+	}
+	prop("BufferInfo3", entergen.StringValue("11CE,1,1,1,0,0"))
+	if !frameWith(f.take(), 0x2D, obj, own, 3) {
+		t.Fatal("机器人的 buff 槽串应经 0x2D 镜像给主人")
+	}
+	prop("HP", entergen.Int32Value(1))
+	if got := f.take(); len(got) != 0 {
+		t.Fatalf("别的属性帧不该经机器人出口转出：%x", got)
+	}
+}
+
 // TestBotMirrorProps 属性镜像走 0x2D（与互见外观增量同通道）；登场只记基线，
 // 没变化不重推。
 func TestBotMirrorProps(t *testing.T) {

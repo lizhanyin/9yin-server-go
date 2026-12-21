@@ -92,8 +92,19 @@ func (t *gameTeam) row(i int) *Player {
 	return nil
 }
 
-// rowOf pl 的行号（不在队里＝-1）；member 按名字找队里的真人队员（没有＝nil）。
+// rowOf pl 的行号（不在队里＝-1）；member 按名字找队里的真人队员（没有＝nil）；humanBesides 队里
+// 除 skip 以外的第一名真人（没有＝nil）——队长与「队里还有没有人」都按真人算，机器人当队长没人能
+// 邀人 / 踢人 / 解散。
 func (t *gameTeam) rowOf(pl *Player) int { return slices.Index(t.members, pl) }
+
+func (t *gameTeam) humanBesides(skip *Player) *Player {
+	for _, m := range t.members {
+		if m != skip && m.bot == nil {
+			return m
+		}
+	}
+	return nil
+}
 
 func (t *gameTeam) member(name string) *Player {
 	for _, m := range t.members {
@@ -434,15 +445,11 @@ func (s *Server) teamRowDrop(t *gameTeam, row, last int, name string) {
 	}
 }
 
-// teamRemove pl 离开还在的队（退队 / 被踢 / 下线；队里至少还有一名真人）：队长先移交给首位
-// 在线队员；其余队员收行删与 tip（7310 离开 / 7311 踢出），selfTip 非空时 pl 收清队簇。
+// teamRemove pl 离开还在的队（退队 / 被踢 / 下线；队里至少还有一名真人）：队长先移交给首位真人
+// 队员；其余队员收行删与 tip（7310 离开 / 7311 踢出），selfTip 非空时 pl 收清队簇。
 func (s *Server) teamRemove(t *gameTeam, pl *Player, tip, selfTip string) {
 	typ := t.teamType
-	if t.captain == pl {
-		next := t.members[0]
-		if next == pl {
-			next = t.members[1]
-		}
+	if next := t.humanBesides(pl); t.captain == pl && next != nil {
 		s.teamSetCaptain(t, next)
 	}
 	row, last := t.rowOf(pl), t.rows()-1
@@ -457,10 +464,10 @@ func (s *Server) teamRemove(t *gameTeam, pl *Player, tip, selfTip string) {
 	s.trace("team: %s 离队 team=%d client=%d", pl.Name, t.id, pl.Conn1)
 }
 
-// teamQuit pl 离开队伍（退队 / 下线）：只剩一人（或只带着伙伴）队就没了；否则其余队员收
-// 「XX离开队伍」。selfTip 非空时 pl 收清队簇（退队 29351；下线发不出帧）。
+// teamQuit pl 离开队伍（退队 / 下线）：真人只剩 pl 一个（或只带着机器人和伙伴）队就没了；否则其余
+// 队员收「XX离开队伍」。selfTip 非空时 pl 收清队簇（退队 29351；下线发不出帧）。
 func (s *Server) teamQuit(t *gameTeam, pl *Player, selfTip string) {
-	typ, alone := t.teamType, len(t.members) == 1
+	typ, alone := t.teamType, t.humanBesides(pl) == nil
 	if alone {
 		s.teamDestroy(t, "")
 	} else {
@@ -649,12 +656,13 @@ func (s *Server) teamInviteCooldown(pl *Player, nowMS int64) [][]byte {
 
 // teamInvite C2S 445 [宽串 名字]：被邀请人收 m29 [16, 邀请人, 队ID] 弹窗（邀请人没队＝0），邀请人
 // 收冷却表（teamInviteCooldown）＋7314＋7911。队在被邀请人答应的那一拍才成（官服双开包
-// t=1958.5 / 1970.8）。江湖伙伴的名字不进这里（分去 companionInvite）。
+// t=1958.5 / 1970.8）。江湖伙伴的名字不进这里（分去 companionInvite）。被邀请人是 AI 玩家
+// 时没有弹窗可应：过完校验当场入队（在队里跟着队长，bot.go botLeader）。
 func (s *Server) teamInvite(pl *Player, values []entergen.CustomInboundValue) {
 	name := teamName(values)
 	target, tip := s.players.FindByName(name), ""
 	switch {
-	case target == nil || target.bot != nil || target.State != PlOnline || !target.haveRoleState:
+	case target == nil || target.State != PlOnline || !target.haveRoleState:
 		tip = "7910" // 玩家XX不存在或对方已下线或无法邀请其加入
 	case target == pl:
 		tip = "7356" // 不能邀请自已
@@ -669,6 +677,10 @@ func (s *Server) teamInvite(pl *Player, values []entergen.CustomInboundValue) {
 	}
 	if tip != "" {
 		s.teamTip(pl, 2, tip, entergen.CustomWideString(name))
+		return
+	}
+	if target.bot != nil {
+		s.teamAccept(pl, target)
 		return
 	}
 	if s.teamInvites == nil {
@@ -688,7 +700,7 @@ func (s *Server) teamInvite(pl *Player, values []entergen.CustomInboundValue) {
 }
 
 // teamAnswer C2S 101 [16, 宽串 邀请人, 0/1, d 队ID]（组队邀请的应答）：拒绝 → 邀请人收 7913；
-// 接受 → 邀请人没队就当场成队（两行都是 c3=1、c4=0），有队（得是队长、没满）就入队。
+// 接受 → teamAccept。
 func (s *Server) teamAnswer(pl *Player, v []entergen.CustomInboundValue) {
 	if len(v) < 4 || v[1].Int32 != teamRequestTeam {
 		kind := int32(-1)
@@ -711,6 +723,12 @@ func (s *Server) teamAnswer(pl *Player, v []entergen.CustomInboundValue) {
 		s.teamTip(from, 2, "7913", entergen.CustomWideString(pl.Name), entergen.CustomString(""))
 		return
 	}
+	s.teamAccept(from, pl)
+}
+
+// teamAccept 答应邀请的那一拍：邀请人没队就当场成队（两行都是 c3=1、c4=0），有队（得是
+// 队长、没满）就入队。
+func (s *Server) teamAccept(from, pl *Player) {
 	if from.team != nil && (from.team.captain != from || from.team.rows() >= teamMaxMembers) {
 		s.trace("team answer reject: 邀请人已不是队长或队已满 team=%d", from.team.id)
 		return
@@ -782,7 +800,7 @@ func (s *Server) handleTeamCommand(pl *Player, id int32, message entergen.Custom
 		if !s.teamCaptain(pl, id) {
 			return
 		}
-		if next := t.member(teamName(values)); next != nil && next != pl {
+		if next := t.member(teamName(values)); next != nil && next != pl && next.bot == nil {
 			s.teamSetCaptain(t, next)
 		}
 	case clientCustomTeamTypeSet, clientCustomTeamSetPickQual, clientCustomTeamSetPickMode,

@@ -889,4 +889,13 @@
       <Item item="growitem_27" amount="1"/><!-- 镇心理气丸 -->
     </Fixed>
   </Box>
+  <Box id="item_skipsp_001" note="单机引导包（新手奖励包）｜再战江湖跳过引导给的箱：描述只写「里面装着单机引导的奖励」没有清单，官服掉落表 drop_item_skipsp_001 不在客户端数据里；按「单机引导的奖励」＝完整引导线任务的物品奖励填（任务目录 Prize 1344 / 1348 / 1345 / 1346，官服完整引导-女抓包逐帧同值）。声望 700 与历练由 guide_skip 触发器直发（官服跳过簇同形），碎银官服跳过簇没发、箱里有没有无据，不落——要加就添一行 Special kind=money。闯荡江湖礼包一本身是箱，开出来见 box_cdjh_001">
+    <Fixed>
+      <Item item="book_qinggong_7_fc" amount="1"/><!-- 雁行功 -->
+      <Item item="zhenqi_item_005" amount="3"/><!-- 玉虚丹 -->
+      <Item item="additem_0020" amount="2"/><!-- 1w修为丹 -->
+      <Item item="additem_0011" amount="1"/><!-- 修为丹 -->
+      <Item item="box_cdjh_001" amount="1"/><!-- 闯荡江湖礼包一（箱中箱） -->
+    </Fixed>
+  </Box>
 </Overrides>

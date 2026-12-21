@@ -195,6 +195,9 @@ func (s *Server) botRetire(bot *Player) {
 		return
 	}
 	name, key := bot.Name, bot.Conn1
+	if bot.bot.duel != nil {
+		s.botDuelEnd(bot) // 机器人自己的切磋态经互见对端发，得赶在离场之前
+	}
 	bot.bot.retired = true
 	s.players.SetPlayerState(bot, PlOffline)
 	s.playerLeave(bot)

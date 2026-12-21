@@ -27,4 +27,5 @@
 	<Property ID="GuardLowHP" Value="0.5" desc="主进攻的分类只在血量不高于它时才架（推断）"/>
 	<Property ID="NameMaxRunes" Value="16" desc="AI 玩家名字的字数上限"/>
 	<Property ID="ReliveDelay" MS="30000" desc="机器人休克后自动起身的延迟（推断：真人起身的上行没有样本）"/>
+	<Property ID="DuelWindow" MS="300000" desc="一场切磋的时限（推断）"/>
 </Object>

@@ -64,8 +64,8 @@ package fssoloworld
 // 附加帧与锁定 buff、破架技能不能越过招架判定（引擎照常判招架，只是挂 debuff 踢出格挡态）、
 // 闪避判定帧 m24 7 的第二参（tjj07 五拍都是 1、2921.703 是 2 且攻方不得战意，单个样本没
 // 解释，一律按 1 ＋ FP+2）、命中时官服发两帧 HP（2921.338：28266→28272、3012.088：848→849，
-// 净掉血＝m24 17 的伤害，这里只发净值）、对端的 buff 槽（BufferInfo3–11 官服经 0x2D 可见，
-// 这里没镜像；CantBeSkillLocked 两位官服在 0x2D，这里按 0x10 转）、m24 17 的第四参（官服
+// 净掉血＝m24 17 的伤害，这里只发净值）、CantBeSkillLocked 两位（官服在 0x2D，这里按 0x10
+// 转；对端的 buff 槽已按 0x2D 镜像，peermirror.go）、m24 17 的第四参（官服
 // 600，这里 0）、m24 12 的旁观者形、攻方命中簇里的经脉提示
 // m1 [2,"8066"]（「战斗可以获得真气…」，经脉那一面的事，这里没发）。
 //
@@ -199,6 +199,7 @@ func playerDownSeq(pl *Player) int {
 //	保护中的目标   8551（帧形无样本；保护中切不了江湖，正常也到不了这一步——只有 gm pk 设的号）；
 //	江湖模式       放行；
 //	正当防卫       放行（attacker 的还击关系表里有 target、还在时效内）；
+//	切磋中         放行（机器人应战的切磋，botduel.go）；
 //	其余（和平）   8550 → 9084。
 //
 // 目标已休克不算打不了（官服：受理簇照发、没有命中帧）；重伤的人照常过门——重伤后再中
@@ -220,7 +221,8 @@ func (s *Server) pvpAttackTipsLocked(attacker *Player, st *combatState, target *
 	if rolestate.FreshManProtected(&target.roleState) {
 		return []string{pkTipProtected}
 	}
-	if entergen.PKModeOf(&attacker.roleState) == pkModeJianghu || justifiedLocked(st, target, combatNow()) {
+	if entergen.PKModeOf(&attacker.roleState) == pkModeJianghu || justifiedLocked(st, target, combatNow()) ||
+		duelling(attacker, target, combatNow()) {
 		return nil
 	}
 	return []string{pkTipPeace, pkTipNoTarget}

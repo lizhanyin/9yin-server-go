@@ -21,7 +21,7 @@
 // HPRatio / MPRatio / CurSkillID / LogicState / InParry，与上次镜像按线型字节 diff
 // （PropWire），变化的经 0x2D（ServerAllPropFrame，与本仓互见外观增量同一条
 // 通道）推给互见对端。编码与建档 / 自己帧同源：比值 Int32、LogicState 字节、
-// CurSkillID 串。
+// CurSkillID 串。例外是 buff 槽串（BufferInfoN）：出口按属性号反查名字、转成 0x2D。
 package fssoloworld
 
 import (
@@ -40,11 +40,13 @@ var botMirrorCustomIDs = map[int32]bool{
 }
 
 // botMirrorFrame 机器人出口（sendToClient 的机器人分支）。白名单内、关于
-// 机器人自己的战斗面转发给看得到它的玩家，其余丢弃。
+// 机器人自己的战斗面转发给看得到它的玩家；buff 槽串帧（0x10 BufferInfoN）与真人
+// 同口径转成 0x2D（peermirror.go peerBuffSlotFrame）；其余丢弃。
 func (s *Server) botMirrorFrame(bot *Player, frame []byte) {
-	if botMirrorForwards(bot, frame) {
-		s.presenceSend(bot, frame)
+	if !botMirrorForwards(bot, frame) {
+		frame = peerBuffSlotFrame(bot, frame)
 	}
+	s.presenceSend(bot, frame)
 }
 
 // botMirrorForwards 机器人出口转不转这一帧（botMirrorFrame 的判定）。帧汇下发时也按它对账

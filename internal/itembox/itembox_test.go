@@ -26,10 +26,11 @@ func repoTable(t *testing.T) *Table {
 // （12-07 让位给招式族 107 箱）；招式族定稿（tools/boxgen/overrides_skill.xml，12-07 按说明
 // 扩到全部开包族箱）＋1,069 箱 / 10,491 条＝ 8,799 箱 / 31,464 条，剔除 8 条箱子互含成环的
 // 条目后 8,793 箱 / 31,456 条；drops_mvp.json 里被箱类行引用到的 40 包 / 330 条；
-// 兜底阶梯 4 条）。
+// 兜底阶梯 4 条；12-21 单机引导包人工覆写（tools/boxgen/overrides.xml，描述没有清单）
+// ＋1 箱 / 5 条＝ 8,800 箱 / 31,469 条 → 8,794 箱 / 31,461 条）。
 func TestRepoTable(t *testing.T) {
 	table := repoTable(t)
-	if got, want := table.Size(), (Size{Boxes: 8793, Rewards: 31456, Specials: 8, Packages: 40, Entries: 330, FallbackLen: 4}); got != want {
+	if got, want := table.Size(), (Size{Boxes: 8794, Rewards: 31461, Specials: 8, Packages: 40, Entries: 330, FallbackLen: 4}); got != want {
 		t.Fatalf("仓内表规模异常: %+v", got)
 	}
 	if src := table.Source(); !strings.HasPrefix(src, "item_boxes:") || !strings.Contains(src, "item_boxes.xml") {
@@ -81,6 +82,17 @@ func TestRepoTable(t *testing.T) {
 	}
 	if got := table.Contents("box_sxfclb_fc_003"); len(got) != 4 || got[3] != (Reward{Item: "box_sxfclb_fc_004", Amount: 1}) {
 		t.Fatalf("不成环的嵌套链应保留: %+v", got)
+	}
+	// 单机引导包（再战江湖给的箱）：描述没有清单，人工覆写＝完整引导线任务的物品奖励，
+	// 末尾的闯荡江湖礼包一是箱中箱——它自己的对照另有一张（7 种，里面不再套箱）。
+	if got := table.Contents("item_skipsp_001"); len(got) != 5 ||
+		got[0] != (Reward{Item: "book_qinggong_7_fc", Amount: 1}) || got[1] != (Reward{Item: "zhenqi_item_005", Amount: 3}) ||
+		got[2] != (Reward{Item: "additem_0020", Amount: 2}) || got[3] != (Reward{Item: "additem_0011", Amount: 1}) ||
+		got[4] != (Reward{Item: "box_cdjh_001", Amount: 1}) {
+		t.Fatalf("单机引导包对照异常: %+v", got)
+	}
+	if inner := table.Contents("box_cdjh_001"); len(inner) != 7 {
+		t.Fatalf("闯荡江湖礼包一对照异常: %+v", inner)
 	}
 }
 

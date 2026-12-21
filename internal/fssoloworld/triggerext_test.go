@@ -4,14 +4,75 @@ package fssoloworld
 // 回传 / 重试语义、item give 的 deliver 三态、配置里 deliver 写错的拒收。
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/lizhanyin/9yin-server-go/internal/config"
 	"github.com/lizhanyin/9yin-server-go/internal/eventbus"
 )
+
+// guideEndGiftID 过完引导礼包的触发器号（trigger_default.xml 里缺省停用）。
+const guideEndGiftID = "guide_end_gift"
+
+// TestGuideEndGiftConfig 过完引导礼包的出厂配置（testdata/ini/event/trigger_default.xml）：
+// 缺省停用、每角色一次、挂引导办结且无条件（gm trigger fire 才补得发）、排在收尾影像
+// 前；数值是官服完整引导-女整条链的合计（#1931..#12525：碎银 47000、历练 62 点、
+// 江湖声望 700、物品 5 种 8 件）。
+func TestGuideEndGiftConfig(t *testing.T) {
+	doc, err := config.LoadTrigger(filepath.Join("..", "..", "testdata", triggerRelPath))
+	if err != nil {
+		t.Fatal(err)
+	}
+	index := func(id string) int {
+		return slices.IndexFunc(doc.Triggers, func(tr config.TriggerDef) bool { return tr.ID == id })
+	}
+	gift := index(guideEndGiftID)
+	if gift < 0 || gift >= index(guideEndTriggerID) {
+		t.Fatalf("guide_end_gift 应登记在 guide_end 之前：gift=%d end=%d", gift, index(guideEndTriggerID))
+	}
+	def := doc.Triggers[gift]
+	if def.Enabled || !def.Once || def.Source != "player:"+eventOnGuideFinish || len(def.Conditions) != 0 {
+		t.Fatalf("出厂形态不对（停用 / 每角色一次 / 挂引导办结 / 无条件）：enabled=%v once=%v source=%q cond=%d",
+			def.Enabled, def.Once, def.Source, len(def.Conditions))
+	}
+	var money, repute int32
+	grooves := map[int]int32{}
+	items := map[string]int32{}
+	for _, b := range def.Behaviors {
+		switch b.Kind + "." + b.Op {
+		case "common.add":
+			if b.Prop == "money" {
+				money += b.Value
+			}
+		case "livepoint.groove":
+			slot, _ := strconv.Atoi(b.Prop)
+			grooves[slot] += b.Value
+		case "repute.add":
+			if b.Prop == "repute_jianghu" {
+				repute += b.Value
+			}
+		case "item.give":
+			for _, it := range b.Items {
+				items[it.ID] += it.Num
+			}
+		}
+	}
+	if money != 47000 || repute != 700 {
+		t.Errorf("碎银 / 声望 = %d / %d, want 47000 / 700", money, repute)
+	}
+	if want := map[int]int32{1: 5000, 2: 5000, 3: 5000, 4: 15000, 5: 32000}; !maps.Equal(grooves, want) {
+		t.Errorf("历练各档 = %v, want %v", grooves, want)
+	}
+	if want := map[string]int32{"book_qinggong_7_fc": 1, "zhenqi_item_005": 3, "additem_0020": 2,
+		"additem_0011": 1, "box_cdjh_001": 1}; !maps.Equal(items, want) {
+		t.Errorf("物品 = %v, want %v", items, want)
+	}
+}
 
 // 预检没过（背包邮箱都满）→ 不置阶段、不切图、不发半截；腾出封位再点就办。
 func TestGuideSkipPrecheckRetry(t *testing.T) {

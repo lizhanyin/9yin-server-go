@@ -16,12 +16,25 @@ package fssoloworld
 // 入包走 npcshop 的同一条链（叠堆/新行/容量预检）；目录里没有的物品或背包
 // 放不下时那一件不发也不提示。官银（CapitalType2，prize_base[1]）入账并
 // 推余额帧；奖励串其余字段未建模，不发。
+//
+// 引导链任务的完成奖励可关（NINEYIN_GUIDE_TASK_PRIZE=off，guideTaskPrizeEnabled）：
+// 关掉后「过完引导给什么」由触发器 guide_end_gift 整包配。
 
 import (
+	"os"
+	"strings"
+
 	"github.com/lizhanyin/9yin-server-go/internal/entergen"
 	"github.com/lizhanyin/9yin-server-go/internal/rolestate"
 	"github.com/lizhanyin/9yin-server-go/internal/taskdata"
 )
+
+// guideTaskPrizeEnabled 引导链任务发不发官方完成奖励（NINEYIN_GUIDE_TASK_PRIZE=off
+// 关）：关掉后「过完引导给什么」全由触发器 guide_end_gift 配（数据根
+// ini/event/trigger_default.xml）。步骤奖励（教学道具）不受影响。
+func guideTaskPrizeEnabled() bool {
+	return strings.ToLower(strings.TrimSpace(os.Getenv("NINEYIN_GUIDE_TASK_PRIZE"))) != "off"
+}
 
 // npcTaskGrantItems 发放物品清单并追加提示帧。list＝整单再发一张 m1 [1,8,
 // "10012,…|"] 清单（官服完成奖励有、步骤奖励没有）。返回是否发出了东西。
@@ -112,7 +125,7 @@ func (s *Server) npcTaskStepReward(pl *Player, out *taskFrames, step taskdata.St
 // npcTaskCompleteReward 完成奖励（Prize 域奖励串）：物品 → 碎银 → 声望 →
 // 历练。调用方持 taskMu。
 func (s *Server) npcTaskCompleteReward(pl *Player, out *taskFrames, task taskdata.Task) {
-	if task.Prize == "" {
+	if task.Prize == "" || (task.IsGuide && !guideTaskPrizeEnabled()) {
 		return
 	}
 	what := "npc task: 完成奖励 " + taskdata.StripRichText(task.Title)

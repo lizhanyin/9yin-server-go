@@ -69,6 +69,35 @@ func TestTaskRewardOfficialSilver(t *testing.T) {
 	}
 }
 
+// TestGuideTaskPrizeSwitch NINEYIN_GUIDE_TASK_PRIZE=off：引导链任务不发官方完成奖励
+// （「过完引导给什么」改由触发器 guide_end_gift 整包配）；缺省与非引导任务照发。
+func TestGuideTaskPrizeSwitch(t *testing.T) {
+	t.Setenv("NINEYIN_GUIDE_TASK_PRIZE", "") // 先清掉，不受开发机环境影响
+	s, pl := newCustomTestServer(t)
+	guide := taskdata.Task{Title: "引导链", IsGuide: true, Prize: "1000,50"}
+	normal := taskdata.Task{Title: "寻常", Prize: "1000,50"}
+	give := func(task taskdata.Task) {
+		out := &taskFrames{}
+		s.npcTaskCompleteReward(pl, out, task)
+		s.sendTaskFrames(pl, out)
+	}
+	money, official := pl.roleState.Money, pl.roleState.OfficialSilver
+	give(guide)
+	if pl.roleState.Money != money+1000 || pl.roleState.OfficialSilver != official+50 {
+		t.Fatalf("缺省（开关未设）引导链任务的完成奖励应照发：money=%d（原 %d） official=%d（原 %d）",
+			pl.roleState.Money, money, pl.roleState.OfficialSilver, official)
+	}
+	t.Setenv("NINEYIN_GUIDE_TASK_PRIZE", "off")
+	give(guide)
+	if pl.roleState.Money != money+1000 || pl.roleState.OfficialSilver != official+50 {
+		t.Fatalf("关掉后引导链任务不该发完成奖励：money=%d official=%d", pl.roleState.Money, pl.roleState.OfficialSilver)
+	}
+	give(normal)
+	if pl.roleState.Money != money+2000 || pl.roleState.OfficialSilver != official+100 {
+		t.Fatalf("关掉后非引导任务应照发：money=%d official=%d", pl.roleState.Money, pl.roleState.OfficialSilver)
+	}
+}
+
 // mustCapIdx 属性名 → 索引（CapitalTypeN 表内名）。
 func mustCapIdx(t *testing.T, name string) uint16 {
 	t.Helper()

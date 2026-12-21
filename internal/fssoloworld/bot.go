@@ -122,7 +122,9 @@ type botState struct {
 	seq      int               // 轮换游标
 	target   uint64            // 当前 NPC 目标键（objectID | ownerID<<32）
 	mirror   map[string]string
-	retired  bool // 已下场（标记保留：在途定时器的帧仍要走机器人出口）
+	retired  bool      // 已下场（标记保留：在途定时器的帧仍要走机器人出口）
+	duel     *Player   // 切磋中的对手（nil＝没在切磋；botduel.go）
+	duelEnd  time.Time // 这场切磋到时限的时刻
 }
 
 // botBrain 行为树黑板：树内只经它碰世界。guarded / sat 是这一拍的姿态声明（架招 /
@@ -143,6 +145,9 @@ func (s *Server) botTick(bot *Player) {
 		return // 已下场：心跳就此停
 	}
 	s.after(botTickStep, func() { s.botTick(bot) })
+	if b.duel != nil {
+		s.botDuelSettle(bot) // 排在倒地早退之前：倒地正是切磋的收场条件之一
+	}
 	if playerDownState(bot) != 0 {
 		// 倒地（重伤 / 休克，pvp.go）：不走导航与行为树，只镜像属性（对端看得到倒地
 		// 态）；到点自动起身（hitPlayer 排的定时器）。
@@ -210,9 +215,14 @@ func botBuildTree(mode botMode) *behavior.Tree[*botBrain] {
 
 // ---- 条件叶 ----
 
-// botLeader 队长玩家（不在线 / 换场景＝无）。
+// botLeader 队长玩家（不在线 / 换场景＝无）。在队里的时候队长就是队伍的队长（队长恒为真人，
+// team.go humanBesides）；不在队里才是配置的 leader（生成者，或 gm bot follow 指定的）。
 func (br *botBrain) botLeader() *Player {
-	leader := br.s.playerByKey(br.b.leader)
+	key := br.b.leader
+	if t := br.bot.team; t != nil {
+		key = persistKey(t.captain.Conn1, t.captain.Conn2)
+	}
+	leader := br.s.playerByKey(key)
 	if leader == nil || leader.State != PlOnline {
 		return nil
 	}

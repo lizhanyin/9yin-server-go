@@ -191,6 +191,40 @@ func TestUseItemBoxFixedContents(t *testing.T) {
 	}
 }
 
+// 箱中箱：外箱开出的箱子是普通道具行，进包后照常再开（单机引导包 → 闯荡江湖礼包一）。
+// 内箱落包与外箱那格无关（外箱读完才扣），再开时按它实际落的行用。
+func TestUseItemBoxNestedBox(t *testing.T) {
+	boxProduct(t)
+	withBoxTable(t, `<ItemBoxes>
+	  <Box id="box_fixed"><Item id="box_both" amount="1"/><Item id="gift_a" amount="1"/></Box>
+	  <Box id="box_both"><Item id="gift_b" amount="2"/></Box>
+	</ItemBoxes>`)
+	f := newItemUseFixture(t)
+	st := &f.pl.roleState
+	seedBag(st, "box_fixed", 0)
+	f.s.dispatchCustom(f.pl, useMsg(2, 3, 1))
+	f.finish(t)
+	f.take()
+	if got := amounts(st); len(got) != 2 || got["box_both"] != 1 || got["gift_a"] != 1 {
+		t.Fatalf("外箱开后背包异常（应剩内箱 ×1 与物品甲 ×1）: %v", got)
+	}
+	slot := 0
+	for _, row := range st.BagItems {
+		if row.ConfigID == "box_both" {
+			slot = row.Slot
+		}
+	}
+	if slot == 0 {
+		t.Fatalf("内箱不在背包里: %+v", st.BagItems)
+	}
+	f.s.dispatchCustom(f.pl, useMsg(2, int32(slot), 1))
+	f.finish(t)
+	f.take()
+	if got := amounts(st); len(got) != 2 || got["gift_a"] != 1 || got["gift_b"] != 2 {
+		t.Fatalf("内箱开后背包异常（应剩物品甲 ×1 与物品乙 ×2）: %v", got)
+	}
+}
+
 // 箱内容对照优先于 DropID：有对照就按对照发，不碰权重包。
 func TestUseItemBoxContentsBeatsDropPack(t *testing.T) {
 	boxProduct(t)
@@ -580,6 +614,25 @@ func TestUseItemBoxRealCatalog(t *testing.T) {
 	st.Sex = 0
 	if got := open("box_20160603_txlh_fc_001"); got["size_01"] != 4 || len(got) != 1 {
 		t.Fatalf("体型丹药礼盒（女）应发 size_01×4: %v", got)
+	}
+	// 新手引导的两只箱（箱中箱）：单机引导包 → 引导线的物品奖励 ＋ 闯荡江湖礼包一；
+	// 闯荡江湖礼包一 → 自己那张对照的 7 种。按真实对照表逐件核（单机引导包此前没有
+	// 对照，走了缺包兜底的随机药品）。
+	for _, configID := range []string{"item_skipsp_001", "box_cdjh_001"} {
+		contents := table.Contents(configID)
+		if len(contents) == 0 {
+			t.Fatalf("%s 在仓内表里没有对照（开包会走缺包兜底）", configID)
+		}
+		got := open(configID)
+		for _, reward := range contents {
+			if got[reward.Item] != reward.Amount {
+				t.Fatalf("%s 对照 %s×%d 未照发: %v", configID, reward.Item, reward.Amount, got)
+			}
+			delete(got, reward.Item)
+		}
+		if len(got) != 0 {
+			t.Fatalf("%s 多发: %v", configID, got)
+		}
 	}
 }
 

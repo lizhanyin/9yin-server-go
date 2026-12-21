@@ -22,6 +22,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/lizhanyin/9yin-server-go/internal/clientdata"
 	"github.com/lizhanyin/9yin-server-go/internal/entergen"
 	"github.com/lizhanyin/9yin-server-go/internal/mpq/res"
 	"github.com/lizhanyin/9yin-server-go/internal/script"
@@ -911,7 +912,7 @@ func TestPvpRatioChangeFrames(t *testing.T) {
 
 // TestMirrorSelfFrame 本人镜像的白名单：主体是自己、单属性、属性号在公开状态位里的 0x10；
 // 消息号在白名单里且主体是自己的自定义帧。Dead / CantAttack 官服走 0x2D（vitalsProps），
-// 不按 0x10 再转一份。
+// 不按 0x10 再转一份；BufferInfoN 同理——转 0x2D（TestBuffSlotMirrorToPeers）。
 func TestMirrorSelfFrame(t *testing.T) {
 	f := newPvpFixture(t)
 	prop := func(name string, value entergen.PropertyValue) []byte {
@@ -966,6 +967,51 @@ func TestMirrorSelfFrame(t *testing.T) {
 	} {
 		if mirrorSelfFrame(f.a, frame) {
 			t.Errorf("%s 不该镜像", name)
+		}
+	}
+}
+
+// TestBuffSlotMirrorToPeers 本人 buff 槽串帧（0x10 BufferInfoN）对端按官服形制收 0x2D：单属性帧、
+// 多属性帧里夹的槽串（换书）都转；m169 与别的属性帧不转，截断帧不转。
+func TestBuffSlotMirrorToPeers(t *testing.T) {
+	f := newPvpFixture(t)
+	prop := func(props ...entergen.IndexedProperty) []byte {
+		frame, err := entergen.ObjectPropertyFrame(pvpIDB.objectID, pvpIDB.ownerID, 0, props)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return frame
+	}
+	text := "512,E000202,2002,1,T,0"
+	slot := entergen.NamedProperty("BufferInfo3", entergen.StringValue(text))
+	f.s.sendToClient(f.b, prop(slot))
+	pvpCheck(t, "a", f.take(f.a), "allprop(b:BufferInfo3="+text+")")
+	pvpCheck(t, "c", f.take(f.c), "allprop(b:BufferInfo3="+text+")")
+	pvpCheck(t, "b", f.take(f.b), "b:BufferInfo3="+text) // 本人照旧收 0x10 原帧
+
+	// 换书帧的形：槽串排在别的属性后面，每种定长线型各放一个——都要跳得过（f64 不在
+	// 按名面里，手拼下标）。
+	f64, _ := clientdata.PlayerPropertyAny("LastLoginDate")
+	f.s.sendToClient(f.b, prop(entergen.NamedProperty("CurNeiGong", entergen.StringValue("x")),
+		entergen.NamedProperty("CantAttack", entergen.ByteValue(1)), entergen.NamedProperty("VisualPlayers", entergen.WordValue(3)),
+		entergen.NamedProperty("CapitalType1", entergen.Int64Value(9)), entergen.NamedProperty("AIMagicParryAdd", entergen.Float32Value(1.5)),
+		entergen.IndexedProperty{Index: f64.Index, Name: f64.Name, Value: entergen.Float64Value(2.5)},
+		entergen.NamedProperty("LastObject", entergen.ObjectValue(1, 2)), entergen.NamedProperty("CurNeiGongWuXing", entergen.Int32Value(1)),
+		entergen.NamedProperty("BufferInfo4", entergen.StringValue(""))))
+	pvpCheck(t, "a", f.take(f.a), "allprop(b:BufferInfo4=)")
+	pvpCheck(t, "c", f.take(f.c), "allprop(b:BufferInfo4=)")
+
+	m169, err := entergen.CustomMessageFrame(169, entergen.CustomInt(0), entergen.CustomString("x"),
+		entergen.CustomObject(pvpIDB.objectID, pvpIDB.ownerID))
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.s.sendToClient(f.b, m169)
+	f.s.sendToClient(f.b, prop(entergen.NamedProperty("CurSkillID", entergen.StringValue("x"))))
+	f.s.sendToClient(f.b, prop(slot)[:20])
+	for _, pl := range []*Player{f.a, f.c} {
+		if got := f.joined(pl); got != "" {
+			t.Errorf("m169 / 非槽串帧 / 截断帧不该转给对端：%s", got)
 		}
 	}
 }
