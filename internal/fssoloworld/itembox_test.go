@@ -615,6 +615,37 @@ func TestUseItemBoxRealCatalog(t *testing.T) {
 	if got := open("box_20160603_txlh_fc_001"); got["size_01"] != 4 || len(got) != 1 {
 		t.Fatalf("体型丹药礼盒（女）应发 size_01×4: %v", got)
 	}
+	// 门派武技包（条件开包脚本 item/box/box_20220401_mpwjb_fc_001.lua，按 School 分支；官服实开
+	// 定版：唐门 8 本＝金蛇刺武技书 3＋阎王帖武技书 5，资料\初始账号登陆-任务-入门.pcapng 1518.234）。
+	st.School.School = "school_tangmen"
+	if got := open("box_20220401_mpwjb_fc_001"); len(got) != 8 || got["book_wj_combo_CS_tm_jsc03_power"] != 1 || got["book_wj_combo_CS_tm_ywt07_power"] != 1 {
+		t.Fatalf("门派武技包（唐门）应发 8 本武技书: %v", got)
+	}
+	// 其余七门是按同一口径推的：每门都开得出来、本数对（物品号错一个整箱就发不出、箱不扣）。
+	for school, n := range map[string]int{"school_shaolin": 6, "school_wudang": 6, "school_emei": 6, "school_gaibang": 6,
+		"school_junzitang": 7, "school_jinyiwei": 3, "school_jilegu": 5} {
+		st.School.School = school
+		got := open("box_20220401_mpwjb_fc_001")
+		if len(got) != n {
+			t.Fatalf("门派武技包（%s）应发 %d 本武技书: %v", school, n, got)
+		}
+		for id := range got {
+			if !strings.HasSuffix(id, "_power") {
+				t.Fatalf("门派武技包（%s）发出了非武技书 %s: %v", school, id, got)
+			}
+		}
+	}
+	// 无门派不开（描述「需要加入宗派后方可使用」）：不读条、不扣件、不发东西。
+	st.School.School = ""
+	st.BagItems = []rolestate.BagItem{{Slot: 3, ConfigID: "box_20220401_mpwjb_fc_001", ItemType: 2102, ViewID: 1, Amount: 1, MaxAmount: 1, Seq: 1}}
+	f.s.dispatchCustom(f.pl, useMsg(2, 3, 1))
+	if f.busy() {
+		t.Fatal("无门派开门派武技包不该读条")
+	}
+	if got := amounts(st); len(got) != 1 || got["box_20220401_mpwjb_fc_001"] != 1 {
+		t.Fatalf("无门派开门派武技包应原样留着: %v", got)
+	}
+	f.take()
 	// 按真实对照表逐件核：新手引导的两只箱（箱中箱：单机引导包 → 引导线的物品奖励 ＋
 	// 闯荡江湖礼包一；闯荡江湖礼包一 → 自己那张对照的 7 种；单机引导包此前没有对照，
 	// 走了缺包兜底的随机药品）；官服实开定版的三只（大侠成长礼包一 / 登陆大礼包 /

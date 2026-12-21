@@ -922,4 +922,97 @@
       <Item item="backtown_tool" amount="50"/><!-- 回城卷（描述写「行脚令」） -->
     </Fixed>
   </Box>
+  <!-- 门派武技包：按门派分支走条件开包脚本（lua/item/box/box_20220401_mpwjb_fc_001.lua），
+       不进固定清单。口径见 note；唐门一支与官服实开 8 本逐本、逐序一致。 -->
+  <Box id="box_20220401_mpwjb_fc_001" note="【门派武技包】｜按门派分支（描述：打开可按照自身门派获得门派武技书，需要加入宗派后方可使用）。每门＝两段的武技书：①战斗引导教的那套武学（Prize 1140–1147「演武引导」、1652–1693「防御教学 / 破防教学」的 tibook 链）②镇派武学（书页图标在 zhenpai 目录的那套）。武技书＝物品表 book_wj_combo_CS_门派_套路招N_power 全部，各段按招式号升序、①在前。官服样本只有唐门（1518.234 开箱 8 本＝金蛇刺 3＋阎王帖 5），逐本、逐序一致。没凭据的三处：少林 / 武当 / 丐帮的镇派版（slzp / wdzp / gbzp）与古谱版（sl / wd / gb）各有一套武技书，这里给镇派版；锦衣卫引导教的追魂爪没有武技书，只剩镇派的血杀刀法 3 本；新门派（天山 / 明教 / 昆仑…）没有支，不开。">
+    <Rule on="school">
+      <Branch label="少林"><!-- 引导：太祖长拳；镇派：捻花功 -->
+        <When prop="School" eq="school_shaolin"/>
+        <Grants>
+          <Item item="book_wj_combo_CS_sl_djgq02_power" amount="1"/>
+          <Item item="book_wj_combo_CS_sl_djgq03_power" amount="1"/>
+          <Item item="book_wj_combo_CS_sl_djgq04_power" amount="1"/>
+          <Item item="book_wj_combo_CS_slzp_lzs03_power" amount="1"/>
+          <Item item="book_wj_combo_CS_slzp_lzs05_power" amount="1"/>
+          <Item item="book_wj_combo_CS_slzp_lzs06_power" amount="1"/>
+        </Grants>
+      </Branch>
+      <Branch label="武当"><!-- 引导：清风剑法；镇派：太极拳 -->
+        <When prop="School" eq="school_wudang"/>
+        <Grants>
+          <Item item="book_wj_combo_CS_wd_qfjf02_power" amount="1"/>
+          <Item item="book_wj_combo_CS_wd_qfjf04_power" amount="1"/>
+          <Item item="book_wj_combo_CS_wd_qfjf06_power" amount="1"/>
+          <Item item="book_wj_combo_CS_wdzp_tjq02_power" amount="1"/>
+          <Item item="book_wj_combo_CS_wdzp_tjq06_power" amount="1"/>
+          <Item item="book_wj_combo_CS_wdzp_tjq08_power" amount="1"/>
+        </Grants>
+      </Branch>
+      <Branch label="峨眉"><!-- 引导：云霞刺；镇派：谪仙剑法 -->
+        <When prop="School" eq="school_emei"/>
+        <Grants>
+          <Item item="book_wj_combo_CS_em_yxc02_power" amount="1"/>
+          <Item item="book_wj_combo_CS_em_yxc03_power" amount="1"/>
+          <Item item="book_wj_combo_CS_em_yxc06_power" amount="1"/>
+          <Item item="book_wj_combo_CS_em_ynjf01_power" amount="1"/>
+          <Item item="book_wj_combo_CS_em_ynjf04_power" amount="1"/>
+          <Item item="book_wj_combo_CS_em_ynjf07_power" amount="1"/>
+        </Grants>
+      </Branch>
+      <Branch label="丐帮"><!-- 引导：莲花掌；镇派：打狗八绝 -->
+        <When prop="School" eq="school_gaibang"/>
+        <Grants>
+          <Item item="book_wj_combo_CS_gb_lhz03_power" amount="1"/>
+          <Item item="book_wj_combo_CS_gb_lhz07_power" amount="1"/>
+          <Item item="book_wj_combo_CS_gb_lhz08_power" amount="1"/>
+          <Item item="book_wj_combo_CS_gbzp_dgbf02_power" amount="1"/>
+          <Item item="book_wj_combo_CS_gbzp_dgbf07_power" amount="1"/>
+          <Item item="book_wj_combo_CS_gbzp_dgbf08_power" amount="1"/>
+        </Grants>
+      </Branch>
+      <Branch label="唐门"><!-- 引导：金蛇刺；镇派：阎王帖（官服实开 8 本） -->
+        <When prop="School" eq="school_tangmen"/>
+        <Grants>
+          <Item item="book_wj_combo_CS_tm_jsc03_power" amount="1"/>
+          <Item item="book_wj_combo_CS_tm_jsc04_power" amount="1"/>
+          <Item item="book_wj_combo_CS_tm_jsc06_power" amount="1"/>
+          <Item item="book_wj_combo_CS_tm_ywt03_power" amount="1"/>
+          <Item item="book_wj_combo_CS_tm_ywt04_power" amount="1"/>
+          <Item item="book_wj_combo_CS_tm_ywt05_power" amount="1"/>
+          <Item item="book_wj_combo_CS_tm_ywt06_power" amount="1"/>
+          <Item item="book_wj_combo_CS_tm_ywt07_power" amount="1"/>
+        </Grants>
+      </Branch>
+      <Branch label="君子堂"><!-- 引导：落英飞花剑；镇派：洞天箫法 -->
+        <When prop="School" eq="school_junzitang"/>
+        <Grants>
+          <Item item="book_wj_combo_CS_jz_lyfh04_power" amount="1"/>
+          <Item item="book_wj_combo_CS_jz_lyfh05_power" amount="1"/>
+          <Item item="book_wj_combo_CS_jz_lyfh07_power" amount="1"/>
+          <Item item="book_wj_combo_CS_jz_yxjf03_power" amount="1"/>
+          <Item item="book_wj_combo_CS_jz_yxjf04_power" amount="1"/>
+          <Item item="book_wj_combo_CS_jz_yxjf06_power" amount="1"/>
+          <Item item="book_wj_combo_CS_jz_yxjf07_power" amount="1"/>
+        </Grants>
+      </Branch>
+      <Branch label="锦衣卫"><!-- 引导：追魂爪（没有武技书）；镇派：血杀刀法 -->
+        <When prop="School" eq="school_jinyiwei"/>
+        <Grants>
+          <Item item="book_wj_combo_CS_jy_xsd02_power" amount="1"/>
+          <Item item="book_wj_combo_CS_jy_xsd03_power" amount="1"/>
+          <Item item="book_wj_combo_CS_jy_xsd07_power" amount="1"/>
+        </Grants>
+      </Branch>
+      <Branch label="极乐谷"><!-- 引导：追风刀；镇派：追命十三剑 -->
+        <When prop="School" eq="school_jilegu"/>
+        <Grants>
+          <Item item="book_wj_combo_CS_jl_zfd01_power" amount="1"/>
+          <Item item="book_wj_combo_CS_jl_zfd02_power" amount="1"/>
+          <Item item="book_wj_combo_CS_jl_dmssj01_power" amount="1"/>
+          <Item item="book_wj_combo_CS_jl_dmssj07_power" amount="1"/>
+          <Item item="book_wj_combo_CS_jl_dmssj09_power" amount="1"/>
+        </Grants>
+      </Branch>
+    </Rule>
+  </Box>
 </Overrides>

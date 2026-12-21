@@ -153,6 +153,7 @@ type itemUsePlan struct {
 	grants     []itembox.Grant          // 开包直接落账的行（特殊行；Box 族礼盒 / 补偿包，itembox.go）
 	boxRows    []itembox.Grant          // 两段式开箱的道具行（出到掉落箱视图、逐格拾取；itemboxopen.go）
 	reopen     bool                     // 半开的礼盒重开：只列剩行，不算一次使用（不记用物步进度）
+	wuji       string                   // 武技书的招式键（wj_combo_<招式>_power，m1 wj04 的参数；itemwuji.go）；空＝不是
 	deny       string                   // 门槛不过时的文案键（官服 m1[1, Desc]；空＝零应答）
 	// deny 文案键后面的参数（带穴位名 / 重数的提示）
 	denyArgs []entergen.CustomValue
@@ -914,6 +915,10 @@ func (s *Server) applyItemUse(pl *Player, item rolestate.BagItem, def *itemdata.
 			b.add(hint.frame())
 			s.trace("npc task hint: 学会 %s 提示 %s（%s）client=%d", skill.ConfigID, hint.helper, hint.param, pl.Conn1)
 		}
+	}
+	if plan.wuji != "" && len(st.Skills) > 0 && st.Skills[len(st.Skills)-1].ConfigID == plan.learn[0].ConfigID {
+		// 武技书：技能行落了才记武技（行帧编码失败时上面 continue 掉了，不算学会；itemwuji.go）。
+		s.applyWuJiBookLearned(pl, plan.learn[0].ConfigID, plan.wuji, b)
 	}
 	for _, raise := range plan.skillTicks {
 		// 已学招式抬修炼上限（页 / 篇）：只推 MaxLevel 行级增量，层数不动，无学会通知。

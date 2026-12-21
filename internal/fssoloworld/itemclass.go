@@ -85,6 +85,7 @@ var itemUsePlannerClasses = []struct {
 	optional bool
 }{
 	{"LearnBook", planLearnBookItems, false}, // SkillBook / SkillPage / SkillScroll：学会目标
+	{"WuJiItem", planWuJiBookUse, true},      // 武技书：学会招式的武技变体（itemwuji.go）
 	{"CapitalItem", planCapitalItems, false}, // 钱袋：碎银入账
 	{"BagExpand", planBagExpandItems, false}, // Bag：背包扩容
 	{"Box", planBoxItems, false},             // BoxItem / CompensateItem：开包发物（itembox 配置；itembox.go）
