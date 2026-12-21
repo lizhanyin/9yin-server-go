@@ -520,8 +520,9 @@ func (s *Server) moveInsideBag(pl *Player, srcView, srcSlot, dstView, dstSlot in
 	}
 	item := st.BagItems[index]
 	// 可堆叠物同 configID 同页目标格 → 纯叠堆（并入后不得超堆叠上限——超限按
-	// 普通挪格走）。逐件成行的装备 / 宝物不叠（见 stackOrAddBagItem）。
-	if dstSlot != 0 && s.bagRowStackable(item.ConfigID, item.EquipType) {
+	// 普通挪格走）。逐件成行的装备 / 宝物不叠（见 stackOrAddBagItem）；半开的礼盒不叠
+	//（剩行记在行上，并进别的行就丢了；itemboxopen.go）。
+	if dstSlot != 0 && len(item.BoxRows) == 0 && s.bagRowStackable(item.ConfigID, item.EquipType) {
 		for i := range st.BagItems {
 			if i == index {
 				continue

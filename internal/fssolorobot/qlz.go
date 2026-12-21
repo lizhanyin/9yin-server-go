@@ -79,6 +79,25 @@ func qlzSizeCompressed(src []byte) (int, error) {
 	return int(src[1]), nil
 }
 
+// Unwrap47 解 mode-0x47 QuickLZ 包装帧（0x28/0x29/0x2A/0x2C/0x2E 族：[op][qlz 流]，
+// 流的 flags 字节＝0x47——bit0 压缩、bit1 9 字节头，其余位解压器不看），
+// 返回明文体；非该包装或解压失败返回 nil。明文体上限 1 MiB（抓包里没有更大的）。
+func Unwrap47(frame []byte) []byte {
+	if len(frame) < 10 || frame[1] != 0x47 {
+		return nil
+	}
+	d, err := QLZSizeDecompressed(frame[1:])
+	if err != nil || d < 0 || d > 1<<20 {
+		return nil
+	}
+	body := make([]byte, d)
+	n, err := QLZDecompress(frame[1:], body)
+	if err != nil || n != d {
+		return nil
+	}
+	return body
+}
+
 func leU32(b []byte) uint32 {
 	return uint32(b[0]) | uint32(b[1])<<8 | uint32(b[2])<<16 | uint32(b[3])<<24
 }

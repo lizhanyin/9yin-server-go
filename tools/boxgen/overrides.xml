@@ -898,4 +898,28 @@
       <Item item="box_cdjh_001" amount="1"/><!-- 闯荡江湖礼包一（箱中箱） -->
     </Fixed>
   </Box>
+  <Box id="box_sxlb_001" note="大侠成长礼包一｜官服实开定版（资料\初始账号登陆-任务-入门.pcapng 8032 线 1175.130 掉落箱视图 2 行）：描述「沉甸甸的礼盒，内含宝物」没有清单，原是分布兜底的估值；行序＝官服视图行序">
+    <Fixed>
+      <Item item="additem_0011" amount="1"/><!-- 修为丹 -->
+      <Item item="itm_neixiu_08" amount="2"/><!-- 内修丹200%(60分钟) -->
+    </Fixed>
+  </Box>
+  <Box id="box_wnhd_dllb01" note="登陆大礼包｜官服实开定版（同包 1179.481 掉落箱视图 4 行）：描述「精美的礼包，看起来很精致，打开看看」没有清单，原是分布兜底的估值；行序＝官服视图行序。钱袋是箱里的一行道具、拾取进背包，不是 Special">
+    <Fixed>
+      <Item item="zhenqi_activity_002" amount="5"/><!-- 紫宸丹 -->
+      <Item item="fixitem_002" amount="50"/><!-- 修补道具 -->
+      <Item item="caiyao20002" amount="50"/><!-- 馒头 -->
+      <Item item="bind_money_5_fc" amount="1"/><!-- 发放钱袋500 -->
+    </Fixed>
+  </Box>
+  <Box id="box_guj_20200808_001" note="【庆典迎新礼包】｜官服实开定版（同包 1312.840 开箱掉落箱视图 10 行，与描述一字不差；1394.384 重开只列没拾的行 3/4/9、格号不变）：描述里的马哨（绝地）／玉匣子（活动）／优质物品包（活动）／优质收藏箱（活动）／优质物件盒（活动）自动还原只认出了行脚令，这里补全；行序＝官服视图行序（同物各一行）。马哨官服也进背包（1396.061 拾格 9 → 0x19(80) + 背包格 13，行帧是 0x2A 压缩行），本服背包右键走新坐骑激活流程（mount.go）">
+    <Fixed>
+      <Item item="SC_EQUIPBAG_005_fc30" amount="2"/><!-- 玉匣子（30天）＝装备背包格 -->
+      <Item item="SC_ITEMBAG_005_fc30" amount="2"/><!-- 优质物品包（30天）＝道具背包格 -->
+      <Item item="SC_STUFFBAG_005_fc30" amount="2"/><!-- 优质收藏箱（30天）＝材料背包格 -->
+      <Item item="SC_TASKBAG_005_fc30" amount="2"/><!-- 优质物件盒（30天）＝任务背包格 -->
+      <Item item="MOUNT_6_009_hd" amount="1"/><!-- 绝地（7天）马哨 -->
+      <Item item="backtown_tool" amount="50"/><!-- 回城卷（描述写「行脚令」） -->
+    </Fixed>
+  </Box>
 </Overrides>

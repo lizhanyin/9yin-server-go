@@ -37,7 +37,7 @@ REPO = os.path.dirname(os.path.dirname(HERE))
 REPORT = os.path.join(REPO, "testdata", "ini", "drop", "boxgen_report.tsv")
 CONTENTS = os.path.join(REPO, "testdata", "ini", "drop", "box_contents.xml")
 OUTPUT = os.path.join(HERE, "overrides_distribution.xml")
-HUMAN = os.path.join(HERE, "overrides.xml")
+HUMAN = os.path.join(HERE, "overrides.xml")  # 人工覆写表：里面定版的箱这里不填（与 SKILL 同样让位）
 SKILL = os.path.join(HERE, "overrides_skill.xml")  # 招式族定稿（skill_pack_fill.py）：它接管的箱这里不填
 
 # 开包族 script——GCBoxItem/ChoiceBoxItem/TreasureChest/FurnitureBox 走别的界面链路，
@@ -179,9 +179,10 @@ def collect(named, status, contents, own, claimed=frozenset()):
     全量重建后它们在报告里也是 fixed/override，算样本就是自己学自己）。
     待填＝开包族、报告未解析、box_contents 无清单（own 不算「已有」——拼接后重跑
     否则会把自己的产物全判成已配置、把输出清空）、非域专属。
-    claimed＝招式族定稿（skill_pack_fill.py）接管了的箱（小写箱号）：说明写明「某门武学
-    第 N 层 / N 篇一套」的礼包按说明给书页，分布兜底让位——箱名不带招式域关键字的
-    （15年88版本礼包（断情七绝1-3））会被两边同时看上，拼接进 box_contents 之前就得互斥。
+    claimed＝招式族定稿（skill_pack_fill.py）/ 人工覆写表（overrides.xml）接管了的箱（小写箱号）：
+    说明写明「某门武学第 N 层 / N 篇一套」的礼包按说明给书页，分布兜底让位——箱名不带招式域
+    关键字的（15年88版本礼包（断情七绝1-3））会被两边同时看上，拼接进 box_contents 之前就得互斥；
+    人工表里定版的箱（官服实开对出来的）同样让位，不与人工表重叠。
     """
     contents_low = {k.lower() for k in contents}
     samples, todo, skipped = [], [], []
@@ -348,7 +349,7 @@ def main():
     status = load_status()
     contents = load_contents()
     own = load_box_ids(args.out)
-    samples, todo, skipped = collect(named, status, contents, own, load_box_ids(SKILL))
+    samples, todo, skipped = collect(named, status, contents, own, load_box_ids(SKILL) | load_box_ids(HUMAN))
 
     rowcount, cats = analyse(samples)
     order = [c for c in cats if c != "特殊-碎银"]

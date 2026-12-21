@@ -85,7 +85,8 @@ func (s *Server) handleArrangeItem(pl *Player, message entergen.CustomInbound) {
 		return order
 	}
 	stackable := func(item rolestate.BagItem) bool {
-		return s.bagRowStackable(item.ConfigID, item.EquipType) // 可堆叠暗器也并（ammostack.go）
+		// 半开的礼盒不并堆：剩行记在行上，并进别的行就丢了（itemboxopen.go）。
+		return len(item.BoxRows) == 0 && s.bagRowStackable(item.ConfigID, item.EquipType) // 可堆叠暗器也并（ammostack.go）
 	}
 
 	var frames [][]byte

@@ -815,7 +815,7 @@ func TestCardHairBoxPaths(t *testing.T) {
 	}
 	loot := s.newItemBoxSession(pl, box, 1, plan.boxRows)
 	cardCapture(t, pl, func() {
-		s.itemBoxOpenFrames(loot)
+		s.itemBoxOpenFrames(pl, loot)
 		s.attachItemBox(pl, loot)
 	})
 	if pl.openLoot != loot || len(loot.slots) != 1 {
@@ -829,24 +829,33 @@ func TestCardHairBoxPaths(t *testing.T) {
 		t.Fatalf("拾空后：卡牌道具 %d 件、箱 %d 件、箱应撤（openLoot=%p）", bagAmountOf(st, cardHairCard44), bagAmountOf(st, "box_test_044b"), pl.openLoot)
 	}
 
-	// 关箱结算：没拾的行直接入包，礼盒号照带。
+	// 关箱留箱、重开再拾：箱子不扣、没拾的行记回箱子行；重开只列剩行，拾取时礼盒号照带
+	//（礼盒写 2 张、只有一张可点名的，用配套头饰补）。
 	st.BagItems = nil
 	box = seedBox("box_test_045x", 3)
-	def, ok = s.itemCatalogOf().Definition("box_test_045x")
-	if !ok {
-		t.Fatal("物品目录里应有 box_test_045x")
-	}
 	loot = s.newItemBoxSession(pl, box, 1, []itembox.Grant{{Item: cardHairCard45, Amount: 1}})
 	cardCapture(t, pl, func() {
-		s.itemBoxOpenFrames(loot)
+		s.itemBoxOpenFrames(pl, loot)
 		s.attachItemBox(pl, loot)
 		s.closeItemBox(pl, false)
 	})
+	if got := bps("Tab_b_head_045n", "Tab_b_head_045t"); got != "" || bagAmountOf(st, "box_test_045x") != 1 || pl.openLoot != nil {
+		t.Fatalf("关箱后箱不该扣、不该发图纸（图纸=%s）、箱应撤（openLoot=%p）", got, pl.openLoot)
+	}
+	if box = st.BagItems[bagRowBySeq(st, 3)]; len(box.BoxRows) != 1 || box.BoxRows[0].ConfigID != cardHairCard45 {
+		t.Fatalf("没拾的卡牌道具应记回箱子行: %+v", box.BoxRows)
+	}
+	loot = s.newItemBoxSession(pl, box, 1, nil) // 重开：行从箱子行上取
+	cardCapture(t, pl, func() {
+		s.itemBoxOpenFrames(pl, loot)
+		s.attachItemBox(pl, loot)
+		s.pickItemBox(pl, loot, 1)
+	})
 	if got := bps("Tab_b_head_045n", "Tab_b_head_045t"); got != "Tab_b_head_045n×1,Tab_b_head_045t×1" {
-		t.Fatalf("关箱结算（礼盒写 2 张、只有一张可点名的，用配套头饰补）图纸=%s", got)
+		t.Fatalf("重开拾取（礼盒写 2 张、只有一张可点名的，用配套头饰补）图纸=%s", got)
 	}
 	if bagAmountOf(st, "box_test_045x") != 0 || pl.openLoot != nil {
-		t.Fatalf("关箱后箱应扣、应撤：箱 %d 件 openLoot=%p", bagAmountOf(st, "box_test_045x"), pl.openLoot)
+		t.Fatalf("拾空后箱应扣、应撤：箱 %d 件 openLoot=%p", bagAmountOf(st, "box_test_045x"), pl.openLoot)
 	}
 
 	// 不走礼盒的入包照旧整单。

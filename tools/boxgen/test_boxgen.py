@@ -1042,8 +1042,11 @@ class RepoDataTest(TmpDirTest):
         # 6,933 箱 / 18,307 条（描述还原）＋ 2026-12-05 网搜公告定稿 11 箱 / 55 条
         # （47 道具行＋8 特殊行，overrides.xml 人工覆写）＋分布兜底 786 箱 / 2,611 条
         # （overrides_distribution.xml 生成；2026-12-07 让位给招式族 107 箱）＋招式族定稿 1,069 箱 /
-        # 10,491 条（overrides_skill.xml 生成；12-07 按说明扩到全部开包族箱）。
-        self.assertEqual((len(contents), sum(len(v) for v in contents.values())), (8799, 31464))
+        # 10,491 条（overrides_skill.xml 生成；12-07 按说明扩到全部开包族箱）＝ 8,799 箱 / 31,464 条；
+        # 12-21 单机引导包人工覆写 ＋1 箱 / 5 条；三只箱按官服实开定版转人工覆写（大侠成长礼包一 /
+        # 登陆大礼包从分布兜底让出 2 箱 12 条 → 2 箱 6 条；【庆典迎新礼包】描述还原 1 条 → 6 条）
+        # ＝ 8,800 箱 / 31,468 条。
+        self.assertEqual((len(contents), sum(len(v) for v in contents.values())), (8800, 31468))
         # 施毒石礼包「右键点击打开，可以获得20个施毒石」
         self.assertEqual(contents["9ygc_huodong_001"], [{"item": "ronghe_50003", "min": 20, "max": 20}])
         # 网搜定稿样例：清明礼包（32440）＝道具三行＋名俊 30 天＋修为 100 万。
@@ -1147,7 +1150,7 @@ class RepoDataTest(TmpDirTest):
                 want += [{"special": s["kind"], "min": s["amount"], "max": s["amount"]} for s in spec.get("specials") or []]
                 self.assertEqual(contents.get(key), want, "%s %s" % (name, key))
         dist = boxgen.load_overrides(os.path.join(REPO, "tools", "boxgen", "overrides_distribution.xml"))
-        self.assertEqual(len(dist), 786)
+        self.assertEqual(len(dist), 784)  # 786 − 2：大侠成长礼包一 / 登陆大礼包 12-21 转人工覆写
         self.assertEqual(len(boxgen.load_overrides(os.path.join(REPO, "tools", "boxgen", "overrides_skill.xml"))), 1069)
         # 两张生成表互斥：招式族按说明接管的武学礼包，分布兜底不再给通用道具
         for sec in ("ruyifudai_box_040", "fudai15_88_box_017", "ruyifudai_box_025", "fudai15_88_box_029"):

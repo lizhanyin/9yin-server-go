@@ -2,14 +2,16 @@ package fssoloworld
 
 // itemboxopen_test.go 礼盒开箱官服两段式（itemboxopen.go）：开箱帧（行 OpenBox=1 →
 // 建视图 80 → 行）、m380 逐格拾取（0x19 → 背包行 → m1 8910）、拾空才扣箱（末格 →
-// 0x16 → 入包 → m1 → 扣件）、背包满留箱（m1 8909）、超过一页续推、关箱结算（没拾的
-// 直接入包 / 放不下转邮件，续推队列里的行一并结算）、按 MaxAmount 分格、连用只开
-// 一件、特殊行随开箱落账、堆叠箱只扣一件、使用条件、读条中断不扣箱、开着的箱再开
-// 别的箱、NINEYIN_BOX_OPEN=direct 回旧口径。
+// 0x16 → 入包 → m1 → 扣件）、背包满留箱（m1 8909）、超过一页续推、关箱留箱（只撤
+// 视图、箱不扣、剩行记回箱子行；重开只列剩行、格号不变，续推队列里的行也留着）、
+// 半开的箱不并堆、拾取窗开着再右键不重开、按 MaxAmount 分格、连用只开一件、特殊行随
+// 开箱落账、堆叠箱只扣一件、使用条件、读条中断不扣箱、开着别的箱再开新箱、
+// NINEYIN_BOX_OPEN=direct 回旧口径。
 
 import (
 	"bytes"
 	"encoding/binary"
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -336,9 +338,10 @@ func twoDigits(n int) string {
 	return string([]byte{byte('0' + n/10), byte('0' + n%10)})
 }
 
-// 关箱（m382；位移 / 出招 / 切图 / 下线同一个入口）：0x16 → 扣件 → 没拾的直接
-// 入包 → m1 8910。放不下的那行转邮件（每件一封，邮件行帧排在最后）。
-func TestItemBoxCloseSettlesLeftovers(t *testing.T) {
+// 关箱（m382；位移 / 出招 / 切图 / 下线同一个入口）：只撤视图（官服 8032 线 1206.716
+// m382 → 只回 0x16），箱子不扣、没拾的行带着格号记回箱子行、随存档走；重开不开第二次
+// ——箱表不可用也只列剩下的行、格号不变（官服 1212.656 重开只列剩下的 6 行）。
+func TestItemBoxCloseKeepsLeftovers(t *testing.T) {
 	boxProduct(t)
 	twoStepMode(t)
 	withBoxTable(t, boxTestTable)
@@ -346,43 +349,120 @@ func TestItemBoxCloseSettlesLeftovers(t *testing.T) {
 	st := &f.pl.roleState
 	seedBag(st, "box_fixed", 0)
 	openItemBox(t, f)
-	f.s.dispatchCustom(f.pl, pickMsg(2)) // 先拾 gift_b
+	// 开箱这一拍起，箱子行上记的就是「还剩什么」（随存档走）：哪一拍断了档都不丢。
+	if left := st.BagItems[bagRowBySeq(st, 100)].BoxRows; len(left) != 2 || left[0].ConfigID != "gift_a" || left[0].Slot != 1 ||
+		left[1].ConfigID != "gift_b" || left[1].Slot != 2 {
+		t.Fatalf("开箱后箱子行上应记着全部 2 行（带格号）: %+v", left)
+	}
+	f.s.dispatchCustom(f.pl, pickMsg(1)) // 先拾第 1 格 gift_a，剩第 2 格
 	f.take()
+	if left := st.BagItems[bagRowBySeq(st, 100)].BoxRows; len(left) != 1 || left[0].ConfigID != "gift_b" || left[0].Slot != 2 {
+		t.Fatalf("拾一格后箱子行上应只剩 gift_b（格 2）: %+v", left)
+	}
 
 	f.s.dispatchCustom(f.pl, closeBoxMsg())
 	frames := f.take()
-	assertOpcodes(t, frames, "16"+"1919"+"191819"+"1e")
-	if !bytes.Equal(frames[0], mustHex(t, officialView80Delete)) {
-		t.Fatalf("关箱应先撤视图: %x", frames[0])
+	if len(frames) != 1 || !bytes.Equal(frames[0], mustHex(t, officialView80Delete)) {
+		t.Fatalf("关箱应只撤视图: %x", frames)
 	}
-	if string(frames[1]) != string(mustHex(t, "1902000300")) || string(frames[2]) != string(mustHex(t, "19ae000300")) {
-		t.Fatalf("关箱后箱子照扣: %x %x", frames[1], frames[2])
+	if got := amounts(st); !reflect.DeepEqual(got, map[string]int{"box_fixed": 1, "gift_a": 2}) || f.pl.openLoot != nil {
+		t.Fatalf("关箱后箱子不扣、没拾的不入包: %v", got)
 	}
-	if !frameContains(frames[3:6], []byte("gift_a")) || !frameContains(frames[6:7], []byte("gift_a")) {
-		t.Fatalf("没拾的 gift_a 应直接入包并回 m1 8910: %x", frames)
-	}
-	if got := amounts(st); !reflect.DeepEqual(got, map[string]int{"gift_a": 2, "gift_b": 1}) || f.pl.openLoot != nil {
-		t.Fatalf("关箱后背包异常: %v", got)
+	if left := st.BagItems[bagRowBySeq(st, 100)].BoxRows; len(left) != 1 || left[0].ConfigID != "gift_b" || left[0].Slot != 2 {
+		t.Fatalf("没拾的 gift_b 应带着格号记回箱子行: %+v", left)
 	}
 
-	// 背包塞满：扣掉箱子腾出的那一格给 gift_a，gift_b 放不下 → 转邮件。
-	seedBag(st, "box_fixed", 89)
-	if got := len(st.BagItems); got != 90 {
-		t.Fatalf("夹具应把道具页占满: %d", got)
+	// 存档往返：剩行随存档走。
+	raw, err := rolestate.MarshalRoleState(*st)
+	if err != nil {
+		t.Fatal(err)
 	}
+	loaded, err := rolestate.UnmarshalRoleState(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if left := loaded.BagItems[bagRowBySeq(&loaded, 100)].BoxRows; len(left) != 1 || left[0].ConfigID != "gift_b" || left[0].Slot != 2 {
+		t.Fatalf("存档往返后剩行应还在: %+v", left)
+	}
+
+	// 箱表不可用（缺档 / 解不动）：重开不看箱表——剩行在箱子行上，照列，还在原来的第 2 格。
+	withBoxTableError(t, errors.New("数据根没有 ini/Item/item_boxes.xml"))
+	frames = openItemBox(t, f)
+	assertOpcodes(t, frames, "1e1010"+"10"+"15"+"18")
+	if rows := view80Rows(t, frames[5:]); !reflect.DeepEqual(rows, []int{2}) || !frameContains(frames[5:6], []byte("gift_b")) {
+		t.Fatalf("重开应只列剩下的 gift_b、还在格 2: %x", frames[5:])
+	}
+	if left := st.BagItems[bagRowBySeq(st, 100)].BoxRows; len(left) != 1 || left[0].ConfigID != "gift_b" || left[0].Slot != 2 {
+		t.Fatalf("重开后箱子行上仍是「还剩 gift_b（格 2）」: %+v", left)
+	}
+	f.s.dispatchCustom(f.pl, pickMsg(2))
+	assertOpcodes(t, f.take(), "19"+"16"+"191819"+"1e"+"1919")
+	if got := amounts(st); !reflect.DeepEqual(got, map[string]int{"gift_a": 2, "gift_b": 1}) {
+		t.Fatalf("拾空后背包异常: %v", got)
+	}
+	if bagRowBySeq(st, 100) >= 0 {
+		t.Fatal("拾空后箱子应扣掉")
+	}
+}
+
+// 拾取窗开着时再右键同一只箱：静默不重开（重开＝开着的会话被关之后又列一遍全新的内容，重复
+// 发放）；会话还是原来那个，拾空只发一份。
+func TestItemBoxReuseWhileOpenIgnored(t *testing.T) {
+	boxProduct(t)
+	twoStepMode(t)
+	withBoxTable(t, boxTestTable)
+	f := newItemUseFixture(t)
+	st := &f.pl.roleState
+	seedBag(st, "box_fixed", 0)
 	openItemBox(t, f)
-	f.s.dispatchCustom(f.pl, closeBoxMsg())
-	frames = f.take()
-	assertOpcodes(t, frames, "16"+"1919"+"191819"+"1e"+"11")
-	if got := amounts(st); got["gift_a"] != 2 || got["gift_b"] != 0 || got["box_fixed"] != 0 {
-		t.Fatalf("gift_a 应入包、gift_b 不在包里、箱子扣掉: %v", got)
+	box := f.pl.openLoot
+	f.s.dispatchCustom(f.pl, pickMsg(2)) // 先拾 gift_b
+	f.take()
+
+	f.s.dispatchCustom(f.pl, useMsg(2, 3, 1))
+	if frames := f.take(); len(frames) != 0 || f.busy() || f.pl.openLoot != box {
+		t.Fatalf("拾取窗开着再右键应静默、不读条、会话不变: frames=%x busy=%t", frames, f.busy())
 	}
-	if len(st.Letters) != 1 || !strings.Contains(st.Letters[0].Appendix, "gift_b") {
-		t.Fatalf("放不下的 gift_b 应转邮件: %+v", st.Letters)
+	f.s.dispatchCustom(f.pl, pickMsg(1))
+	assertOpcodes(t, f.take(), "19"+"16"+"191819"+"1e"+"1919")
+	if got := amounts(st); !reflect.DeepEqual(got, map[string]int{"gift_a": 2, "gift_b": 1}) || f.pl.openLoot != nil {
+		t.Fatalf("一只箱只应发一份: %v", got)
 	}
-	if f.pl.openLoot != nil {
-		t.Fatal("关箱后箱应撤")
+}
+
+// 半开的箱不并堆：剩行记在行上，整理 / 拖到同物行上并进去就丢了。
+func TestItemBoxHalfOpenNeverStacks(t *testing.T) {
+	boxProduct(t)
+	f := newItemUseFixture(t)
+	st := &f.pl.roleState
+	// 未开的在前（格 1，整理时做目标行）、半开的在后（格 2）：整理会想把后者并进前者。
+	st.BagItems = []rolestate.BagItem{
+		{Slot: 1, ConfigID: "box_fixed", ItemType: 2102, ViewID: 1, Amount: 1, MaxAmount: 5, Seq: 100},
+		{Slot: 2, ConfigID: "box_fixed", ItemType: 2102, ViewID: 1, Amount: 1, MaxAmount: 5, Seq: 101,
+			BoxRows: []rolestate.BagItem{{ConfigID: "gift_a", Amount: 2, Slot: 1}}},
 	}
+	ints := func(values ...int32) entergen.CustomInbound {
+		var in entergen.CustomInbound
+		for _, value := range values {
+			in.Values = append(in.Values, entergen.CustomInboundValue{Type: 2, Int32: value})
+		}
+		return in
+	}
+	check := func(what string) {
+		t.Helper()
+		if len(st.BagItems) != 2 || amounts(st)["box_fixed"] != 2 || len(st.BagItems[1].BoxRows) != 1 || st.BagItems[1].Amount != 1 {
+			t.Fatalf("%s后两行不应并堆、剩行应原样: %+v", what, st.BagItems)
+		}
+	}
+
+	f.s.dispatchCustom(f.pl, ints(clientCustomArrangeItem, 2, 1, 1024)) // 整理道具页
+	f.take()
+	check("整理")
+
+	// 把半开的那行拖到同物行上：不并，整次不受理。
+	f.s.dispatchCustom(f.pl, ints(clientCustomMoveItem, 2, 2, 2, 1))
+	f.take()
+	check("拖到同物行")
 }
 
 // 特殊行（名俊天数 / 碎银 / 修为）不是物品、上不了视图：读条结束随开箱帧直接落账；
@@ -448,9 +528,9 @@ func TestItemBoxStackConsumesOne(t *testing.T) {
 	}
 }
 
-// 箱子开着时再开别的箱：前一箱先关（没拾的直接入包、箱子扣掉、帧在前），新箱的
-// 读条收尾与开箱帧在后。
-func TestItemBoxReopenClosesPrevious(t *testing.T) {
+// 箱子开着时再开别的箱：前一箱先关（帧在前）——只撤视图，箱子不扣、没拾的行记回它
+// 自己的行；新箱的读条收尾与开箱帧在后。
+func TestItemBoxOpenOtherBoxKeepsPrevious(t *testing.T) {
 	boxProduct(t)
 	twoStepMode(t)
 	withBoxTable(t, boxTestTable)
@@ -466,14 +546,20 @@ func TestItemBoxReopenClosesPrevious(t *testing.T) {
 	assertOpcodes(t, f.take(), "1e1010")
 	f.finish(t)
 	frames := f.take()
-	// 前一箱的关箱：0x16 → 扣件 → gift_a×2 入包 → m1；随后新箱：m26 → 清态 → 解锁 →
-	// 行（视图 2 槽 4）OpenBox=1 → 0x15 → 行。
-	assertOpcodes(t, frames, "16"+"1919"+"191819"+"1e"+"1e1010"+"10"+"15"+"18")
-	if !bytes.Equal(frames[10], openBoxFlag(t, 2, 4)) {
-		t.Fatalf("新箱的 OpenBox 帧应落在它自己的行上: %x", frames[6])
+	// 前一箱的关箱：只有 0x16；随后新箱：m26 → 清态 → 解锁 → 行（视图 2 槽 4）OpenBox=1
+	// → 0x15 → 行。
+	assertOpcodes(t, frames, "16"+"1e1010"+"10"+"15"+"18")
+	if !bytes.Equal(frames[0], mustHex(t, officialView80Delete)) {
+		t.Fatalf("前一箱应只撤视图: %x", frames[0])
 	}
-	if got := amounts(st); !reflect.DeepEqual(got, map[string]int{"box_both": 1, "gift_a": 2, "gift_b": 1}) {
-		t.Fatalf("前一箱没拾的 gift_a×2 应直接入包、箱子扣掉: %v", got)
+	if !bytes.Equal(frames[4], openBoxFlag(t, 2, 4)) {
+		t.Fatalf("新箱的 OpenBox 帧应落在它自己的行上: %x", frames[5])
+	}
+	if got := amounts(st); !reflect.DeepEqual(got, map[string]int{"box_both": 1, "box_fixed": 1, "gift_b": 1}) {
+		t.Fatalf("前一箱不扣、没拾的 gift_a×2 不入包: %v", got)
+	}
+	if left := st.BagItems[bagRowBySeq(st, 100)].BoxRows; len(left) != 1 || left[0].ConfigID != "gift_a" {
+		t.Fatalf("前一箱没拾的 gift_a×2 应记回它自己的行: %+v", left)
 	}
 	if box := f.pl.openLoot; box == nil || box.item == nil || box.item.configID != "box_both" {
 		t.Fatalf("现在开着的应是 box_both: %+v", box)
@@ -621,9 +707,9 @@ func TestItemBoxDirectMode(t *testing.T) {
 	}
 }
 
-// 关箱时续推队列里还没上视图的行也一并结算（不丢）：视图里的行与队列里的行都直接
-// 入包、各回 m1 8910，箱子扣掉。
-func TestItemBoxCloseSettlesQueuedRows(t *testing.T) {
+// 关箱时续推队列里还没上视图的行也留在箱里（不丢）：记回箱子行时排在上过视图的行后面；
+// 重开时上过视图的回原格、其余推进空格。
+func TestItemBoxCloseKeepsQueuedRows(t *testing.T) {
 	withPagesBox(t)
 	f := newItemUseFixture(t)
 	st := &f.pl.roleState
@@ -638,19 +724,27 @@ func TestItemBoxCloseSettlesQueuedRows(t *testing.T) {
 	}
 
 	f.s.dispatchCustom(f.pl, closeBoxMsg())
-	frames := f.take()
-	// 0x16 → 扣件对 → 5 行入包（视图里的 p01 + 队列里的 p17..p20）各一组「背包行 → m1」。
-	assertOpcodes(t, frames, "16"+"1919"+strings.Repeat("1918191e", 5))
-	if !bytes.Equal(frames[0], mustHex(t, officialView80Delete)) {
-		t.Fatalf("关箱应先撤视图: %x", frames[0])
+	if frames := f.take(); len(frames) != 1 || !bytes.Equal(frames[0], mustHex(t, officialView80Delete)) {
+		t.Fatalf("关箱应只撤视图: %x", frames)
 	}
-	for _, frame := range frames[2:] {
-		if frame[0] == 0x1e && gotNoticeAmount(t, frame) != 1 {
-			t.Fatalf("每行一件: %x", frame)
+	left := st.BagItems[bagRowBySeq(st, 100)].BoxRows
+	if len(left) != 5 || left[0].ConfigID != "p01" || left[0].Slot != 1 || left[1].ConfigID != "p17" || left[4].Slot != 0 {
+		t.Fatalf("视图里的 p01（格 1）与队列里的 p17..p20 都应记回箱子行: %+v", left)
+	}
+
+	frames := openItemBox(t, f)
+	if rows := view80Rows(t, frames[5:]); !reflect.DeepEqual(rows, []int{1, 2, 3, 4, 5}) {
+		t.Fatalf("重开应是 p01 回格 1、其余推进格 2..5: %v", rows)
+	}
+	for i, want := range []string{"p01", "p17", "p18", "p19", "p20"} {
+		if !frameContains(frames[5+i:6+i], []byte(want)) {
+			t.Fatalf("重开第 %d 行应是 %s: %x", i, want, frames[5+i])
 		}
 	}
+	pickAllItemBox(t, f)
+	f.take()
 	if got := len(st.BagItems); got != 20 || amounts(st)["box_pages"] != 0 || f.pl.openLoot != nil {
-		t.Fatalf("关箱后 20 件都应在包里、箱子扣掉: rows=%d bag=%v", got, amounts(st))
+		t.Fatalf("拾完 20 件都应在包里、箱子扣掉: rows=%d bag=%v", got, amounts(st))
 	}
 	for i := 1; i <= 20; i++ {
 		if amounts(st)["p"+twoDigits(i)] != 1 {
@@ -687,8 +781,8 @@ func TestItemBoxSplitsByMaxAmount(t *testing.T) {
 	}
 }
 
-// 连用 2 件的瞬时箱：只开一件——两段式的箱子拾空 / 关箱才扣，连不上下一件（否则
-// 第二件一受理就把第一箱关掉、没拾的直接入包）。余下 1 件留在包里。
+// 连用 2 件的瞬时箱：只开一件——两段式的箱子拾空才扣，连不上下一件（链靠扣件
+// 判断这一件办成了）。余下 1 件留在包里。
 func TestItemBoxChainOpensOne(t *testing.T) {
 	boxProduct(t)
 	twoStepMode(t)

@@ -1619,7 +1619,7 @@ func (s *Server) closeCorpseLootBox(pl *Player, notify bool) {
 		return
 	}
 	if pl.openLoot.item != nil {
-		s.closeItemBox(pl, notify) // 礼盒箱：没拾的直接入包 / 转邮件，箱子照扣（itemboxopen.go）
+		s.closeItemBox(pl, notify) // 礼盒箱：只撤视图，箱不扣、没拾的行记回箱子行（itemboxopen.go）
 		return
 	}
 	box := pl.openLoot

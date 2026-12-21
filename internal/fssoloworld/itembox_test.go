@@ -615,10 +615,11 @@ func TestUseItemBoxRealCatalog(t *testing.T) {
 	if got := open("box_20160603_txlh_fc_001"); got["size_01"] != 4 || len(got) != 1 {
 		t.Fatalf("体型丹药礼盒（女）应发 size_01×4: %v", got)
 	}
-	// 新手引导的两只箱（箱中箱）：单机引导包 → 引导线的物品奖励 ＋ 闯荡江湖礼包一；
-	// 闯荡江湖礼包一 → 自己那张对照的 7 种。按真实对照表逐件核（单机引导包此前没有
-	// 对照，走了缺包兜底的随机药品）。
-	for _, configID := range []string{"item_skipsp_001", "box_cdjh_001"} {
+	// 按真实对照表逐件核：新手引导的两只箱（箱中箱：单机引导包 → 引导线的物品奖励 ＋
+	// 闯荡江湖礼包一；闯荡江湖礼包一 → 自己那张对照的 7 种；单机引导包此前没有对照，
+	// 走了缺包兜底的随机药品）；官服实开定版的三只（大侠成长礼包一 / 登陆大礼包 /
+	// 【庆典迎新礼包】，资料\初始账号登陆-任务-入门.pcapng 1175 / 1179 / 1312）。
+	for _, configID := range []string{"item_skipsp_001", "box_cdjh_001", "box_sxlb_001", "box_wnhd_dllb01", "box_guj_20200808_001"} {
 		contents := table.Contents(configID)
 		if len(contents) == 0 {
 			t.Fatalf("%s 在仓内表里没有对照（开包会走缺包兜底）", configID)

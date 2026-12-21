@@ -4023,12 +4023,6 @@
       <Item item="item_exchange_xm_mark_01" amount="20"/>
     </Fixed>
   </Box>
-  <Box id="box_sxlb_001" note="分布兜底（生成，样本 2100 箱）">
-    <Fixed>
-      <Item item="backtown_tool" amount="5"/>
-      <Item item="additem_0011" amount="2"/>
-    </Fixed>
-  </Box>
   <Box id="box_sxlb_002" note="分布兜底（生成，样本 2100 箱）">
     <Fixed>
       <Item item="backtown_tool" amount="5"/>
@@ -4293,20 +4287,6 @@
   <Box id="box_wnhd_czlb03" note="分布兜底（生成，样本 2100 箱）">
     <Fixed>
       <Item item="Game_growitem_5" amount="5"/>
-    </Fixed>
-  </Box>
-  <Box id="box_wnhd_dllb01" note="分布兜底（生成，样本 2100 箱）">
-    <Fixed>
-      <Item item="may_lifeitem_3" amount="2"/>
-      <Item item="item_exchange_xm_mark_01" amount="30"/>
-      <Item item="caiyao10058" amount="10"/>
-      <Item item="binglu113" amount="20"/>
-      <Item item="backtown_tool" amount="5"/>
-      <Item item="item_clone_damage0" amount="10"/>
-      <Item item="item_lzy_cbt_yddy001" amount="10"/>
-      <Item item="growitem_24" amount="5"/>
-      <Item item="zhenqi_match_002" amount="30"/>
-      <Item item="additem_0020" amount="5"/>
     </Fixed>
   </Box>
   <Box id="box_wnhd_dllb04" note="分布兜底（生成，样本 2100 箱）">

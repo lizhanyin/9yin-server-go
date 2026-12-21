@@ -138,6 +138,7 @@ type itemUseFlow struct {
 	// itemBox 礼盒两段式开出来的掉落箱（itemboxopen.go）：读条结束把开箱帧发出去
 	// 的同时挂到玩家身上；nil＝这次使用不是开箱。
 	itemBox *npcLootBox
+	reopen  bool // 半开的礼盒重开（只列剩行）：读条结束不记用物步进度
 }
 
 // itemUsePlan 一次使用的效果预检产物。
@@ -151,6 +152,7 @@ type itemUsePlan struct {
 	capital    int64                    // 入账碎银（钱袋）
 	grants     []itembox.Grant          // 开包直接落账的行（特殊行；Box 族礼盒 / 补偿包，itembox.go）
 	boxRows    []itembox.Grant          // 两段式开箱的道具行（出到掉落箱视图、逐格拾取；itemboxopen.go）
+	reopen     bool                     // 半开的礼盒重开：只列剩行，不算一次使用（不记用物步进度）
 	deny       string                   // 门槛不过时的文案键（官服 m1[1, Desc]；空＝零应答）
 	// deny 文案键后面的参数（带穴位名 / 重数的提示）
 	denyArgs []entergen.CustomValue
@@ -233,6 +235,12 @@ func (s *Server) useItemOnce(pl *Player, message entergen.CustomInbound, chain *
 	uses := int(count)
 	if uses > item.Amount {
 		uses = item.Amount
+	}
+	if loot := pl.openLoot; loot != nil && loot.item != nil && loot.item.seq == item.Seq {
+		// 这只礼盒的拾取窗开着：再右键不重开（重开＝开着的会话被关之后又列一遍全新的内容，
+		// 重复发放；itemboxopen.go）。静默，同读条进行中连点。
+		s.trace("item use: %s 的拾取窗开着，忽略 view=%d slot=%d client=%d", item.ConfigID, view, slot, pl.Conn1)
+		return
 	}
 	// 绑架迷药（offitem_miyao01..10，ItemType 91）：选靶离线化身专用分支
 	//（offlineabduct.go；不读条不进功能包面）。出招 / 打坐闸门与主链同款。
@@ -347,7 +355,7 @@ func (s *Server) useItemOnce(pl *Player, message entergen.CustomInbound, chain *
 	// 中途走动 / 腾空打断（interruptItemUse）时整次作废、无物可回滚。脚本物品见 itemuselua.go
 	// luaItemUseAtFinish，其余效果面见 itemUseAtFinish。
 	if len(plan.boxRows) > 0 {
-		chain = nil // 礼盒两段式开箱只认 1 件：箱子在拾空 / 关箱才扣，连不上下一件（itemboxopen.go）
+		chain = nil // 礼盒两段式开箱只认 1 件：箱子拾空才扣，连不上下一件（itemboxopen.go）
 	}
 	if chain != nil {
 		*chain = useChain{seq: item.Seq, remain: uses - 1, amount: item.Amount, accepted: true}
@@ -372,10 +380,10 @@ func (s *Server) useItemOnce(pl *Player, message entergen.CustomInbound, chain *
 			return // 落锚失败已回滚：什么都不发、不扣件
 		}
 		// 礼盒两段式：道具行出成掉落箱，开箱帧（行 OpenBox=1 → 建视图 80 → 行）接在特殊行
-		// 之后；箱子在拾空 / 关箱才扣（itemboxopen.go）。
+		// 之后；箱子拾空才扣（itemboxopen.go）。
 		if len(plan.boxRows) > 0 {
 			boxOpen = s.newItemBoxSession(pl, item, view, plan.boxRows)
-			tail.frames = append(tail.frames, s.itemBoxOpenFrames(boxOpen)...)
+			tail.frames = append(tail.frames, s.itemBoxOpenFrames(pl, boxOpen)...)
 		}
 		// 使用绑定（逻辑包 BindType=3，itembind.go）：效果落定即绑。余量行的扣件帧自带
 		// BindStatus=1；行同步帧补在扣件帧之前（脚本自扣过件的余量行是在置位前发出的，
@@ -384,7 +392,7 @@ func (s *Server) useItemOnce(pl *Player, message entergen.CustomInbound, chain *
 		if category > 0 && coolDownMS > 0 {
 			tail.frames = append(tail.frames, s.startItemCooldown(pl, category, coolDownMS, nowMS)...)
 		}
-		if !plan.luaConsumed && plan.prop == nil && boxOpen == nil { // 物品脚本自己扣了件的不再扣（itemuselua.go）；脚本步物品不扣；开箱的扣在拾空 / 关箱
+		if !plan.luaConsumed && plan.prop == nil && boxOpen == nil { // 物品脚本自己扣了件的不再扣（itemuselua.go）；脚本步物品不扣；开箱的扣在拾空
 			tail.frames = append(tail.frames, s.consumeItemFrame(pl, index, view, slot)...)
 		}
 		if kind, id, ok := plan.learnedWuXue(); ok {
@@ -431,7 +439,9 @@ func (s *Server) useItemOnce(pl *Player, message entergen.CustomInbound, chain *
 			s.attachItemBox(pl, boxOpen) // 箱先挂上，客户端的 m380 到时已经在
 		}
 		s.sendFrames(pl, tail.frames)
-		s.taskUseItemProgress(pl, item.ConfigID) // 用物步记进度：排在这一件的效果 / 扣件帧之后（taskobjective.go）
+		if !plan.reopen {
+			s.taskUseItemProgress(pl, item.ConfigID) // 用物步记进度：排在这一件的效果 / 扣件帧之后（taskobjective.go）
+		}
 		return
 	}
 	b := newFrameBuilder(pl)
@@ -453,7 +463,8 @@ func (s *Server) useItemOnce(pl *Player, message entergen.CustomInbound, chain *
 	}
 	s.sendFrames(pl, b.frames)
 
-	flow = &itemUseFlow{configID: item.ConfigID, view: view, slot: slot, hintSeq: flowHintSeq, atFinish: deferred, itemBox: boxOpen}
+	flow = &itemUseFlow{configID: item.ConfigID, view: view, slot: slot, hintSeq: flowHintSeq, atFinish: deferred, itemBox: boxOpen,
+		reopen: plan.reopen}
 	if chain != nil {
 		// 带读条：后面的件等这一条读条结束再接（finishItemUse）。
 		chain.readBar = true
@@ -486,7 +497,7 @@ func (s *Server) useItemOnce(pl *Player, message entergen.CustomInbound, chain *
 //
 // 修为 / 真气面是直发帧（sendFacultyState / jingMaiAccrue）：收进这一批，排在读条收尾帧
 // （m26 → 清态 → 解锁）之后。带读条的 buff 物品在这里才挂：酒 10 秒饮态＋酒劲 45 秒，受理即挂
-// 会白掉读条那一段时长（itembuff.go）。礼盒两段式：箱子是拾空 / 关箱才扣，特殊行 / buff 列在
+// 会白掉读条那一段时长（itembuff.go）。礼盒两段式：箱子拾空才扣，特殊行 / buff 列在
 // 这里才落账，和开箱帧同一拍（itemboxopen.go）；开出来的箱经 setItemBox 交给 finishItemUse
 // 在发帧前挂到玩家身上。
 func (s *Server) itemUseAtFinish(pl *Player, item rolestate.BagItem, def *itemdata.Definition, plan *itemUsePlan,
@@ -517,14 +528,14 @@ func (s *Server) itemUseAtFinish(pl *Player, item rolestate.BagItem, def *itemda
 		var box *npcLootBox
 		if len(plan.boxRows) > 0 {
 			box = s.newItemBoxSession(pl, row, view, plan.boxRows)
-			frames = append(frames, s.itemBoxOpenFrames(box)...)
+			frames = append(frames, s.itemBoxOpenFrames(pl, box)...)
 			setItemBox(box)
 		}
 		frames = append(frames, s.bindUseCommittedBySeq(pl, item.Seq)...)
 		if coolDown {
 			frames = append(frames, s.startItemCooldown(pl, category, coolDownMS, nowMS)...)
 		}
-		if !plan.luaConsumed && box == nil { // 开箱的扣在拾空 / 关箱
+		if !plan.luaConsumed && box == nil { // 开箱的扣在拾空
 			frames = append(frames, s.consumeItemBySeq(pl, item.Seq)...)
 		}
 		if kind, id, ok := plan.learnedWuXue(); ok {
@@ -636,7 +647,9 @@ func (s *Server) finishItemUse(pl *Player, flow *itemUseFlow) {
 		s.attachItemBox(pl, flow.itemBox)
 	}
 	s.sendFrames(pl, frames)
-	s.taskUseItemProgress(pl, flow.configID) // 用物步记进度：读条收尾之后才记，读条断了的不记（taskobjective.go）
+	if !flow.reopen {
+		s.taskUseItemProgress(pl, flow.configID) // 用物步记进度：读条收尾之后才记，读条断了的不记（taskobjective.go）
+	}
 	// 连续使用：这一件扣了件、后面还有 → 紧接着用下一件（itemusebatch.go）。没扣件的
 	// （读条期间复核不过 / on_use 没生效）就停，和玩家手动再点一次被拦下一样。
 	if flow.chain.remain > 0 && s.luaItemAmount(pl, flow.chain.seq) < flow.chain.amount {
@@ -673,6 +686,15 @@ func bagRowBySeq(st *rolestate.RoleState, seq int64) int {
 // 登记时沿继承链取族上挂的预检（武学书 / 钱袋 / 扩容包），族上没挂＝效果面
 // 未接；类树缺席、缺族或 script 未登记 → 整套按模板行数据形态判定。
 func (s *Server) planItemUse(pl *Player, item rolestate.BagItem, def *itemdata.Definition) (itemUsePlan, bool) {
+	if left := item.BoxRows; len(left) > 0 {
+		// 半开的礼盒重开：不开第二次，留在箱里的行再列出来（官服重开只列剩行、格号不变；
+		// itemboxopen.go）——不算一次使用。行本体在 newItemBoxSession 从箱子行上取，这里只报件数。
+		rows := make([]itembox.Grant, len(left))
+		for i, row := range left {
+			rows[i] = itembox.Grant{Item: row.ConfigID, Amount: row.Amount}
+		}
+		return itemUsePlan{boxRows: rows, reopen: true}, true
+	}
 	// 任务脚本步的物品（灭火的满水桶）先认：这一步在做、人在火旁才成立（taskprop.go）。
 	if plan, ok := s.planTaskPropUse(pl, def.ID()); ok || plan.deny != "" {
 		return plan, ok

@@ -515,6 +515,11 @@ type BagItem struct {
 	// 原值，下线仍在走，再放回原样归还）、按小时的包记取下时的剩余在线秒
 	//（在背包里不消耗）；再次落锚从它续算，行上 Hardiness 按剩余显示。
 	PackRemain int64 `json:"packRemain,omitempty"`
+	// BoxRows 半开的礼盒里还没拾的行（官服：关窗不扣箱、剩行留在箱里，重开只列这些、
+	// 格号不变，拾空才扣箱；fssoloworld/itemboxopen.go）。开箱、每拾一格、关窗都同步＝箱子
+	// 里还剩的行。Slot＝上次在掉落箱视图里的格号（0＝还没上过视图），视图里的行按格号排在
+	// 前、没上过的在后。空＝没开过 / 拾空。剩行记在行上，所以半开的箱不并堆。
+	BoxRows []BagItem `json:"boxRows,omitempty"`
 	// ItemTraits 实例属性面（装备系统模型设计书 §四）：品质 / 词条 / 幻化 / 耐久 /
 	// 开光 / 绑定——背包行与装备行共用，穿脱时随件携带。
 	ItemTraits

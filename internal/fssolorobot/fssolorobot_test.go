@@ -35,6 +35,19 @@ func TestQLZStoredFullHeader(t *testing.T) {
 	}
 }
 
+// Unwrap47：[op][qlz 流，flags=0x47] → 明文体；flags 不是 0x47 / 过短 → nil。
+func TestUnwrap47(t *testing.T) {
+	src := qlzCompressed(3, 0, []byte("ABC"))
+	src[0] = 0x47
+	if body := Unwrap47(append([]byte{0x2A}, src...)); !bytes.Equal(body, []byte("ABC")) {
+		t.Fatalf("Unwrap47 = %q, want %q", body, "ABC")
+	}
+	plain := qlzCompressed(3, 0, []byte("ABC")) // flags=0x03：能解，但不是这个包装
+	if Unwrap47(append([]byte{0x2A}, plain...)) != nil || Unwrap47([]byte{0x2A, 0x47, 0x00}) != nil {
+		t.Fatal("非 0x47 包装或过短的帧应回 nil")
+	}
+}
+
 // 存储形态（3 字节头）。
 func TestQLZStoredShortHeader(t *testing.T) {
 	raw := []byte("short!")

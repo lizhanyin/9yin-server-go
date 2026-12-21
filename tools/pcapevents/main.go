@@ -341,7 +341,7 @@ func main() {
 			case ev.op == 0x2C:
 				// 压缩批量位置帧（mode-0x47 QuickLZ）：明文体 [u16 条数][条数×44B：
 				// obj/own/x/y/z/朝向/…]。旁观者视角下他人位置（含受控位移）的来源。
-				if body := unwrap47(ev.frame); len(body) >= 2 {
+				if body := fssolorobot.Unwrap47(ev.frame); len(body) >= 2 {
 					cnt := int(binary.LittleEndian.Uint16(body))
 					es := ""
 					for j := 0; j < cnt && 2+(j+1)*44 <= len(body); j++ {
@@ -764,31 +764,13 @@ func printOther(ev event, d, mode string, hexMax int) {
 	if hexMax > 0 && len(ev.frame) > 0 {
 		line += fmt.Sprintf(" hex=% x", ev.frame[:min(hexMax, len(ev.frame))])
 	}
-	if body := unwrap47(ev.frame); body != nil {
+	if body := fssolorobot.Unwrap47(ev.frame); body != nil {
 		line += fmt.Sprintf(" plain=%d", len(body))
 		if hexMax > 0 && len(body) > 0 {
 			line += fmt.Sprintf(" phex=% x", body[:min(hexMax, len(body))])
 		}
 	}
 	fmt.Println(line)
-}
-
-// unwrap47 解 mode-0x47 QuickLZ 包装帧（0x28/0x29/0x2C/0x2E 族），返回明文体；
-// 非该包装或解压失败返回 nil（解压器是 fssolorobot 里官方 qlz_decompress 的复刻）。
-func unwrap47(frame []byte) []byte {
-	if len(frame) < 10 || frame[1] != 0x47 {
-		return nil
-	}
-	d, err := fssolorobot.QLZSizeDecompressed(frame[1:])
-	if err != nil || d < 0 || d > 1<<20 {
-		return nil
-	}
-	body := make([]byte, d)
-	n, err := fssolorobot.QLZDecompress(frame[1:], body)
-	if err != nil || n != d {
-		return nil
-	}
-	return body
 }
 
 // propList 解属性帧体 {下标 u16, 值}×n（o 为体的起始偏移；0x10 头 12B、

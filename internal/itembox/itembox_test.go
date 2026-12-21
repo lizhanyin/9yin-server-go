@@ -3,6 +3,7 @@ package itembox
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -27,10 +28,11 @@ func repoTable(t *testing.T) *Table {
 // 扩到全部开包族箱）＋1,069 箱 / 10,491 条＝ 8,799 箱 / 31,464 条，剔除 8 条箱子互含成环的
 // 条目后 8,793 箱 / 31,456 条；drops_mvp.json 里被箱类行引用到的 40 包 / 330 条；
 // 兜底阶梯 4 条；12-21 单机引导包人工覆写（tools/boxgen/overrides.xml，描述没有清单）
-// ＋1 箱 / 5 条＝ 8,800 箱 / 31,469 条 → 8,794 箱 / 31,461 条）。
+// ＋1 箱 / 5 条＝ 8,800 箱 / 31,469 条 → 8,794 箱 / 31,461 条；同日三只箱按官服实开定版
+// （大侠成长礼包一 2 → 2、登陆大礼包 10 → 4、【庆典迎新礼包】1 → 6）＝ 8,794 箱 / 31,460 条）。
 func TestRepoTable(t *testing.T) {
 	table := repoTable(t)
-	if got, want := table.Size(), (Size{Boxes: 8794, Rewards: 31461, Specials: 8, Packages: 40, Entries: 330, FallbackLen: 4}); got != want {
+	if got, want := table.Size(), (Size{Boxes: 8794, Rewards: 31460, Specials: 8, Packages: 40, Entries: 330, FallbackLen: 4}); got != want {
 		t.Fatalf("仓内表规模异常: %+v", got)
 	}
 	if src := table.Source(); !strings.HasPrefix(src, "item_boxes:") || !strings.Contains(src, "item_boxes.xml") {
@@ -93,6 +95,18 @@ func TestRepoTable(t *testing.T) {
 	}
 	if inner := table.Contents("box_cdjh_001"); len(inner) != 7 {
 		t.Fatalf("闯荡江湖礼包一对照异常: %+v", inner)
+	}
+	// 官服实开定版的三只（资料\初始账号登陆-任务-入门.pcapng 掉落箱视图行序）：大侠成长礼包一
+	// 2 行、登陆大礼包 4 行、【庆典迎新礼包】与描述一字不差 6 条（同物各一条，开箱时按 MaxAmount 分格）。
+	official := map[string][]Reward{
+		"box_sxlb_001":         {{Item: "additem_0011", Amount: 1}, {Item: "itm_neixiu_08", Amount: 2}},
+		"box_wnhd_dllb01":      {{Item: "zhenqi_activity_002", Amount: 5}, {Item: "fixitem_002", Amount: 50}, {Item: "caiyao20002", Amount: 50}, {Item: "bind_money_5_fc", Amount: 1}},
+		"box_guj_20200808_001": {{Item: "SC_EQUIPBAG_005_fc30", Amount: 2}, {Item: "SC_ITEMBAG_005_fc30", Amount: 2}, {Item: "SC_STUFFBAG_005_fc30", Amount: 2}, {Item: "SC_TASKBAG_005_fc30", Amount: 2}, {Item: "MOUNT_6_009_hd", Amount: 1}, {Item: "backtown_tool", Amount: 50}},
+	}
+	for id, want := range official {
+		if got := table.Contents(id); !slices.Equal(got, want) {
+			t.Fatalf("%s 对照异常: 得 %+v 期望 %+v", id, got, want)
+		}
 	}
 }
 

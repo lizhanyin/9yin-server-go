@@ -419,6 +419,77 @@ func TestTaskUseItemProgressViaMsg31(t *testing.T) {
 	}
 }
 
+// 半开的礼盒重开不算一次使用：用物步（Key＝箱号，记 2 次）只在第一次开箱记一次，关窗后
+// 重开不再记（否则一只箱「关窗 → 重开」来回就把用物步刷满）；特殊行（碎银 / 修为）第一次
+// 开箱已经落账，重开不再发。带读条 / 瞬时两条受理路径各验一只。
+func TestTaskUseItemProgressNotOnBoxReopen(t *testing.T) {
+	boxProduct(t)
+	twoStepMode(t)
+	withBoxTable(t, boxTestTable)
+	f := newItemUseFixture(t)
+	taskTestNoTimers(t)
+	t.Setenv("NINEYIN_TASK_STUB", "off")
+	cases := []struct {
+		task int
+		box  string
+	}{{9007, "box_special_wait"}, {9008, "box_special"}} // 混装箱：名俊 / 碎银 / 修为特殊行 ＋ 道具行 gift_a
+	var tasks []taskdata.Task
+	for _, c := range cases {
+		tasks = append(tasks, taskdata.Task{ID: c.task, Title: "开箱", AcceptNpc: "WorldNpc00001", SubmitNpc: "WorldNpc00001",
+			AcceptMenuKey: fmt.Sprintf("CanAcceptMenu_%d", c.task), TitleKey: fmt.Sprintf("title_%d", c.task), Steps: []taskdata.Step{
+				{Subtype: taskdata.StepUseItem, Index: 1, Order: 1, MaxNum: 2, Key: c.box, TrackInfo: fmt.Sprintf("useinfo_%d", c.task)},
+			}})
+	}
+	taskObjectiveCatalog(t, tasks...)
+	blankTasks(f.pl)
+	for _, c := range cases {
+		if !f.s.acceptNPCTask(f.pl, c.task, "test") {
+			t.Fatalf("接取 %d 失败", c.task)
+		}
+	}
+	f.take()
+	st := &f.pl.roleState
+	progress := func(task int) int {
+		track := st.TaskTrackOf(uint32(task))
+		if track == nil || len(track.Cur) != 1 {
+			t.Fatalf("用物步进度行异常: %+v", track)
+		}
+		return track.Cur[0]
+	}
+	open := func() { // 带读条的走完读条，瞬时的直接出箱
+		f.s.dispatchCustom(f.pl, useMsg(2, 3, 1))
+		if f.busy() {
+			f.take()
+			f.finish(t)
+		}
+		f.take()
+	}
+	for _, c := range cases {
+		seedBag(st, c.box, 0)
+		money0, faculty0 := st.Money, st.Faculty
+
+		open() // 第一次开箱：特殊行落账、用物步记 1
+		if got := progress(c.task); got != 1 {
+			t.Fatalf("%s 第一次开箱应记一次用物进度: %d", c.box, got)
+		}
+		if st.Money != money0+500 || st.Faculty != faculty0+2000000 {
+			t.Fatalf("%s 第一次开箱特殊行应落账: 碎银 %d→%d 修为 %d→%d", c.box, money0, st.Money, faculty0, st.Faculty)
+		}
+		f.s.dispatchCustom(f.pl, closeBoxMsg()) // 一格没拾就关窗：箱子半开
+		f.take()
+
+		open() // 重开
+		if got := progress(c.task); got != 1 {
+			t.Fatalf("%s 重开不算一次使用，用物进度应还是 1: %d", c.box, got)
+		}
+		if st.Money != money0+500 || st.Faculty != faculty0+2000000 {
+			t.Fatalf("%s 重开不该再发特殊行: 碎银 %d→%d 修为 %d→%d", c.box, money0, st.Money, faculty0, st.Faculty)
+		}
+		f.s.dispatchCustom(f.pl, closeBoxMsg()) // 收尾：关掉重开的窗（下一只箱沿用同一个 Seq）
+		f.take()
+	}
+}
+
 // 占位定时器叠加：同一步排了几次只认最近那一个，旧的到点作废——不拦的话占位步按叠加
 // 的倍数往前赶。
 func TestTaskStubStackedTimers(t *testing.T) {

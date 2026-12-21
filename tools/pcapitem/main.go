@@ -4,6 +4,7 @@
 //
 //	0x10   属性帧（按 S2C 0x09 属性表解名；视图对象位一并标出）
 //	0x18   视图行新增（视图号/行号/行属性——背包行即在此看 ConfigID）
+//	0x2A   压缩的视图行新增（同上，解 QuickLZ 后按 0x18 解）
 //	0x19   视图行删除（视图号/行号）
 //	0x11 / 0x13  记录行新增/改格（记录号按官方 schema 解名，格值给 hex）
 //	0x1E / 0x0A  自定义消息值表（0x0A 活动信封）
@@ -29,6 +30,7 @@ import (
 
 	"github.com/lizhanyin/9yin-server-go/internal/clientdata"
 	"github.com/lizhanyin/9yin-server-go/internal/entergen"
+	"github.com/lizhanyin/9yin-server-go/internal/fssolorobot"
 	"github.com/lizhanyin/9yin-server-go/internal/mpq/res"
 	net "github.com/lizhanyin/9yin-server-go/internal/net"
 )
@@ -175,6 +177,12 @@ func describe(ev event, entries []propEntry) string {
 		return describeProps(ev.frame, entries)
 	case 0x18:
 		return describeViewAdd(ev.frame, entries)
+	case 0x2A:
+		// 压缩的视图行新增（mode-0x47 QuickLZ；官服大行走这张，如坐骑道具行 274B 明文）：
+		// 明文体＝去掉操作码的 0x18 帧。
+		if plain := fssolorobot.Unwrap47(ev.frame); len(plain) >= 7 {
+			return "0x2A " + describeViewAdd(append([]byte{0x18}, plain...), entries)
+		}
 	case 0x19:
 		if len(ev.frame) >= 5 {
 			return fmt.Sprintf("0x19 ViewRemove view=%d idx=%d",
