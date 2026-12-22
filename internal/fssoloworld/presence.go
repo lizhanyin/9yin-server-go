@@ -12,6 +12,10 @@ package fssoloworld
 //     切图要在 ident 换新之前发（旧 ident 即将作废）。
 //   - 位移（§9.7，客户端位移上报的逐条转发）：行走上报（msg15 state 7 地面布局）转一条行走记录
 //     （presenceWalk）；停步 / 原地转向（state 4，即 67B 位移包）转一条停止记录（presenceStop）；
+//     两种记录的标志位都是客户端上报的移动 id 原样（2026-12-22 改：行走寻路族 0xa0000f01 / WASD 族
+//     0x00000f01 / 骑乘族，停止站定 0xa0000000、走动中发起的停 0xa0000900……此前行走恒 0x0f01、停止
+//     恒 0——站定与走动中发起的停在旁观者那头成了同一种，点地连走每拨的停步只是把副本原地按停、位置
+//     不往上报处收，越走越偏，直到 0x1F / 坐标锚才拉回。两号真机「移动像瞬移」的来由——推论，真机待验）；
 //     腾空各态（起跳 8 / 腾空 6 / 轻功布局的 7）转本人回显的那一条物理记录（presenceAir；2026-12-18
 //     补——此前不转，旁观者眼里放轻功的人站着不动、落地后才挪过去）。服务端自己挪位（gm tp /
 //     同场景传送 / 闪击与冲锋落位申报，presenceRelocate）先给看得到我的人发 0x1F 位置帧再发停止
@@ -37,17 +41,17 @@ import (
 	"github.com/lizhanyin/9yin-server-go/internal/entergen"
 )
 
-// 官服给旁观者的玩家位移记录（群战包 §9.7，本机玩家的上报与回显逐条对拍定版）。
+// 官服给旁观者的玩家位移记录（群战包 §9.7，本机玩家的上报与回显逐条对拍定版；2026-12-22 用
+// 队伍.pcapng 55549 线本机玩家逐条复核：记录的标志位＝上报的移动 id 一个字节不差地原样）。
 const (
-	// presenceWalkFlags 步行 / 奔跑记录的标志位；rotate 取 ±π，号按「当前朝向到目的地方向的
-	// 最短转向」定（群战包 90.615～92.210 六段逐条验算）。
+	// presenceWalkFlags 步行 / 奔跑记录标志位的低 16 位；rotate 取 ±π，号按「当前朝向到目的地方向的
+	// 最短转向」定（群战包 90.615～92.210 六段逐条验算）。上报的移动 id 不是行走族时回落到它。
 	presenceWalkFlags = 0x0f01
-	// presenceRideFlags 骑乘行走的标志位：官服骑乘族 0x3104 / 0x3004 / 0x3304 / 0x3404 里最多的一
-	// 个，rotate 取 0（次低字节的含义未定，真机待验）。
+	// presenceRideFlags 骑乘行走标志位的回落值：官服骑乘族 0x3104 / 0x3004 / 0x3304 / 0x3404 里最多的
+	// 一个，rotate 取 0（次低字节的含义未定，真机待验）。
 	presenceRideFlags = 0x3104
-	// presenceStopFlags 停止记录的标志位：目的地＝当前位置、朝向＝上报朝向、速度 0。官服另有
-	// 带状态位的停止记录（0xa0000000 / 0xa0000900；腾空停止 0x2a03），状态位含义未定，本仓只发
-	// 基础位。
+	// presenceStopFlags 停止记录标志位的回落值（服务端自己挪位的停止记录、上报的移动 id 不是停止
+	// 族时）：目的地＝当前位置、朝向＝上报朝向、速度 0。
 	presenceStopFlags = 0
 
 	// presenceLeaveFactor 拆除半径＝视口半径的这么多倍（官服拆除距离 p50 53 / p90 62 米，对建档
@@ -148,8 +152,10 @@ func (s *Server) presenceEnter(pl *Player) {
 		if other == pl {
 			continue
 		}
+		// 机器人之间不互见：都没有客户端，建档只会进出口被丢；几百只同城时这是 O(N²) 的编码。
 		inView := other.State == PlOnline && other.presence.scene == scene &&
-			(radius <= 0 || presenceDistance(pl.presence.at, other.presence.at) <= radius)
+			(radius <= 0 || presenceDistance(pl.presence.at, other.presence.at) <= radius) &&
+			!(pl.bot != nil && other.bot != nil)
 		if _, was := old[presenceKey(other)]; was && !inView {
 			delete(other.presence.peers, presenceKey(pl))
 			gone = append(gone, other)
@@ -186,11 +192,13 @@ func (s *Server) presenceBuild(pl *Player, others []*Player) {
 		s.trace("presence: client=%d 建档编码失败: %v", pl.Conn1, err)
 	}
 	for _, other := range others {
-		if frame, err := s.bystanderFrame(other); err == nil {
-			s.sendToClient(pl, frame)
-			s.vitalsCatchup(pl, other)
-		} else {
-			s.trace("presence: client=%d 给 client=%d 建档失败: %v", other.Conn1, pl.Conn1, err)
+		if pl.bot == nil { // 机器人不收别人的建档（没有客户端，出口也会丢）
+			if frame, err := s.bystanderFrame(other); err == nil {
+				s.sendToClient(pl, frame)
+				s.vitalsCatchup(pl, other)
+			} else {
+				s.trace("presence: client=%d 给 client=%d 建档失败: %v", other.Conn1, pl.Conn1, err)
+			}
 		}
 		if mine != nil {
 			s.sendToClient(other, mine)
@@ -243,7 +251,8 @@ func (s *Server) presenceRange(pl *Player) {
 	scene, at := pl.presence.scene, pl.presence.at
 	var enter, leave []*Player
 	for _, other := range s.players.Snapshot() {
-		if other == pl || other.State != PlOnline || other.presence.scene != scene {
+		if other == pl || other.State != PlOnline || other.presence.scene != scene ||
+			(pl.bot != nil && other.bot != nil) { // 机器人之间不互见（presenceEnter 同口径）
 			continue
 		}
 		d := presenceDistance(at, other.presence.at)
@@ -323,12 +332,36 @@ func presenceTurn(face, heading float64) float64 {
 	return delta
 }
 
+// presenceWalkRecordFlags 行走记录的标志位：上报的移动 id 原样（官服给旁观者的记录与上报逐条对拍，
+// 一个字节不差）——低字节是移动类别 01 走 / 04 骑乘的就原样（步行 0x0f01 族、慢走 0xa0004501、
+// 骑乘 0x3104 / 0x3004……）；别的一律（0）回落——骑乘中取 presenceRideFlags，否则 presenceWalkFlags。
+func presenceWalkRecordFlags(moveID uint32, mounted bool) uint32 {
+	switch {
+	case moveID&0xFF == 0x01, moveID&0xFF == 0x04:
+		return moveID
+	case mounted:
+		return presenceRideFlags
+	}
+	return presenceWalkFlags
+}
+
+// presenceStopRecordFlags 停止记录的标志位：上报的移动 id 原样——低字节 0＝停止族（站定
+// 0xa0000000、走动中发起的停 0xa0000900（还没站定：点地被新目的地打断、WASD 松键的头一拍）、
+// 腾空落定 0xa0000b00、WASD 0x00000000 / 0x00000900）；不是停止族的回落 presenceStopFlags。
+func presenceStopRecordFlags(moveID uint32) uint32 {
+	if moveID&0xFF == 0 {
+		return moveID
+	}
+	return presenceStopFlags
+}
+
 // presenceWalk 行走上报（C2S 15 state 7 长式）之后：给看得到我的人转一条行走记录——
 // 目的地＝上报的目的地（Y 取上报的当前 Y）、朝向＝当前位置到目的地的方向（atan2，折到
 // [0, 2π)）、速度＝上报速度、rotate＝±π（号取最短转向的方向：以上一次转出去的朝向起算）、
-// 标志 0x0f01；骑乘时标志 0x3104、rotate 0。Motion2 / 3 取 air。官服逐条转发不节流；没人看时
-// 只记簿记，之后对账视口（走进别人视野的那一条上报就是这次建档的时机）。
-func (s *Server) presenceWalk(pl *Player, x, y, z, destX, destZ, speed float64) {
+// 标志＝上报的移动 id 原样（presenceWalkRecordFlags）；骑乘（会话记着在马上）rotate 0。Motion2 / 3
+// 取 air。官服逐条转发不节流；没人看时只记簿记，之后对账视口（走进别人视野的那一条上报就是
+// 这次建档的时机）。
+func (s *Server) presenceWalk(pl *Player, x, y, z, destX, destZ, speed float64, moveID uint32) {
 	if !presenceEnabled() {
 		return
 	}
@@ -352,9 +385,9 @@ func (s *Server) presenceWalk(pl *Player, x, y, z, destX, destZ, speed float64) 
 	watching, air := len(pl.presence.peers) > 0, pl.presence.air
 	presenceMu.Unlock()
 	if watching {
-		flags, rotate := uint32(presenceWalkFlags), float32(math.Pi)
+		flags, rotate := presenceWalkRecordFlags(moveID, pl.ride.mounted), float32(math.Pi)
 		if pl.ride.mounted {
-			flags, rotate = presenceRideFlags, 0
+			rotate = 0
 		} else if presenceTurn(face, heading) < 0 {
 			rotate = float32(-math.Pi)
 		}
@@ -369,21 +402,23 @@ func (s *Server) presenceWalk(pl *Player, x, y, z, destX, destZ, speed float64) 
 }
 
 // presenceStop 停步 / 原地转向上报（state 4）之后：给看得到我的人发一条停止记录（目的地＝当前
-// 位置、朝向＝上报朝向、速度 0、标志 0）。上一条已是停止记录、位置朝向都没变＝零帧。落位处离
-// 上一条上报的当前位置太远（presenceJumpDistance）＝不是走过来的，停止记录之前先发 0x1F 位置帧。
-func (s *Server) presenceStop(pl *Player, pos [4]float64) {
-	s.presenceStopRecord(pl, pos, false)
+// 位置、朝向＝上报朝向、速度 0、标志＝上报的移动 id 原样，presenceStopRecordFlags——站定
+// 0xa0000000 与走动中发起的停 0xa0000900 在旁观者那头是两种，不能都发 0）。上一条已是停止
+// 记录、位置朝向都没变＝零帧。落位处离上一条上报的当前位置太远（presenceJumpDistance）＝不是
+// 走过来的，停止记录之前先发 0x1F 位置帧。
+func (s *Server) presenceStop(pl *Player, pos [4]float64, moveID uint32) {
+	s.presenceStopRecord(pl, pos, false, presenceStopRecordFlags(moveID))
 }
 
 // presenceRelocate 服务端把 pl 挪到了 pos（gm tp / 同场景传送 / 闪击与冲锋落位申报）：看得到
 // 我的人先收 0x1F 位置帧把副本放到落位处（官服对别人的对象也这么发：队伍.pcapng 乙线 11 条
-// 0x1F 都是甲的对象；群战包 §9.7），再收停止记录。不管挪了多远都发 0x1F——这是服务端权威
-// 位置。离场 / 切图不走这里（presenceLeave 拆对象）。
+// 0x1F 都是甲的对象；群战包 §9.7），再收停止记录（标志取基础位——没有客户端上报可抄）。不管挪了
+// 多远都发 0x1F——这是服务端权威位置。离场 / 切图不走这里（presenceLeave 拆对象）。
 func (s *Server) presenceRelocate(pl *Player, pos [4]float64) {
-	s.presenceStopRecord(pl, pos, true)
+	s.presenceStopRecord(pl, pos, true, presenceStopFlags)
 }
 
-func (s *Server) presenceStopRecord(pl *Player, pos [4]float64, relocate bool) {
+func (s *Server) presenceStopRecord(pl *Player, pos [4]float64, relocate bool, flags uint32) {
 	if !presenceEnabled() {
 		return
 	}
@@ -393,6 +428,8 @@ func (s *Server) presenceStopRecord(pl *Player, pos [4]float64, relocate bool) {
 		return
 	}
 	jump := relocate || presenceDistance([2]float64{pos[0], pos[2]}, pl.presence.at) > presenceJumpDistance
+	// shortcut: 同位同向、只有移动 id 变了的停步不发（走动中发起的停 → 站定），官服样本里两拍之间都夹着
+	// 别的记录、没见漏发；真机看到副本卡在「还没站定」上，再记上一条停止记录的标志位。
 	changed := pl.presence.moving || pos != pl.presence.lastPos
 	pl.presence.moving = false
 	pl.presence.lastPos = pos
@@ -413,7 +450,7 @@ func (s *Server) presenceStopRecord(pl *Player, pos [4]float64, relocate bool) {
 		s.presenceSend(pl, entergen.ServerAllDestFrame([]entergen.AllDestEntry{{
 			ObjectID: id.objectID, OwnerID: id.ownerID,
 			DestX: float32(pos[0]), DestY: float32(pos[1]), DestZ: float32(pos[2]), DestOrient: float32(pos[3]),
-			Motion2: air[0], Motion3: air[1], MoveFlags: presenceStopFlags,
+			Motion2: air[0], Motion3: air[1], MoveFlags: flags,
 		}}))
 	}
 	s.presenceRange(pl)
@@ -468,11 +505,20 @@ func motionPacketState(msg []byte) int32 {
 	return int32(binary.LittleEndian.Uint32(msg[0x22:]))
 }
 
+// motionPacketIntent 67B 位移包里的移动 id（TVarList 第二个值 [15, intent, …]，int32 在 0x1D）：
+// 官服停止记录的标志位就是它原样。形态不符＝0。
+func motionPacketIntent(msg []byte) uint32 {
+	if msg[0x1C] != 2 {
+		return 0
+	}
+	return binary.LittleEndian.Uint32(msg[0x1D:])
+}
+
 // relayPlayerStop 客户端停步申报（67B 位移包）收编之后：位置确实被采纳才转给旁观者——越界 /
 // 切图在途 / 任务影像在播时 absorbPlayerPosition 丢弃，没采纳的不转。
-func (s *Server) relayPlayerStop(pl *Player, pos [4]float64) {
+func (s *Server) relayPlayerStop(pl *Player, pos [4]float64, moveID uint32) {
 	if pl.haveRoleState && pl.roleState.Position == pos {
-		s.presenceStop(pl, pos)
+		s.presenceStop(pl, pos, moveID)
 	}
 }
 

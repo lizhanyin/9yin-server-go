@@ -33,7 +33,8 @@ package fssoloworld
 // （网关指向 :8030 → 4、:7110 → 5、:7070 → 6，同服所有号一致）。阶段 s 时第 1..s−1 章
 // 已完成，第 s 章进行中（active＝s 时）或未开启。没开启的章不下发——客户端会把状态 0
 // 的章渲染成空白卡。缺省阶段 4（「初始账号登陆-任务-入门」那个服；NINEYIN_JYZ_STAGE 或
-// gm jyz 改）：二内 / 三内 / 镇派三章已完成、四内进行中。
+// gm jyz / gm switch jyz 改，运维面板「功能开关」页走后者）：二内 / 三内 / 镇派三章已完成、
+// 四内进行中。
 // m414 "gamestep" 是新手引导阶段（entergen/guide.go），与这里的阶段不是一回事，不动。
 
 import (
@@ -181,7 +182,7 @@ func (s *Server) handleJiuYinzhiQuery(pl *Player, message entergen.CustomInbound
 		if frame, err := jyzDomainFrame(jyzMsgCloseAward); err == nil {
 			s.sendToClient(pl, frame)
 		}
-		s.jyzAnswerStep(pl, false)
+		s.jyzAnswerStep(pl)
 		s.bodyScaleRedelay(pl)
 	case jyzSubGetEvent, jyzSubEventDetail:
 		index := 0
@@ -290,12 +291,12 @@ func jyzClientStep(stage int32) int32 {
 }
 
 // jyzAnswerStep 770/6 的 419：本次进场还没告诉过客户端当前阶段（或阶段变了）才发——官服
-// 同一次进场里重查只回 416/6，退到选角再进又回一次（jyzEnterReset 清）。force 用于 GM
-// 改了阶段：不管告诉过没有都重发。
-func (s *Server) jyzAnswerStep(pl *Player, force bool) {
+// 同一次进场里重查只回 416/6，退到选角再进又回一次（jyzEnterReset 清）。GM 改了阶段后
+// 的重收（jyzStageApplied）同走这里：客户端已经拿着这个阶段就不重发。
+func (s *Server) jyzAnswerStep(pl *Player) {
 	stage, _ := jyzStageOf(s.jyzCatalog().Len())
 	step := jyzClientStep(stage)
-	if pl.jyzToldStep == step && !force {
+	if pl.jyzToldStep == step {
 		return
 	}
 	if frame, err := entergen.CustomMessageFrame(serverJiuYinZhiStep, entergen.CustomInt(step)); err == nil {
@@ -312,10 +313,48 @@ func jyzEnterReset(pl *Player) {
 
 // ---- GM ----
 
-// gmJyzCommand gm jyz <who> [status | stage <阶段> | active <章>]：区服阶段的读数与测试
-// 动作（进程级，不落库；没设＝NINEYIN_JYZ_STAGE，再退缺省 4）。
-func (s *Server) gmJyzCommand(nc net.Conn, pl *Player, who string, fields []string) {
+// jyzStatusText 阶段读数的一句话（gm jyz / gm switch jyz 共用）：生效值在前、设值与 env
+// 在括号里（设 0 / -1＝没设）。
+func (s *Server) jyzStatusText() string {
 	c := s.jyzCatalog()
+	stage2, active2 := jyzStageOf(c.Len())
+	jyzMu.Lock()
+	stage, active := jyzStage, jyzActive // 动作之后的设值（回显要打新的）
+	jyzMu.Unlock()
+	envText := strings.TrimSpace(os.Getenv(jyzStageEnv))
+	if envText == "" {
+		envText = "未设"
+	}
+	return fmt.Sprintf("目录 %d 章；阶段 %d（设 %d，env %s，419 发 %d）进行中章 %d（设 %d）；下发 %d 章",
+		c.Len(), stage2, stage, envText, jyzClientStep(stage2), active2, active, jyzEmitted(c.Len(), stage2, active2))
+}
+
+// jyzStageApplied GM 改了全服阶段之后让在线玩家跟上：带九阴志函数门（22 / 33）条件的任务
+// 重判（任务标记即时刷新，不等定时扫），419 重收（人物面板的宝箱锁跟着阶段走；客户端没开
+// 人物面板时收到 419 也不落，官服形）。extra = 名册之外一定要跟上的那个（gm jyz 的目标）。
+func (s *Server) jyzStageApplied(extra *Player) {
+	seen := map[*Player]bool{}
+	touch := func(pl *Player) {
+		if pl == nil || seen[pl] {
+			return
+		}
+		seen[pl] = true
+		s.condChanged(pl, condSrcFunc("22"), condSrcFunc("33"))
+		if pl.haveRoleState && pl.bot == nil {
+			s.jyzAnswerStep(pl)
+		}
+	}
+	touch(extra)
+	for _, pl := range s.players.Snapshot() {
+		touch(pl)
+	}
+}
+
+// gmJyzCommand gm jyz <who> [status | stage <阶段> | active <章>]：区服阶段的读数与测试
+// 动作（进程级，不落库；没设＝NINEYIN_JYZ_STAGE，再退缺省 4）。全服面（无目标）在
+// gmswitch.go gm switch jyz。
+func (s *Server) gmJyzCommand(nc net.Conn, pl *Player, who string, fields []string) {
+	changed := false
 	if len(fields) >= 4 {
 		value, err := strconv.ParseInt(fields[3], 10, 32)
 		if err != nil {
@@ -334,18 +373,10 @@ func (s *Server) gmJyzCommand(nc net.Conn, pl *Player, who string, fields []stri
 			return
 		}
 		jyzMu.Unlock()
+		changed = true
 	}
-	stage2, active2 := jyzStageOf(c.Len())
-	jyzMu.Lock()
-	stage, active := jyzStage, jyzActive // 动作之后的设值（回显要打新的）
-	jyzMu.Unlock()
-	envText := strings.TrimSpace(os.Getenv(jyzStageEnv))
-	if envText == "" {
-		envText = "未设"
+	if changed {
+		s.jyzStageApplied(pl) // 目标与全服在线玩家一起跟上（任务重判、人物面板宝箱锁重收 419）
 	}
-	fmt.Fprintf(nc, ">gm jyz: %s 目录 %d 章；阶段 %d（设 %d，env %s，419 发 %d）进行中章 %d（设 %d）；下发 %d 章\r",
-		who, c.Len(), stage2, stage, envText, jyzClientStep(stage2), active2, active, jyzEmitted(c.Len(), stage2, active2))
-	if len(fields) >= 4 && fields[2] == "stage" {
-		s.jyzAnswerStep(pl, true) // 人物面板宝箱锁跟着阶段走
-	}
+	fmt.Fprintf(nc, ">gm jyz: %s %s\r", who, s.jyzStatusText())
 }

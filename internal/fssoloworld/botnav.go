@@ -25,6 +25,8 @@ type botNav struct {
 	lastRep  time.Time
 	lastProg float64 // 上一拍离目的地的距离（卡住判定）
 	stuck    int
+	y0, y1  float64 // 起终点地面高度（锚点之间跳行时按路程插值；两者相等＝Y 不变）
+	total   float64 // 起点离目的地的平面距离（插值分母）
 }
 
 // botNavTick 导航一拍：推进＋上报（now＝combatNow，测试可拨）。locked＝
@@ -72,11 +74,18 @@ func (s *Server) botNavTick(bot *Player, b *botState, now time.Time, locked bool
 	}
 	step := math.Min(dist-stop, botWalkSpeed*botReportStep.Seconds())
 	nx, nz := pos[0]+dx/dist*step, pos[2]+dz/dist*step
+	// Y 沿起终点插值（botWalkToY 给了两端高度时；按这一步走完后的路程算，末步正好落到
+	// 终点高度）；没给就沿用登场时的高度。
+	ny := pos[1]
+	if b.nav.y0 != b.nav.y1 {
+		frac := 1 - (dist-step-stop)/math.Max(b.nav.total-stop, 1e-6)
+		ny = b.nav.y0 + (b.nav.y1-b.nav.y0)*min(max(frac, 0), 1)
+	}
 	heading := math.Atan2(dx, dz)
 	if heading < 0 {
 		heading += 2 * math.Pi
 	}
-	s.dispatchCustom(bot, botMoveMessage(7, nx, pos[1], nz, heading, b.nav.dest[0], b.nav.dest[1], botWalkSpeed))
+	s.dispatchCustom(bot, botMoveMessage(7, nx, ny, nz, heading, b.nav.dest[0], b.nav.dest[1], botWalkSpeed))
 }
 
 // botWalkTo 设定目的地（同目的地重复设定为幂等：目的地挪动不足半米不重置，
@@ -91,6 +100,14 @@ func botWalkTo(b *botState, x, z, stopDist float64) {
 	b.nav.stopDue = false
 	b.nav.lastProg = math.MaxFloat64
 	b.nav.stuck = 0
+	b.nav.y0, b.nav.y1, b.nav.total = 0, 0, 0
+}
+
+// botWalkToY 同 botWalkTo，Y 从 fromY 沿路程走到 toY（锚点之间跳行：两端都是真实地面
+// 高度）；(x0, z0)＝出发点。
+func botWalkToY(b *botState, x0, fromY, z0, x, toY, z, stopDist float64) {
+	botWalkTo(b, x, z, stopDist)
+	b.nav.y0, b.nav.y1, b.nav.total = fromY, toY, math.Hypot(x-x0, z-z0)
 }
 
 // botStand 收步：清目的地，站定上报由下一拍导航补发。
@@ -125,7 +142,7 @@ func botMoveMessage(state int32, x, y, z, orient, destX, destZ, speed float64) e
 	}
 	return entergen.CustomInbound{Opcode: 0x0A, Values: []entergen.CustomInboundValue{
 		{Type: 2, Int32: clientCustomMovementUpload},
-		{Type: 2, Int32: -0x60000000}, // intent＝0xA0000000（位移包同款；负数补码写法避免常量溢出）
+		{Type: 2, Int32: 0}, // intent 0：给旁观者的记录照旧回落（行走 0x0f01、停止 0），不混用真人客户端的移动 id
 		{Type: 2, Int32: state},
 		f32(x), f32(y), f32(z), f32(destX), f32(destZ), f32(speed), f32(orient),
 		{Type: 3, Int64: time.Now().UnixMilli()},
@@ -133,14 +150,15 @@ func botMoveMessage(state int32, x, y, z, orient, destX, destZ, speed float64) e
 }
 
 // botMotionPacket 67B 位移包（0x0A 短式，state=4 站定）——虚拟客户端的首条
-// 活动消息：触发 NPC 物化与互见建档（线形与 presence_test.motionPacketOf 同源）。
+// 活动消息：触发 NPC 物化与互见建档（线形与 presence_test.motionPacketOf 同源，intent 取 0——同
+// botMoveMessage）。
 func botMotionPacket(x, y, z, orient float32) []byte {
 	frame := make([]byte, 67)
 	frame[0] = 0x0A
 	binary.LittleEndian.PutUint16(frame[0x15:], 8)
 	at := 0x17
 	for _, v := range [][2]uint32{
-		{2, 15}, {2, 0xA0000000}, {2, 4},
+		{2, 15}, {2, 0}, {2, 4},
 		{4, math.Float32bits(x)}, {4, math.Float32bits(y)},
 		{4, math.Float32bits(z)}, {4, math.Float32bits(orient)},
 	} {

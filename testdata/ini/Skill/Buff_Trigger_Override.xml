@@ -95,14 +95,8 @@
   <Property ID="CS_single_wh3" Event="hit" Target="victim" Add="buf_CS_single_wh3" Source="manual"
             Word="沙海之鸣" Clause="对自身周围15米内敌方造成伤害包并使其3秒内招式伤害及闪避率降低35%"/>
 
-  <!--出招过程的霸体状态给自身（裁决 2026-12-18；状态定义：不能被锁定，不能被击飞，击退，击倒）：出招即挂。
-      产物按「族里的后续状态」把它们关成了说不准哪一拍。-->
-  <Property ID="CS_jh_jsjf05" Event="cast" Target="self" Add="buf_CS_jh_jsjf05_02" Source="manual"
-            Word="弱霸体（黄）" Clause="（出招过程为黄霸体状态,攻击附带1秒僵直）"/>
-  <Property ID="CS_jh_qzjf03" Event="cast" Target="self" Add="buf_CS_jh_qzjf03_01" Source="manual"
-            Word="强霸体（红）" Clause="出招过程为红霸体状态"/>
-  <Property ID="CS_wh_hyj02" Event="cast" Target="self" Add="buf_CS_wh_hyj02_01" Source="manual"
-            Word="弱霸体（黄）" Clause="招式释放时为黄霸体状态且负面状态无法打断此次出招"/>
+  <!--出招过程的霸体状态（裁决 2026-12-18：出招即挂）：剑指苍龙 CS_jh_jsjf05、轻弄梅雪 CS_jh_qzjf03、水月镜花 CS_wh_hyj02 的族里自带带霸体位的
+      状态，产物自己出招挂、收招摘（cast-armor，armor.go），这里不用写。-->
 
   <!-- 2026-12-18 第二批裁决（用户逐条「解答」）：出招载体的几个根状态按裁决挂自身；太玄 / 曹沫劫桓公按裁决给目标。
        同日审查（ponytail-review）按属性包与文本表关掉四行：黄泉恶水的根（傀儡对象的）、蛇伏于泥 / 曹沫劫桓公的根（没有属性包，只有图标）、
@@ -279,4 +273,18 @@
   <Property ID="wx_wd_tymz03" Event="hit" Target="victim" Add="buf_wx_wd_tymz03" Source="manual"
             Why="减速 30% 无条件：条件只系在自身添「天王托塔」那一句上" Word="天王托塔(减速)"
             Clause="对周围3米范围内的所有目标造成669点伤害,并造成内伤减速30%,持续3秒"/>
+
+  <!--出招霸体挂出招（2026-12-22，用户裁决）。蛟龙擘水·自动施展的那一招（CS_jh_jsjf01_hide）：主招 CS_jh_jsjf01「成功施展5次本招式后，
+      会自动施展一次黄霸体招式：击飞周围敌人」，描述「对周围目标造成伤害包，黄霸体，击飞」没写出招时点，产物按缺省挂了命中——关掉；
+      出招那一行产物自己出（cast-armor，armor.go）。
+      （天工合卷 CS_jhgp_wjj09_hide、东皇敕令 wuji_CS_jh_jgsj08 的「招式出手时为红霸体状态」「招式出手时获得1层赦令」是生成器改认「出手」后
+      产物自己出的出招行，这里不用写。）-->
+  <Property ID="CS_jh_jsjf01_hide" Event="hit" Target="self" Enabled="0" Add="buf_CS_jh_jsjf01_hide" Source="manual"
+            Why="裁决 2026-12-22：自动施展的黄霸体招是出招霸体，产物按 cast-armor 出招即挂，不挂命中" Word="蛟龙擘水" Clause="对周围目标造成伤害包，黄霸体，击飞"/>
+  <!--醉走红尘（wx_jl_jlzj01）：「如果目标闪避攻击,自己提高10%的暴击率」是被闪开才挂（同明灭 wx_sl_lzs01）。描述用的是半角逗号，生成器的
+      「如果 …，」没认出来，产物出了无条件的命中行（每次命中都挂）——关掉，改 miss。-->
+  <Property ID="wx_jl_jlzj01" Event="hit" Target="self" Enabled="0" Add="buf_wx_jl_jlzj01" Source="manual"
+            Why="目标闪避才触发：改挂 miss（下一行），不挂命中" Word="醉走红尘" Clause="对目标造成126点伤害,如果目标闪避攻击,自己提高10%的暴击率,持续10秒"/>
+  <Property ID="wx_jl_jlzj01" Event="miss" Add="buf_wx_jl_jlzj01" Source="manual"
+            Word="醉走红尘" Clause="如果目标闪避攻击,自己提高10%的暴击率,持续10秒"/>
 </Object>

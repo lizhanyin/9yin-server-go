@@ -162,7 +162,8 @@ func (s *Server) handleMovementUpload(pl *Player, message entergen.CustomInbound
 	s.itemReadInterruptOnMotion(pl) // 读条中途走动 / 腾空：打断（itemuse.go；位置没被收编的上报走不到这里）
 	s.autoParryOnMotion(pl)         // 自动举的架：走动 / 腾空即收（autoparry.go）
 	// 玩家互见（presence.go）：行走（state 7 地面布局：idx6/7 目的地、idx8 速度）转一条行走记录，
-	// 停步 / 原地转向（state 4）转一条停止记录；起跳 8 / 腾空 6 / 轻功布局的 7（冲刺 / 滑翔）转本人
+	// 停步 / 原地转向（state 4）转一条停止记录，两种记录的标志位都是 idx1 移动 id 原样（官服口径，
+	// presence.go 头注）；起跳 8 / 腾空 6 / 轻功布局的 7（冲刺 / 滑翔）转本人
 	// 回显的那一条物理记录（官服旁观者收的就是带跳跃 / 滑翔标志位的它，群战包 §9.7；2026-12-18 补，
 	// 此前不转——旁观者眼里放轻功的人是走过去 / 站着不动的）。state 7 的轻功布局不能按地面布局读
 	// （目标高度会被当成目的地 z、水平坐标 tz 当成速度）。起跳上报带的（跳跃速度, 重力）另记下来
@@ -174,15 +175,16 @@ func (s *Server) handleMovementUpload(pl *Player, message entergen.CustomInbound
 			}
 		}
 	}
+	moveID, _ := values[1].ExactInt32()
 	switch {
 	case state == moveStateStop:
-		s.presenceStop(pl, pos)
+		s.presenceStop(pl, pos, uint32(moveID))
 	case state == moveStateMove && len(values) >= 9 && !airLayout:
 		speed, okSpeed := customFloat(values[8])
 		destX, okX := customFloat(values[6])
 		destZ, okZ := customFloat(values[7])
 		if okSpeed && okX && okZ {
-			s.presenceWalk(pl, pos[0], pos[1], pos[2], destX, destZ, speed)
+			s.presenceWalk(pl, pos[0], pos[1], pos[2], destX, destZ, speed, uint32(moveID))
 		}
 	case echoed && (state == moveStateTakeoff || state == moveStateAir || airLayout):
 		s.presenceAir(pl, entry, pos, airLayout)

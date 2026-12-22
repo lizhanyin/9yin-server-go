@@ -89,7 +89,27 @@ func (s *Server) botSpawnConfigured(owner *Player, cfg botConfig, profile *botPr
 		owner.roleState.Position[2] + math.Cos(orient)*ahead,
 		orient,
 	}
-	rst1, err = rolestate.MarshalRoleState(state)
+	name := cfg.name
+	if name == "" {
+		name = owner.Name + "的假人"
+	}
+	return s.botEnter(state, cfg, profile, name, ownerKey)
+}
+
+// botNameTaken 这个名能不能给机器人（在线的 AI 玩家 / 离线机器人）用：在线玩家的名（玩家
+// 总表）＋ 在场化身的名 ＋ 名册里未删除角色的名——离线的同名真人也要避开：他随后上线会
+// 顶掉机器人的名字索引。
+func (s *Server) botNameTaken(name string) bool {
+	return s.players.FindByName(name) != nil || s.offline.shadows[name] != nil ||
+		s.names != nil && s.names.FindName(name) && !s.names.GetDeleted(name)
+}
+
+// botEnter 无连接登录（生成者的克隆人与常驻机器人共用这一段）：合成键 / 账号 /
+// 唯一名 → 与真人同一条进场链 → 挂脑 → 首拍。state＝这一只的档（设置已套好、已
+// 落位）；owner＝生成者（persistKey；0＝常驻机器人，没有生成者——botfarm.go）。
+// 调用方须在事件循环上。
+func (s *Server) botEnter(state rolestate.RoleState, cfg botConfig, profile *botProfile, name string, owner uint64) (*Player, error) {
+	rst1, err := rolestate.MarshalRoleState(state)
 	if err != nil {
 		return nil, fmt.Errorf("克隆档案失败: %w", err)
 	}
@@ -111,23 +131,15 @@ func (s *Server) botSpawnConfigured(owner *Player, cfg botConfig, profile *botPr
 	if key == 0 {
 		return nil, errors.New("合成连接键耗尽")
 	}
-	name := cfg.name
-	if name == "" {
-		name = owner.Name + "的假人"
-	}
-	// 撞名加序号（加在原名上）：在线玩家的名（玩家总表）＋ 名册里未删除角色的名
-	// ——离线的同名真人也要避开：他随后上线会顶掉机器人的名字索引。
-	taken := func(name string) bool {
-		return s.players.FindByName(name) != nil ||
-			s.names != nil && s.names.FindName(name) && !s.names.GetDeleted(name)
-	}
-	for base, n := name, 2; taken(name); n++ {
+	// 撞名加序号（加在原名上）；哪些名不能用见 botNameTaken。
+	for base, n := name, 2; s.botNameTaken(name); n++ {
 		name = base + strconv.Itoa(n)
 	}
 
 	// 标记先于任何下行帧（R1：进场帧从第一帧起走机器人出口）。
 	bot := s.players.AddPlayer(key, 0, account)
-	bot.bot = &botState{owner: ownerKey, leader: ownerKey, mode: cfg.mode, style: cfg.style}
+	bot.bot = &botState{owner: owner, leader: owner, mode: cfg.mode, style: cfg.style,
+		resident: cfg.mode == botRoam}
 	if profile != nil { // 出招范围 / 套路 / 每击伤害（档的那一面已落在克隆档上）
 		bot.bot.skillSet, bot.bot.taolu, bot.bot.dmg = profile.use, profile.taolu, profile.dmg
 	}
@@ -215,11 +227,12 @@ func (s *Server) releasePlayerBots(owner *Player) {
 	}
 }
 
-// botCount / botCountOf 在场机器人计数（上限用；已下场的从总表移除，不计）。
+// botCount / botCountOf 生成者名下的在场机器人计数（上限用；已下场的从总表移除，
+// 不计）。常驻机器人（botfarm.go）按投放器配置增减，不计——不占生成者那边的上限。
 func (s *Server) botCount() int {
 	n := 0
 	for _, pl := range s.players.Snapshot() {
-		if pl.botLive() {
+		if pl.botLive() && !pl.bot.resident {
 			n++
 		}
 	}

@@ -38,7 +38,7 @@ const vals = (line, c = full) => {
 };
 
 /* ---- 1. 命令表 ---- */
-assert.equal(G.COMMANDS.length, 64, "命令条数（world gmcmd.go 的 case + ratio / loot / items / taolu / ngbooks 五个无目标分流；world 加命令时前端命令表一起改）");
+assert.equal(G.COMMANDS.length, 65, "命令条数（world gmcmd.go 的 case + ratio / loot / items / taolu / ngbooks / switch / robot 无目标分流；world 加命令时前端命令表一起改）");
 assert.equal(new Set(G.COMMANDS.map((c) => c.name)).size, G.COMMANDS.length, "命令名不重复");
 assert.equal(G.COMMANDS[0].name, "ratio", "补全列表按表的语义序（ratio / 读状态 / 改属性打头），不按字典序");
 for (const c of G.COMMANDS) {
@@ -80,7 +80,11 @@ eq(vals("gm view 叶孤鸿 普"), ["41"], "按说明文字过滤（普攻）");
 eq(vals("gm guide 叶孤鸿 "), ["start", "skip"]);
 eq(vals("gm origin 叶孤鸿 "), ["list", "prize", "get", "show", "why", "refresh"], "origin 子动作含条件读数与全量重判");
 eq(vals("gm task 叶孤鸿 "), ["why", "npc", "offerable", "accept", "done", "reset"], "task 子动作");
-eq(vals("gm switch "), ["list", "open", "close"], "switch 无目标：子动作紧跟命令");
+eq(vals("gm switch "), ["list", "open", "close", "jyz"], "switch 无目标：子动作紧跟命令（jyz＝九阴志阶段）");
+eq(vals("gm switch jyz "), ["stage", "active"], "jyz 的两个动作可同给");
+eq(vals("gm switch close "), ["*"], "close 的首位：* 全关；开关号是自由参数（只给提示）");
+assert.match(res("gm switch close ").hint, /开关号/, "close 的开关号位给提示");
+assert.match(res("gm switch open ").hint, /开关号/, "open 的开关号位给提示");
 eq(vals("gm school 叶孤鸿 "), ["join", "leave", "guide", "mark", "rule"], "school 子动作（可省略＝读数）");
 eq(vals("gm school 叶孤鸿 leave "), ["1", "2", "3"], "leave 的方式枚举");
 eq(vals("gm ratio "), ["act", "livepoint", "faculty", "zhenqi", "respawn", "drop"], "ratio 全服键含 drop");

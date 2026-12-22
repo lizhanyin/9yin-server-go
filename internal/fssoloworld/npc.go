@@ -168,7 +168,13 @@ func (s *Server) sceneNPCEnter(pl *Player, scene string, origin [4]float64) [][]
 	s.releasePlayerBots(pl)            // 旧场景的 AI 玩家一并清除（botlogin.go；机器人自己的物化不持有机器人，幂等）
 	s.lifeLeaveScene(pl)               // 采集 / 钓鱼会话随场景作废（lifegather.go；机器人无会话，幂等）
 	dir := s.playerSceneKey(pl, scene) // 副本实例挂实例号（clonescene.go）；世界场景＝目录名（现状）
-	frames, visible := s.sceneNPCViewFrames(dir, origin)
+	var frames [][]byte
+	var visible map[uint32]bool
+	if pl.bot != nil {
+		_, visible = s.sceneNPCVisible(dir, origin) // 机器人没有客户端：只记可见集，不编码（帧只会被出口丢）
+	} else {
+		frames, visible = s.sceneNPCViewFrames(dir, origin)
+	}
 	pl.npcMu.Lock()
 	pl.npcPos = origin
 	pl.npcScene = dir
@@ -202,20 +208,29 @@ func (s *Server) sceneNPCFrames(key string, origin [4]float64) [][]byte {
 // 资源 override → 巡逻坐标采样 → 编码。装载失败返回空——NPC 是增强
 // 下发，不阻塞进场。dir=已解析摆放目录名。
 func (s *Server) sceneNPCViewFrames(dir string, origin [4]float64) ([][]byte, map[uint32]bool) {
-	if !npcPushEnabled() {
+	spawns, visible := s.sceneNPCVisible(dir, origin)
+	if visible == nil {
 		return nil, nil
 	}
-	spawns := s.sceneNPCSpawns(dir, origin)
 	frames, err := npcfeed.Frames(spawns, npcForm())
 	if err != nil {
 		s.trace("npc frames: %v", err)
 		return nil, nil
 	}
+	return frames, visible
+}
+
+// sceneNPCVisible 视口子集与其可见 ident 集，不编码（sceneNPCViewFrames 的前半段）。
+func (s *Server) sceneNPCVisible(dir string, origin [4]float64) ([]npcfeed.Spawn, map[uint32]bool) {
+	if !npcPushEnabled() {
+		return nil, nil
+	}
+	spawns := s.sceneNPCSpawns(dir, origin)
 	visible := make(map[uint32]bool, len(spawns))
 	for _, spawn := range spawns {
 		visible[spawn.ObjectID] = true
 	}
-	return frames, visible
+	return spawns, visible
 }
 
 // sceneNPCSpawns 视口子集（坐标已采样到当前时刻）：全量模式（半径 0）
@@ -665,8 +680,8 @@ func (s *Server) npcPatrolTick(now time.Time) {
 	}
 	nowMs := now.UnixMilli()
 	for _, pl := range s.players.Snapshot() {
-		if pl.State != PlOnline {
-			continue
+		if pl.State != PlOnline || pl.bot != nil {
+			continue // 机器人没有客户端：巡逻帧只会被出口丢掉，不必扫场景
 		}
 		pl.npcMu.Lock()
 		if pl.npcVisible == nil || now.Before(pl.patrolReadyAt) {

@@ -40,6 +40,9 @@ func (s *Server) StartEcho(addr string, port int) error {
 	ec.ln = ln
 	s.echo = ec
 	go ec.accept()
+	// 开关名表（gmswitch.go）预热：gm 命令跑在事件循环上，头一回 gm switch 不该现扫
+	// 四张字表（共四十余 MB）把整服的 tick 卡住。
+	go warmSwitchNames()
 	return nil
 }
 

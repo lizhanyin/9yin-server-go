@@ -181,13 +181,19 @@ func motionPacket(x, y, z, orient float32) []byte {
 	return motionPacketOf(4, x, y, z, orient)
 }
 
-// motionPacketOf 任意 state 的 67B 位移包（线形同上）。
+// motionPacketOf 任意 state 的 67B 位移包（线形同上；intent 取真机点地站定的 0xa0000000）。
 func motionPacketOf(state int32, x, y, z, orient float32) []byte {
+	return motionPacketWith(0xA0000000, state, x, y, z, orient)
+}
+
+// motionPacketWith 任意移动 id（intent）与 state 的 67B 位移包：官服停止记录的标志位就是它原样
+// （站定 0xa0000000、走动中发起的停 0xa0000900、WASD 0x00000000）。
+func motionPacketWith(intent uint32, state int32, x, y, z, orient float32) []byte {
 	frame := make([]byte, 67)
 	frame[0] = 0x0A
 	binary.LittleEndian.PutUint16(frame[0x15:], 8)
 	at := 0x17
-	for _, v := range [][2]uint32{{2, 15}, {2, 0xA0000000}, {2, uint32(state)}, {4, math.Float32bits(x)}, {4, math.Float32bits(y)},
+	for _, v := range [][2]uint32{{2, 15}, {2, intent}, {2, uint32(state)}, {4, math.Float32bits(x)}, {4, math.Float32bits(y)},
 		{4, math.Float32bits(z)}, {4, math.Float32bits(orient)}} {
 		frame[at] = byte(v[0])
 		binary.LittleEndian.PutUint32(frame[at+1:], v[1])
@@ -535,11 +541,12 @@ func TestPresenceViewMatchesFreshFrame(t *testing.T) {
 
 // 位移转发（官服群战包 §9.7：客户端位移上报逐条转发，不给玩家发 State）。行走上报（msg15
 // state 7 长式）→ 一条行走记录：目的地＝上报的目的地（Y 取当前 Y）、朝向＝当前位置到目的地
-// 的方向、速度＝上报速度、rotate＝±π（号＝最短转向的方向）、标志 0x0f01；停步 /
-// 原地转向（67B 位移包）→ 一条停止记录：目的地＝当前位、朝向＝上报朝向、速度 0、标志 0；停着
-// 没动零帧；腾空各态（起跳 8 / 空中 6）转本人回显的那一条物理记录（2026-12-18 补；静止心跳不
-// 转）；起跳上报带的跳跃速度 / 重力记下来，之后记录的 Motion2 / 3 带着，首跳前 0 / 0；骑乘标志
-// 0x3104、rotate 0；没人看零帧。
+// 的方向、速度＝上报速度、rotate＝±π（号＝最短转向的方向）、标志＝上报的移动 id 原样（这里
+// 夹具的 0xa000 不是行走族，回落 0x0f01；原样的用例见 TestPresenceMoveID）；停步 /
+// 原地转向（67B 位移包）→ 一条停止记录：目的地＝当前位、朝向＝上报朝向、速度 0、标志＝包里的
+// 移动 id 原样（夹具 0xa0000000）；停着没动零帧；腾空各态（起跳 8 / 空中 6）转本人回显的那一条
+// 物理记录（2026-12-18 补；静止心跳不转）；起跳上报带的跳跃速度 / 重力记下来，之后记录的
+// Motion2 / 3 带着，首跳前 0 / 0；骑乘标志 0x3104、rotate 0；没人看零帧。
 func TestPresenceMove(t *testing.T) {
 	s, a, b := presencePair(t)
 	s.presenceEnter(a)
@@ -583,7 +590,8 @@ func TestPresenceMove(t *testing.T) {
 	if e := presenceEntry(t, got[0], presenceIDA); e.dest != [4]float32{10, 0.5, 21.5, float32(math.Atan2(-2, 1) + 2*math.Pi)} || e.speed != 4.5 {
 		t.Fatalf("往回走的记录=%+v", e)
 	}
-	// 停（67B 位移包）：一条停止记录——目的地＝上报位、朝向＝上报朝向、速度 0、rotate 0、标志 0。
+	// 停（67B 位移包）：一条停止记录——目的地＝上报位、朝向＝上报朝向、速度 0、rotate 0、标志＝包里
+	// 的移动 id 原样（夹具 0xa0000000）。
 	stop := func(x, y, z, orient float32) [][]byte {
 		t.Helper()
 		return cardCapture(t, b, func() { s.clientActivity(a, motionPacket(x, y, z, orient)) })
@@ -592,7 +600,7 @@ func TestPresenceMove(t *testing.T) {
 	if len(got) != 1 || got[0][0] != 0x21 {
 		t.Fatalf("停步应只发一条 0x21 停止记录：%x", opOf(got))
 	}
-	if e := presenceEntry(t, got[0], presenceIDA); e != (presenceRec{dest: [4]float32{12, 0.5, 20.5, 2.5}}) {
+	if e := presenceEntry(t, got[0], presenceIDA); e != (presenceRec{dest: [4]float32{12, 0.5, 20.5, 2.5}, flags: 0xA0000000}) {
 		t.Fatalf("停止记录=%+v", e)
 	}
 	// 停着没动（同一包再报）：零帧。
@@ -604,7 +612,7 @@ func TestPresenceMove(t *testing.T) {
 	if len(got) != 1 {
 		t.Fatalf("原地转向应转发一条：%x", opOf(got))
 	}
-	if e := presenceEntry(t, got[0], presenceIDA); e != (presenceRec{dest: [4]float32{12, 0.5, 20.5, 1.25}}) {
+	if e := presenceEntry(t, got[0], presenceIDA); e != (presenceRec{dest: [4]float32{12, 0.5, 20.5, 1.25}, flags: 0xA0000000}) {
 		t.Fatalf("原地转向记录=%+v", e)
 	}
 	// 起转方向以上一次停止记录的朝向（1.25）起算：往正前（−z，朝向 π）走是往大了转 → rotate = +π
@@ -622,7 +630,7 @@ func TestPresenceMove(t *testing.T) {
 	if len(got) != 1 {
 		t.Fatalf("行走后停步应发停止记录：%x", opOf(got))
 	}
-	// TVarList 形态的停步上报（state 4）也转停止记录（这里只认位置）。
+	// TVarList 形态的停步上报（state 4）也转停止记录：标志同样取 idx1 原样（这里 0xa000，低字节 0 是停止族）。
 	got = cardCapture(t, b, func() {
 		s.handleMovementUpload(a, customMsg(15, customInt(0xA000), customInt(4),
 			customFloat32(13), customFloat32(0.5), customFloat32(20.5), customFloat32(9), customInt(1)))
@@ -630,7 +638,7 @@ func TestPresenceMove(t *testing.T) {
 	if len(got) != 1 || got[0][0] != 0x21 {
 		t.Fatalf("TVarList 停步应只发一条 0x21 停止记录：%x", opOf(got))
 	}
-	if e := presenceEntry(t, got[0], presenceIDA); [3]float32(e.dest[:3]) != [3]float32{13, 0.5, 20.5} {
+	if e := presenceEntry(t, got[0], presenceIDA); [3]float32(e.dest[:3]) != [3]float32{13, 0.5, 20.5} || e.flags != 0xA000 {
 		t.Fatalf("TVarList 停步记录=%+v", e)
 	}
 	// 骑乘：标志 0x3104、rotate 0。
@@ -692,7 +700,7 @@ func TestPresenceMove(t *testing.T) {
 	if len(got) != 1 {
 		t.Fatalf("起跳后停步应发停止记录：%x", opOf(got))
 	}
-	if e := presenceEntry(t, got[0], presenceIDA); e.m2 != 5.5 || e.m3 != 9.8 || e.flags != 0 {
+	if e := presenceEntry(t, got[0], presenceIDA); e.m2 != 5.5 || e.m3 != 9.8 || e.flags != 0xA0000000 {
 		t.Fatalf("起跳后的停止记录应带 (5.5, 9.8)：%+v", e)
 	}
 	if got = cardCapture(t, b, func() { s.clientActivity(a, motionPacketOf(6, 12, 1.5, 20.5, 1.25)) }); len(got) != 0 {
@@ -705,6 +713,108 @@ func TestPresenceMove(t *testing.T) {
 	}
 	if again := stop(60, 0, 70, 1); len(again) != 0 {
 		t.Fatalf("没人看时停步不应发帧：%x", again)
+	}
+}
+
+// 记录的标志位＝客户端上报的移动 id 原样（官服队伍.pcapng 55549 线本机玩家逐条对拍：行走
+// 0xa0000f01 / 0x00000f01 / 慢走 0xa0004501、站定 0xa0000000、走动中发起的停 0xa0000900；2026-12-22 改——
+// 此前行走恒 0x0f01、停止恒 0，站定与走动中发起的停在旁观者那头成了同一种）。行走 id 低字节不是
+// 01 走 / 04 骑乘、停止 id 低字节不是 0 的回落基础位；rotate 0 仍只看会话的骑乘态；服务端自己挪位
+// 的停止记录取基础位；同位同向的停步哪怕 id 变了也零帧（已知边界）。
+func TestPresenceMoveID(t *testing.T) {
+	for _, c := range []struct {
+		moveID  uint32
+		mounted bool
+		want    uint32
+	}{
+		{0xA0000F01, false, 0xA0000F01}, {0x00000F01, false, 0x00000F01}, {0x20000F01, false, 0x20000F01},
+		{0xA0004501, false, 0xA0004501}, {0xA0003404, false, 0xA0003404}, {0x00000F01, true, 0x00000F01},
+		{0xA0000000, false, presenceWalkFlags}, {0, false, presenceWalkFlags}, {0xA000, false, presenceWalkFlags},
+		{0x00001234, false, presenceWalkFlags}, {0xA0000000, true, presenceRideFlags},
+	} {
+		if got := presenceWalkRecordFlags(c.moveID, c.mounted); got != c.want {
+			t.Errorf("行走标志位 id=%#08X mounted=%v：得 %#08X want %#08X", c.moveID, c.mounted, got, c.want)
+		}
+	}
+	for _, c := range []struct {
+		moveID, want uint32
+	}{
+		{0xA0000900, 0xA0000900}, {0xA0000000, 0xA0000000}, {0x00000000, 0}, {0xA0000B00, 0xA0000B00},
+		{0x00000F01, presenceStopFlags}, {0xA000, 0xA000},
+	} {
+		if got := presenceStopRecordFlags(c.moveID); got != c.want {
+			t.Errorf("停止标志位 id=%#08X：得 %#08X want %#08X", c.moveID, got, c.want)
+		}
+	}
+
+	s, a, b := presencePair(t)
+	s.presenceEnter(a)
+	s.presenceEnter(b)
+	walk := func(id uint32, x, z, destX, destZ float32) presenceRec {
+		t.Helper()
+		got := cardCapture(t, b, func() {
+			s.handleMovementUpload(a, customMsg(15, customInt(int32(id)), customInt(7), customFloat32(x), customFloat32(0), customFloat32(z),
+				customFloat32(destX), customFloat32(destZ), customFloat32(3.9), customFloat32(3.14), customInt(1)))
+		})
+		if len(got) != 1 || got[0][0] != 0x21 {
+			t.Fatalf("行走应只发一条 0x21：%x", opOf(got))
+		}
+		return presenceEntry(t, got[0], presenceIDA)
+	}
+	stop := func(intent uint32, x, z, orient float32) presenceRec {
+		t.Helper()
+		got := cardCapture(t, b, func() { s.clientActivity(a, motionPacketWith(intent, 4, x, 0, z, orient)) })
+		if len(got) != 1 || got[0][0] != 0x21 {
+			t.Fatalf("停步应只发一条 0x21：%x", opOf(got))
+		}
+		return presenceEntry(t, got[0], presenceIDA)
+	}
+	// 点地走（寻路族）：标志原样 0xa0000f01；rotate 照旧按最短转向取号（建档朝向 1 → 0.59，−π）。
+	if e := walk(0xA0000F01, 10, 20, 12, 23); e.flags != 0xA0000F01 || e.rotate != float32(-math.Pi) || e.speed != 3.9 ||
+		[3]float32(e.dest[:3]) != [3]float32{12, 0, 23} {
+		t.Fatalf("点地行走记录=%+v", e)
+	}
+	// WASD（带状态位 0x2000 的变体也原样）。
+	if e := walk(0x20000F01, 12, 23, 14, 20); e.flags != 0x20000F01 || e.rotate != float32(math.Pi) {
+		t.Fatalf("WASD 行走记录=%+v", e)
+	}
+	// 停止：走动中发起的停 0xa0000900、站定 0xa0000000、WASD 0、腾空落定 0xa0000b00 各是各的，都原样；
+	// 目的地仍是上报位、速度 0、rotate 0。
+	for _, c := range []struct {
+		intent      uint32
+		x, z, orient float32
+	}{
+		{0xA0000900, 13, 22, 2.5}, {0xA0000000, 14, 21, 2.5}, {0x00000000, 14, 20, 1.25}, {0xA0000B00, 14, 19, 1.25},
+	} {
+		if e := stop(c.intent, c.x, c.z, c.orient); e.flags != c.intent || e.speed != 0 || e.rotate != 0 ||
+			e.dest != [4]float32{c.x, 0, c.z, c.orient} {
+			t.Fatalf("停止记录 intent=%#08X：%+v", c.intent, e)
+		}
+	}
+	// 同位同向、只有 id 变了的停步：零帧（presenceStopRecord 的 shortcut——官服样本里两拍之间都夹着
+	// 别的记录，没见漏发）。
+	if got := cardCapture(t, b, func() { s.clientActivity(a, motionPacketWith(0xA0000000, 4, 14, 0, 19, 1.25)) }); len(got) != 0 {
+		t.Fatalf("同位同向的停步不应发帧：%x", got)
+	}
+	// 低字节不是 01 的回落：行走报了停止族的 0xa0000700 → 0x0f01；停止报了行走族的 0x00000f01 → 0。
+	if e := walk(0xA0000700, 14, 19, 16, 17); e.flags != presenceWalkFlags {
+		t.Fatalf("非行走族的行走记录=%+v", e)
+	}
+	if e := stop(0x00000F01, 16, 17, 1.25); e.flags != presenceStopFlags {
+		t.Fatalf("非停止族的停止记录=%+v", e)
+	}
+	// 骑乘族的 id（低字节 04）：标志原样；rotate 0 只看会话的骑乘态——没记着在马上就照旧按转向取号
+	//（朝向 1.25 → atan2(2, −2)≈2.36，往大了转，+π）。
+	if e := walk(0xA0003404, 16, 17, 18, 15); e.flags != 0xA0003404 || e.rotate != float32(math.Pi) {
+		t.Fatalf("骑乘族 id 的行走记录=%+v", e)
+	}
+	// 服务端挪位：0x1F + 基础位的停止记录（没有客户端上报可抄）。
+	got := cardCapture(t, b, func() { s.presenceRelocate(a, [4]float64{18, 0, 15, 2.5}) })
+	if len(got) != 2 || got[0][0] != 0x1F || got[1][0] != 0x21 {
+		t.Fatalf("服务端挪位应发 0x1F 与停止记录：%x", opOf(got))
+	}
+	if e := presenceEntry(t, got[1], presenceIDA); e != (presenceRec{dest: [4]float32{18, 0, 15, 2.5}}) {
+		t.Fatalf("服务端挪位的停止记录=%+v", e)
 	}
 }
 
@@ -805,7 +915,7 @@ func TestPresenceDifferentScene(t *testing.T) {
 	var toB [][]byte
 	toA = cardCapture(t, a, func() {
 		toB = cardCapture(t, b, func() {
-			s.presenceStop(c, [4]float64{51, 0, 61, 3})
+			s.presenceStop(c, [4]float64{51, 0, 61, 3}, presenceStopFlags)
 			s.presenceAppearance(c)
 		})
 	})
@@ -829,7 +939,7 @@ func TestPresenceDifferentScene(t *testing.T) {
 		t.Fatalf("丙看甲=%v", got)
 	}
 	// 丙一进来，先来的甲也把丙记成了互见：丙动，甲收得到。
-	toA = cardCapture(t, a, func() { s.presenceStop(c, [4]float64{44, 0, 54, 3}) })
+	toA = cardCapture(t, a, func() { s.presenceStop(c, [4]float64{44, 0, 54, 3}, presenceStopFlags) })
 	if len(toA) != 1 || toA[0][0] != 0x21 {
 		t.Fatalf("丙被挪位，甲应收一条 0x21 停止记录：%x", toA)
 	}
@@ -1013,7 +1123,7 @@ func TestPresenceSceneSwitch(t *testing.T) {
 	if len(toA) != 1 || toA[0][0] != 0x21 {
 		t.Fatalf("重入后乙停步，甲应收一条 0x21 停止记录：%x", opOf(toA))
 	}
-	if e := presenceEntry(t, toA[0], presenceIDB); e != (presenceRec{dest: [4]float32{31, 0, 41, 2}}) {
+	if e := presenceEntry(t, toA[0], presenceIDB); e != (presenceRec{dest: [4]float32{31, 0, 41, 2}, flags: 0xA0000000}) {
 		t.Fatalf("乙的停止记录=%+v", e)
 	}
 }
@@ -1206,7 +1316,7 @@ func TestPresenceStopJump(t *testing.T) {
 	if at := presenceLocation(t, got[0], presenceIDA); at != [4]float32{36, 0, 30, 2.5} {
 		t.Fatalf("位置帧=%v", at)
 	}
-	if e := presenceEntry(t, got[1], presenceIDA); e != (presenceRec{dest: [4]float32{36, 0, 30, 2.5}}) {
+	if e := presenceEntry(t, got[1], presenceIDA); e != (presenceRec{dest: [4]float32{36, 0, 30, 2.5}, flags: 0xA0000000}) {
 		t.Fatalf("停止记录=%+v", e)
 	}
 }

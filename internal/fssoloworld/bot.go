@@ -57,6 +57,13 @@ var (
 	botServerMax     = rule.Int("Bot", "ServerMax", "Value", 50, "全服上限（推断；NINEYIN_BOT_MAX）")
 	botGuardLowHP    = rule.Float("Bot", "GuardLowHP", "Value", 0.5, "主进攻的分类只在血量不高于它时才架（推断）")
 	botGuardParry    = int32(2 * parryValuePerHit) // 格挡值不低于它才举架：见底后回到够挡两击再架，不然每回 1 点就架一次、一击又见底（推断）
+	// ---- 常驻机器人（botfarm.go；docs/combat/在线机器人与离线机器人设计书.md） ----
+	botFarmSpawnMax = rule.Int("Bot", "FarmSpawnPerTick", "Value", 10, "投放器每秒最多上几只常驻机器人")
+	botFarmDelay    = rule.Duration("Bot", "FarmStartDelay", "MS", 30*time.Second, "启动到投放器开始对账的延迟")
+	botFarmNear     = rule.Float("Bot", "FarmNearRadius", "Value", 75, "真人在这个距离内常驻机器人才按常规拍频（互见视口 50m 的 1.5 倍）")
+	botSlowStep     = rule.Duration("Bot", "FarmSlowStep", "MS", 2*time.Second, "常驻机器人：真人都不在近处时的心跳间隔（与冻结同频：75 米外没人看得见，投放器每秒重判、进视野前就回常规拍）")
+	botFrozenStep   = rule.Duration("Bot", "FarmFrozenStep", "MS", 2*time.Second, "常驻机器人：本图没有真人时的心跳间隔（空拍）")
+	botFarmCapMax   = rule.Int("Bot", "FarmConfigMax", "Value", 5000, "配置里总数 / 每图数量的上限")
 )
 
 // botMax 全服机器人上限（NINEYIN_BOT_MAX 覆盖）。
@@ -93,6 +100,7 @@ const (
 	botFollow botMode = iota // 跟随队长
 	botAssist                // 陪打：跟随＋打怪
 	botFoe                   // 对打（M2：玩家打玩家，未实现）
+	botRoam                  // 常驻：没有生成者，按图投放、自己游荡（botfarm.go / botroam.go）
 )
 
 func (m botMode) String() string {
@@ -101,6 +109,8 @@ func (m botMode) String() string {
 		return "assist"
 	case botFoe:
 		return "foe"
+	case botRoam:
+		return "roam"
 	}
 	return "follow"
 }
@@ -125,6 +135,21 @@ type botState struct {
 	retired  bool      // 已下场（标记保留：在途定时器的帧仍要走机器人出口）
 	duel     *Player   // 切磋中的对手（nil＝没在切磋；botduel.go）
 	duelEnd  time.Time // 这场切磋到时限的时刻
+
+	// ---- 常驻机器人（resident；botfarm.go）----
+	resident bool   // 投放器按配置投放，没有生成者（owner = 0）
+	home     string // 投放到的图（resource 短名；对账用）
+	seqNo    int64  // 投放序号：裁减时先撤最近生成的
+	frozen   bool   // 本图没有真人：拍体早退、botFrozenStep 一拍（LOD）
+	slow     bool   // 真人都不在 botFarmNear 内：botSlowStep 一拍（LOD）
+
+	// ---- 游荡（botroam.go）----
+	city         bool      // 投放在主城（台词分类）
+	idleUntil    time.Time // 停留期到点：到点前不选下一个锚点
+	actionDone   bool      // 这一段停留判过演武 / 生活动作了
+	actionOn     bool      // 停留时播了生活动作：起走前补一帧 stand
+	nextChat     time.Time // 下一次聊天的时刻
+	leaderGoneAt time.Time // 队长离开本场景的时刻（离队计时；队长在＝零值）
 }
 
 // botBrain 行为树黑板：树内只经它碰世界。guarded / sat 是这一拍的姿态声明（架招 /
@@ -138,13 +163,18 @@ type botBrain struct {
 }
 
 // botTick 机器人一拍：导航 → 树 → 姿态收尾 → 属性镜像。自续下一拍。节拍全部取
-// combatNow（战斗时钟）：与命中 / 收招同钟，测试可拨。
+// combatNow（战斗时钟）：与命中 / 收招同钟，测试可拨。常驻机器人的拍频随观众
+// 走（botState.frozen / slow，投放器每秒重判）：冻结时拍体早退、链不断——不由
+// 投放器重启链，也就没有双链。
 func (s *Server) botTick(bot *Player) {
 	b := bot.bot
 	if !bot.botLive() || bot.State != PlOnline {
 		return // 已下场：心跳就此停
 	}
-	s.after(botTickStep, func() { s.botTick(bot) })
+	s.after(b.tickStep(), func() { s.botTick(bot) })
+	if b.frozen {
+		return
+	}
 	if b.duel != nil {
 		s.botDuelSettle(bot) // 排在倒地早退之前：倒地正是切磋的收场条件之一
 	}
@@ -160,6 +190,17 @@ func (s *Server) botTick(bot *Player) {
 	b.tree.Tick(brain, now)
 	brain.botPostureSync()
 	s.botMirrorProps(bot, true)
+}
+
+// tickStep 下一拍的间隔（常驻机器人随观众走，见 botTick）。
+func (b *botState) tickStep() time.Duration {
+	switch {
+	case b.frozen:
+		return botFrozenStep
+	case b.slow:
+		return botSlowStep
+	}
+	return botTickStep
 }
 
 // ---- 树装配 ----
@@ -191,17 +232,18 @@ func botBuildTree(mode botMode) *behavior.Tree[*botBrain] {
 		guard(),
 		rest(),
 	)
+	if mode == botRoam {
+		// 常驻：有队长（受邀入队且同场景）走跟随树；没有就游荡（botroam.go）。
+		return behavior.New(behavior.Sel(
+			behavior.Seq(behavior.If(brHasLeader), follow),
+			botRoamTree(botFightTree(guard, rest)),
+		))
+	}
 	if mode != botAssist {
 		return behavior.New(follow)
 	}
 	fight := behavior.Sel(
-		behavior.Seq(behavior.If(brHasTarget), behavior.Sel(
-			behavior.Seq(behavior.If(brCasting), behavior.Do(brActStand)),
-			guard(),
-			behavior.Seq(behavior.If(brTargetFar), behavior.Do(brActApproach)),
-			behavior.Seq(behavior.If(brCastReady), behavior.Cool(botCastInterval, behavior.Do(brActCast))),
-			rest(),
-		)),
+		behavior.Seq(behavior.If(brHasTarget), botFightTree(guard, rest)),
 		behavior.Every(botAcquireStep, behavior.Do(brActAcquire)), // 选不到（Failure）→ 落到下面的跟随
 	)
 	return behavior.New(behavior.Sel(
@@ -211,6 +253,18 @@ func botBuildTree(mode botMode) *behavior.Tree[*botBrain] {
 		guard(),
 		rest(),
 	))
+}
+
+// botFightTree 有目标时打的那一支（陪打与常驻还手共用）：出招中站定 ｜ 该架架 ｜ 超射程
+// 接近 ｜ 能出就出 ｜ 该歇打坐 ｜ 站定。
+func botFightTree(guard, rest func() behavior.Node[*botBrain]) behavior.Node[*botBrain] {
+	return behavior.Sel(
+		behavior.Seq(behavior.If(brCasting), behavior.Do(brActStand)),
+		guard(),
+		behavior.Seq(behavior.If(brTargetFar), behavior.Do(brActApproach)),
+		behavior.Seq(behavior.If(brCastReady), behavior.Cool(botCastInterval, behavior.Do(brActCast))),
+		rest(),
+	)
 }
 
 // ---- 条件叶 ----
@@ -246,6 +300,10 @@ func (br *botBrain) botLeaderDist() float64 {
 }
 
 func brLeaderGone(br *botBrain) bool { return br.botLeader() == nil }
+
+// brHasLeader 队长在（在队、队长是真人且与本机器人同场景）：常驻机器人的树顶
+// 靠它在「跟队」与「游荡」之间切（botBuildTree）。
+func brHasLeader(br *botBrain) bool { return br.botLeader() != nil }
 
 func brLeaderFar(br *botBrain) bool {
 	return br.botLeader() != nil && br.botLeaderDist() > botFollowResume
@@ -363,7 +421,8 @@ func (br *botBrain) botCasting() bool {
 
 func brCasting(br *botBrain) bool { return br.botCasting() }
 
-// botTargetFighter 当前目标的战斗体（无 / 死 / 已撤＝nil，顺手清掉目标键）。
+// botTargetFighter 当前目标是 NPC 时的战斗体（无 / 死 / 已撤＝nil）。目标也可以是玩家
+// （还手、切磋：botTargetPlayer / botTargetAim）。
 func (br *botBrain) botTargetFighter() *npcFighter {
 	if br.b.target == 0 {
 		return nil
@@ -373,24 +432,52 @@ func (br *botBrain) botTargetFighter() *npcFighter {
 	br.bot.npcMu.Unlock()
 	f := br.s.fighterBySpawn(scene, br.b.target)
 	if f == nil || f.isDead() {
-		br.b.target = 0
 		return nil
 	}
 	return f
 }
 
-func brHasTarget(br *botBrain) bool { return br.botTargetFighter() != nil }
+// botTargetPlayer 当前目标是玩家时的那个玩家（下线 / 换场景 / 倒地＝nil）。
+func (br *botBrain) botTargetPlayer() *Player {
+	if br.b.target == 0 {
+		return nil
+	}
+	other := br.s.playerTargetByKey(br.bot, br.b.target)
+	if other == nil || playerDownState(other) != 0 {
+		return nil
+	}
+	return other
+}
+
+// botTargetAim 当前目标的位置（NPC 战斗体或玩家）；没有 / 已倒地＝false，顺手清掉目标键。
+func (br *botBrain) botTargetAim() ([3]float64, bool) {
+	if f := br.botTargetFighter(); f != nil {
+		f.mu.Lock()
+		pos := f.pos
+		f.mu.Unlock()
+		return [3]float64{pos[0], pos[1], pos[2]}, true
+	}
+	if other := br.botTargetPlayer(); other != nil {
+		p := other.roleState.Position
+		return [3]float64{p[0], p[1], p[2]}, true
+	}
+	br.b.target = 0
+	return [3]float64{}, false
+}
+
+func brHasTarget(br *botBrain) bool {
+	_, ok := br.botTargetAim()
+	return ok
+}
 
 // botTargetDist 离目标的平面距离（目标已失效＝＋∞）。
 func (br *botBrain) botTargetDist() float64 {
-	f := br.botTargetFighter()
-	if f == nil {
+	aim, ok := br.botTargetAim()
+	if !ok {
 		return math.MaxFloat64
 	}
-	f.mu.Lock()
-	dx, dz := f.pos[0]-br.bot.roleState.Position[0], f.pos[2]-br.bot.roleState.Position[2]
-	f.mu.Unlock()
-	return math.Hypot(dx, dz)
+	p := br.bot.roleState.Position
+	return math.Hypot(aim[0]-p[0], aim[2]-p[2])
 }
 
 // botCombatStopAt 战斗里判「太远」的阈值：缺省 botCombatStop；可用招里有射程更
@@ -446,16 +533,13 @@ func brActFollow(br *botBrain) behavior.Status {
 }
 
 func brActApproach(br *botBrain) behavior.Status {
-	f := br.botTargetFighter()
-	if f == nil {
+	aim, ok := br.botTargetAim()
+	if !ok {
 		return behavior.Failure
 	}
-	f.mu.Lock()
-	x, z := f.pos[0], f.pos[2]
-	f.mu.Unlock()
 	// 停距要比「太远」的阈值小一截：两者相等时浮点噪声会让距离永远比阈值大一
 	// 丁点——导航判到站、树又判太远、重设目的地，卡在怪的面前永远不出招。
-	botWalkTo(br.b, x, z, br.botCombatStopAt()*botApproachRatio)
+	botWalkTo(br.b, aim[0], aim[2], br.botCombatStopAt()*botApproachRatio)
 	return behavior.Success
 }
 
@@ -616,6 +700,11 @@ func brActCast(br *botBrain) behavior.Status {
 	if !ok {
 		return behavior.Failure
 	}
+	return br.botCast(skill)
+}
+
+// botCast 发出一招 skill（brActCast 与游荡的演武共用）：m211，目标在 [10]；运功不带目标。
+func (br *botBrain) botCast(skill string) behavior.Status {
 	pos := br.bot.roleState.Position
 	botStand(br.b)
 	f32 := func(v float64) entergen.CustomInboundValue {
@@ -627,18 +716,15 @@ func brActCast(br *botBrain) behavior.Status {
 		{Type: 4}, {Type: 4}, {Type: 4}, {Type: 6}, // 地面点（范围点地技才带）＋占位
 	}
 	if br.b.yunGong[skill] == "" {
-		f := br.botTargetFighter()
-		if f == nil {
+		aim, ok := br.botTargetAim()
+		if !ok {
 			return behavior.Failure
 		}
-		f.mu.Lock()
-		tx, ty, tz := f.pos[0], f.pos[1], f.pos[2]
-		f.mu.Unlock()
 		var raw [8]byte
 		binary.LittleEndian.PutUint32(raw[:], uint32(br.b.target))
 		binary.LittleEndian.PutUint32(raw[4:], uint32(br.b.target>>32))
-		values[5] = f32(math.Atan2(tx-pos[0], tz-pos[2]))
-		values = append(values, entergen.CustomInboundValue{Type: 8, Raw: raw}, f32(tx), f32(ty), f32(tz))
+		values[5] = f32(math.Atan2(aim[0]-pos[0], aim[2]-pos[2]))
+		values = append(values, entergen.CustomInboundValue{Type: 8, Raw: raw}, f32(aim[0]), f32(aim[1]), f32(aim[2]))
 	}
 	br.s.dispatchCustom(br.bot, entergen.CustomInbound{Opcode: 0x0A, Values: values})
 	br.b.seq++

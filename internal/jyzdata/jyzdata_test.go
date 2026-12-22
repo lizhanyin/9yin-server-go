@@ -24,7 +24,7 @@ func TestParseCountsContiguousPrefix(t *testing.T) {
 		"jyz_sow_chapter_3_lock_4=x\r\n"
 	c := Parse([]byte(data))
 	want := []Chapter{
-		{Index: 1, ResName: "sow_chapter_1", Events: 2, Results: 0},
+		{Index: 1, ResName: "sow_chapter_1", Name: "z", Events: 2, Results: 0},
 		{Index: 3, ResName: "sow_chapter_3", Events: 0, Results: 2},
 	}
 	if c == nil || !reflect.DeepEqual(c.Chapters, want) {
@@ -35,13 +35,31 @@ func TestParseCountsContiguousPrefix(t *testing.T) {
 	}
 }
 
+// 章名取 text_jiuyinzhi_sow_chapter_<章>_close 去掉「开启」（两侧空白一并去）；_open 行与
+// 只有章名、没有事件条目的章都不算；没有 close 行的章名留空。
+func TestParseNames(t *testing.T) {
+	data := "text_jiuyinzhi_sow_chapter_1_close = 二内开启 \r\n" +
+		"text_jiuyinzhi_sow_chapter_1_open=二内完成\r\n" +
+		"ui_jiuyinzhi_sow_chapter_1_ep_1=a\r\n" +
+		"ui_jiuyinzhi_sow_chapter_2_er_1=x\r\n" +
+		"text_jiuyinzhi_sow_chapter_9_close=没事件的章开启\r\n"
+	c := Parse([]byte(data))
+	want := []Chapter{
+		{Index: 1, ResName: "sow_chapter_1", Name: "二内", Events: 1, Results: 0},
+		{Index: 2, ResName: "sow_chapter_2", Events: 0, Results: 1},
+	}
+	if c == nil || !reflect.DeepEqual(c.Chapters, want) {
+		t.Fatalf("章节表 = %+v, want %+v", c, want)
+	}
+}
+
 // 内建表八章；数据根下没有文案档时用它；Override 优先；越界取章安全。
 func TestBuiltinAndCache(t *testing.T) {
 	ResetCache()
 	defer ResetCache()
 	b := Builtin()
-	if b.Len() != 8 || b.Chapters[0] != (Chapter{Index: 1, ResName: "sow_chapter_1", Events: 3, Results: 4}) ||
-		b.Chapters[7] != (Chapter{Index: 8, ResName: "sow_chapter_8", Events: 4, Results: 3}) {
+	if b.Len() != 8 || b.Chapters[0] != (Chapter{Index: 1, ResName: "sow_chapter_1", Name: "二内", Events: 3, Results: 4}) ||
+		b.Chapters[7] != (Chapter{Index: 8, ResName: "sow_chapter_8", Name: "六内", Events: 4, Results: 3}) {
 		t.Fatalf("内建表 = %+v", b.Chapters)
 	}
 	if got := LoadRoot(t.TempDir()); !reflect.DeepEqual(got.Chapters, b.Chapters) {

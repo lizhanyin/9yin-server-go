@@ -125,6 +125,13 @@ func (s *Server) offlineAbductSaleCheck(pl *Player) {
 		if buyer.StartHour > 0 && (hour < buyer.StartHour || hour > buyer.EndHour) {
 			continue // 买家不收货的时辰
 		}
+		// 卖的是离线机器人（合成化身，没有真人兜底）：每个绑票人每天最多成交
+		// botAbductDailyMax 个，到了就不成交（botshadow.go）。
+		if shadow.offlineSh != nil && shadow.offlineSh.synthetic && s.botAbductCapped(pl, now) {
+			s.treasureNotice(pl, "menu_sale_faild_008")
+			s.trace("offline: %s 今日卖掉的离线机器人已到上限 %d，%s 不成交", pl.Name, botAbductDailyMax, shadow.Name)
+			return
+		}
 		s.abductSell(pl, shadow, buyer.ID)
 		return
 	}

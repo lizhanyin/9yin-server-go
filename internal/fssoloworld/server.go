@@ -154,6 +154,10 @@ type Server struct {
 	// 零值可用，只在事件循环上碰）。
 	offline offlineBook
 
+	// farm 常驻机器人投放器（botfarm.go：配置 / 投放序号 / 绑票防刷计数；
+	// 零值可用，只在事件循环上碰）。
+	farm botFarm
+
 	// cloneFill 补位表运行时编辑层（cloneanchor.go；零值可用）。
 	cloneFill cloneFillOverlay
 
@@ -205,6 +209,7 @@ func New(opt Options) *Server {
 		s.scenes.AddScene(sc.Index, sc.Member, typ, sc.Script, sc.Config)
 	}
 	s.loadPushFlags()
+	s.botFarmStart() // 常驻机器人配置（botfarm.go）：读 robot_farm.json，延迟后开始对账
 	s.traceLogicClass()
 	s.traceItemBoxes()
 	s.traceTriggerConfig()
@@ -451,6 +456,9 @@ func (s *Server) timerCheck() {
 	// 离线江湖（offlineavatar.go：延时激活队列 + 化身打工循环）。
 	s.offlineTick(time.Now())
 
+	// 常驻机器人投放器（botfarm.go：在线 / 离线机器人按图对账 + 观众 LOD）。
+	s.botFarmTick(now)
+
 	// 场景天气自动轮换（weather.go：到点且有人在线的场景再掷一档）。
 	s.weatherTick(now)
 
@@ -490,9 +498,11 @@ func (s *Server) broadcastWorldInfo() {
 	s.mu.Lock()
 	opened := s.state == WsOpened
 	s.mu.Unlock()
+	// 在线数含在场的常驻机器人（模拟在线；botfarm.go）：名额 / 排队 / 满员口径不含它们
+	// （CountBy / CountActive 不计机器人）。
 	pkt := buildWorldAnnounce(s.cfg.InnerAddr, uint32(s.innerPort),
 		uint32(s.cfg.DistrictID), uint32(s.cfg.ServerID), s.cfg.ServerName,
-		s.cfg.MaxPlayers, 0, opened, uint32(s.players.CountOnline()))
+		s.cfg.MaxPlayers, 0, opened, uint32(s.players.CountOnline()+s.botFarmOnline()))
 	s.r.SendBroadcast(s.broadID, pkt)
 }
 

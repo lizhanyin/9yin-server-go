@@ -40,6 +40,14 @@ package gmpanel
 //     分类页 / 关键字筛选、删除（确认框、成组的件可改件数、不可丢弃的件与扩容包、
 //     world 拒收时行还在、弹窗开着时换目标命令仍打原目标）、换目标重读与迟到应答
 //     丢弃、取不到给原因、行解析纯函数；
+//   - switch_page.mjs「功能开关」（GM 工具组的独立页）：gm switch 全量读数的行解析、
+//     九阴志阶段表（章名 / 状态 / 按钮）与阶段摘要、活动开关表点行开 / 关（gm switch
+//     open|close <号>）、筛选（关键字 / 已开 / 带任务条件）、设阶段与全部关闭走确认框
+//     （gm switch jyz stage N active M / close *）、读不到给原因与冷启动空应答补一趟；
+//   - robot_page.mjs「在线机器人和离线机器人」（GM 工具组的独立页）：gm robot 全量读数的
+//     行解析、两类机器人各一张卡（总数上限 / 每图目标 / 生效 / 在场）、设总数与设每图
+//     （gm robot online|offline total|set）、启停与清空走确认框（start / stop / clear）、
+//     没有打工站位的图离线目标填不了、读不到给原因；
 //   - shell_test.mjs 启动壳（app.js）：导航 / 路由 / 轮询发 Bus tick（详情抽屉
 //     靠它刷）/ 自动刷新开关，详情抽屉的订阅摘除与叠开替换、未建角不出 "null"，
 //     目标下拉失败保留名单，日志「清屏」只显示新行，角色查询深链占位，补全
@@ -78,6 +86,8 @@ func TestItemMailSubpageJS(t *testing.T) { runSubpageJS(t, "item_mail_subpage.mj
 func TestNgPointPageJS(t *testing.T)     { runSubpageJS(t, "ngpoint_page.mjs") }
 func TestBotSubpageJS(t *testing.T)      { runSubpageJS(t, "bot_subpage.mjs") }
 func TestBagSubpageJS(t *testing.T)      { runSubpageJS(t, "bag_subpage.mjs") }
+func TestSwitchPageJS(t *testing.T)      { runSubpageJS(t, "switch_page.mjs") }
+func TestRobotPageJS(t *testing.T)       { runSubpageJS(t, "robot_page.mjs") }
 
 // jstestScripts 回归涉及的前端脚本（相对 web/static/assets/js；pages/ 整目录另行
 // 处理，index.html 的 script 清单由 TestIndexScriptTags 守）。app.js 启动壳只在

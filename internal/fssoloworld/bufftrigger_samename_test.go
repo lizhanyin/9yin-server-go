@@ -294,11 +294,12 @@ func TestTriggerOverrideRulings(t *testing.T) {
 	if skills == nil {
 		t.Skip("技能构建产物缺席")
 	}
-	// 哪一档里有这一种开着的订正行（载体逐级落行的，订正行每一档各一行）。
+	// 哪一档里有这一种开着的行（载体逐级落行的，订正行每一档各一行）。剑指苍龙 / 轻弄梅雪 / 水月镜花的出招霸体 2026-12-22 起由产物出
+	// （cast-armor，订正表里的手写行删了），形态一样——不看来源。
 	manual := func(id, add string) (event, target, cond string, ok bool) {
 		for level := 1; level <= 19; level++ {
 			for _, row := range cat.All(id, level) {
-				if row.Event != "*" && row.Add == add && row.Enabled && row.Source == "manual" {
+				if row.Event != "*" && row.Add == add && row.Enabled {
 					return row.Event, row.Target, row.Cond, true
 				}
 			}

@@ -1057,3 +1057,25 @@ func TestHitMountedIncludesOverride(t *testing.T) {
 		t.Fatalf("命中控制订正行挂的状态没记上: %v", m)
 	}
 }
+
+// castSentence（2026-12-22）：「出手」也是出招；「招架忽视」这类属性名里的招架不是命中条件。
+func TestCastSentence(t *testing.T) {
+	cases := []struct {
+		scan string
+		want bool
+		why  string
+	}{
+		{"每次使用招式后，提升自身冲锋速度和距离", true, "只提使用"},
+		{"对目标造成伤害包。 招式出手时为红霸体状态", true, "天工合卷：「出手」也是出招"},
+		{"出招时自身获得“剑律”状态：提升15%外功伤害减免忽视、15%内功伤害减免忽视、15%外功招架忽视、15%内功化解忽视，状态可持续5秒", true, "天工合卷 9 层起：属性名里的招架"},
+		{"招式出手时获得1层赦令", true, "东皇敕令"},
+		{"招式命中目标后2秒内可再次施展", false, "舞鸾逢迎：同一句提了命中"},
+		{"咬定青山不放松，立根原在破岩中，对前方5米区域敌人造成伤害包并使未招架的敌人倒地2秒，同时自身进入“咬定青山”", false, "咬定青山：同一句有未招架"},
+		{"对目标造成伤害包，并给自己添加五行状态", false, "没提出招"},
+	}
+	for _, c := range cases {
+		if got := castSentence(c.scan); got != c.want {
+			t.Errorf("castSentence(%q) = %v, want %v（%s）", c.scan, got, c.want, c.why)
+		}
+	}
+}

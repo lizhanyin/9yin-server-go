@@ -161,7 +161,7 @@
       node: { label: "面前生成采集点（点它采集）", args: [OPT(TEXT("采集点ID（缺省 kuangshi_1001npc01 铁矿）"))] },
       near: { label: "列附近的采集点（名｜configID｜距离｜坐标｜剩余次数）", args: [OPT(NUM("半径 米", 1, 10000))] },
     }))] },
-    { name: "jyz", usage: "gm jyz <who> [status | stage <阶段> | active <章>]", desc: "九阴志：全服阶段读数（章数 / 阶段 / 进行中的章 / 下发章数；缺省＝章数 + 1，八章全部完成）；stage 设阶段（0 回缺省；1..N 逐章完成、并重推 419）、active 设进行中的章（须等于阶段）——进程级、不落库，重开九阴志界面生效", args: [WHO, OPT(SUB({
+    { name: "jyz", usage: "gm jyz <who> [status | stage <阶段> | active <章>]", desc: "九阴志：全服阶段读数（章数 / 阶段 / 进行中的章 / 下发章数；缺省 4＝二内 / 三内 / 镇派已完成、四内进行中）；stage 设阶段（0 回缺省；N＝前 N−1 章已完成）、active 设进行中的章（须等于阶段；改完在线玩家重判条件并重收 419）——进程级、不落库，重开九阴志界面生效", args: [WHO, OPT(SUB({
       status: { label: "读数：章数｜阶段｜进行中章｜下发章数", args: [] },
       stage: { label: "设全服阶段（0 回缺省）", args: [NUM("阶段 0..9", 0, 9)] },
       active: { label: "设进行中的章（0 取消）", args: [NUM("章 0..8", 0, 8)] },
@@ -274,11 +274,28 @@
       done: { label: "直接交掉", args: [NUM("任务号")] },
       reset: { label: "回到没接过", args: [NUM("任务号")] },
     })] },
-    { name: "switch", target: false, usage: "gm switch list | open <号> | close <号>", desc: "活动开关（任务条件的函数门 27；全服，无目标玩家）", args: [SUB({
-      list: { label: "读数", args: [] },
-      open: { label: "打开", args: [NUM("开关号")] },
-      close: { label: "关闭", args: [NUM("开关号")] },
-    })] },
+    { name: "robot", target: false, usage: "gm robot [online|offline total <N> | online|offline set <图> <N> | start | stop | clear]", desc: "在线机器人和离线机器人（无目标玩家）：裸命令＝全量读数（面板「在线机器人和离线机器人」页）；online / offline 的 total＝总数上限、set＝某图目标（resource 短名，0＝撤），口径每图为准、总数封顶；start / stop 按配置上线 / 全下场（保留配置）；clear 配置清零——落盘 robot_farm.json，world 启动自动上线", args: [OPT(SUB({
+      online: { label: "在线机器人（无主的 AI 玩家，按图游荡）", args: [SUB({
+        total: { label: "总数上限", args: [NUM("总数上限", 0)] },
+        set: { label: "某图目标（0＝撤）", args: [TEXT("图：resource 短名，如 city01"), NUM("目标只数", 0)] },
+      })] },
+      offline: { label: "离线机器人（合成的离线化身，站在打工位）", args: [SUB({
+        total: { label: "总数上限", args: [NUM("总数上限", 0)] },
+        set: { label: "某图目标（0＝撤；只投有打工站位的图）", args: [TEXT("图：resource 短名，如 city01"), NUM("目标只数", 0)] },
+      })] },
+      start: { label: "按配置上线", args: [] },
+      stop: { label: "全部下场（保留配置）", args: [] },
+      clear: { label: "配置清零并落盘", args: [] },
+    }))] },
+    { name: "switch", target: false, usage: "gm switch [list | open <号>… | close <号>…|* | jyz [stage <阶段>] [active <章>]]", desc: "功能开关（全服函数门开关，无目标玩家）：裸命令＝全量读数（面板「功能开关」页）；list 人读清单；open / close 活动 / 玩法开关（函数门 27，名字取字表 desc_switch_<号>，一次可带多个号，close * 全关）；jyz 九阴志阶段（函数门 22 / 33；stage / active 可同给）——进程级、不落盘，重启回各自 env", args: [OPT(SUB({
+      list: { label: "人读清单（开关号 / 开关 / 任务数 / 名字）", args: [] },
+      open: { label: "打开开关（函数门 27；可带多个号）", args: [NUM("开关号（字表 desc_switch_<号>）"), REST("更多开关号，空格分隔")] },
+      close: { label: "关闭开关（可带多个号；* 全关）", args: [ANY(NUM("开关号"), ENUM([["*", "全部关闭"]])), REST("更多开关号，空格分隔")] },
+      jyz: { label: "九阴志阶段读数 / 设定（函数门 22 / 33；stage 与 active 可同给）", args: [OPT(SUB({
+        stage: { label: "设全服阶段（0 回缺省；N＝前 N−1 章已完成、第 N 章进行中；可再接 active <章>）", args: [NUM("阶段 0..章数 + 1", 0)] },
+        active: { label: "设进行中的章（须等于阶段；0 取消；-1 回缺省；可再接 stage <阶段>）", args: [NUM("章 0..章数 | -1", -1)] },
+      }))] },
+    }))] },
     { name: "school", usage: "gm school <who> [join <代码> | leave [1|2|3] | guide [方式] | mark <n> | rule <n>]", desc: "门派读数与拜师 / 离开的测试动作（不带子命令＝读数）", args: [WHO, OPT(SUB({
       join: { label: "拜入门派", args: [TEXT("门派代码，如 school_shaolin")] },
       leave: { label: "离开", args: [OPT(ENUM([["1", "叛师"], ["2", "下山"], ["3", "易容"]]))] },

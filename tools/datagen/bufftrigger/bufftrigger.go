@@ -194,6 +194,7 @@ func Run(opt Options) error {
 		}
 	}
 	g.parseText(raw)
+	g.armored = armorFlags(opt.Client) // 出招霸体：状态带不带霸体位（armor.go；share 缺席时按状态名认）
 	// 招式描述：同名状态行按它核条件。读不到时同名状态行全关着（条件没法核，宁可少一个效果）。
 	if skillRaw, err := res.ReadFile(filepath.Join(opt.Client, filepath.FromSlash(SkillDescFile))); err == nil {
 		g.skillDescs = parseSkillText(skillRaw)
@@ -375,6 +376,8 @@ type configRow struct {
 	word     string // 依据：状态名
 	clause   string // 依据：招式描述里管它的那一句
 	also     string // 这同一个状态还要挂给谁（v1.13：挂给选中的那一个人的、描述写着「与队友一起」的，自己也一份）
+	remove   string // 摘状态（armor.go：出招霸体收招 / 被打断那一拍摘）
+	durMS    int    // Add 的兜底时长（0 = 状态逐级行的时长）
 }
 
 type buildStats struct {
@@ -416,6 +419,10 @@ type gen struct {
 	// unresolved 条件句里对不上状态号的名字（「若目标存在“泽”」的泽）→ 出现次数；报告里列出来看是哪些对不上。
 	unresolved map[string]int
 	numeric    map[string][]string // 去掉数字尾缀的 ID → 带尾缀的 ID（尾缀的数升序）；首次用时建
+	// 出招霸体（armor.go）：状态带不带霸体位（nil = 只看状态名）；别的招的描述点名的（nil = 还没扫）。
+	armored         func(id string) bool
+	armorGiven      map[string][]armorGiven
+	armorUnresolved map[string]bool // 记过一次的对不上号的名字（招式|名字）
 }
 
 // noteUnresolved 条件句里的状态名对不上状态号（「若目标存在“泽”」的泽）：记一笔，报告里列出来。
@@ -521,7 +528,8 @@ func (g *gen) build() ([]tables.Trigger, buildStats) {
 		}
 		for _, r := range rows {
 			t := tables.Trigger{ID: skill, Level: level, Event: r.event, Enabled: r.why == "", Why: r.why, Chance: r.chance,
-				Cond: r.cond, Target: r.target, Add: r.add, AddLevel: r.addLevel, Cost: r.cost, Source: r.source, Word: r.word, Clause: r.clause}
+				Cond: r.cond, Target: r.target, Add: r.add, AddLevel: r.addLevel, Cost: r.cost, Source: r.source, Word: r.word, Clause: r.clause,
+				DurMS: r.durMS, Remove: r.remove}
 			if t.Event == "" { // 伤害行的缺省：命中、挂给受击者
 				t.Event = tables.EventHit
 			}
@@ -550,7 +558,7 @@ func (g *gen) build() ([]tables.Trigger, buildStats) {
 		}
 		out = append(out, collapse(skill, skillLevels[skill], top)...)
 	}
-	g.closeDeadConds(out, &stats)
+	out = g.closeDeadConds(out, &stats)
 	return out, stats
 }
 
@@ -570,10 +578,11 @@ func hitMounted(data string) map[string]bool {
 
 // closeDeadConds 同名状态行里「自身 / 对方带着“X”状态」的 X，得有别的开着的一行会挂它（产物、订正表、命中控制表）；
 // 没有的这一行条件永远不成立——关着写明，挂它的行开了下次生成跟着开。自己挂的就是自己要带着的不算（都没有别的行挂
-// 它的话，这一行一次也成立不了）；连着的（挂它的那一行也这么关了）一轮一轮关到不再变为止。
-func (g *gen) closeDeadConds(rows []tables.Trigger, stats *buildStats) {
+// 它的话，这一行一次也成立不了）；连着的（挂它的那一行也这么关了）一轮一轮关到不再变为止。出招霸体行（armor.go）
+// 也过这一道；出招那一行关了的，给它配的收招 / 被打断摘的那两行不出。返回过滤后的行。
+func (g *gen) closeDeadConds(rows []tables.Trigger, stats *buildStats) []tables.Trigger {
 	if g.mounted == nil {
-		return
+		return rows
 	}
 	for changed := true; changed; {
 		mounted := map[string]int{} // 状态号 → 开着的行里挂它的有几行
@@ -581,14 +590,14 @@ func (g *gen) closeDeadConds(rows []tables.Trigger, stats *buildStats) {
 			mounted[id] = 1 << 20 // 订正表 / 命中控制表来的，不随产物里的行关掉
 		}
 		for _, r := range rows {
-			if r.Enabled && r.Add != "" {
+			if r.Add != "" && (r.Enabled || strings.HasPrefix(r.Why, whySameSelfLand)) { // 引擎在判定帧挂的（selfland）也算有人挂
 				mounted[r.Add]++
 			}
 		}
 		changed = false
 		for i := range rows {
 			r := &rows[i]
-			if !r.Enabled || r.Source != "config-name" {
+			if !r.Enabled || r.Source != "config-name" && r.Source != "cast-armor" {
 				continue
 			}
 			for _, part := range r.CondList() {
@@ -596,6 +605,8 @@ func (g *gen) closeDeadConds(rows []tables.Trigger, stats *buildStats) {
 				switch {
 				case strings.HasPrefix(part, tables.CondBuff):
 					id = part[len(tables.CondBuff):]
+				case strings.HasPrefix(part, tables.CondBuffN):
+					id, _, _ = strings.Cut(part[len(tables.CondBuffN):], ":")
 				case strings.HasPrefix(part, tables.CondTargetBuff):
 					id = part[len(tables.CondTargetBuff):]
 				default:
@@ -615,6 +626,20 @@ func (g *gen) closeDeadConds(rows []tables.Trigger, stats *buildStats) {
 			}
 		}
 	}
+	live := map[string]bool{} // 还开着的出招霸体行：招式|等级|挂的状态
+	for _, r := range rows {
+		if r.Enabled && r.Source == "cast-armor" && r.Add != "" {
+			live[r.ID+"|"+strconv.Itoa(r.Level)+"|"+r.Add] = true
+		}
+	}
+	kept := rows[:0]
+	for _, r := range rows {
+		if r.Source == "cast-armor" && r.Remove != "" && !live[r.ID+"|"+strconv.Itoa(r.Level)+"|"+r.Remove] {
+			continue
+		}
+		kept = append(kept, r)
+	}
+	return kept
 }
 
 // carrierRows 一个载体一个等级的描述 → 产物行。没有触发词的只进审计。
@@ -1145,6 +1170,7 @@ func configRows(skills *skilldata.Catalog, g *gen, skill string, level int) []co
 	}
 	var out []configRow
 	seen := map[string]bool{}
+	armor := g.castArmorRows(skill, level) // 出招霸体（armor.go）：不受下面同名状态那几道闸
 	add := func(row configRow) {
 		if !g.known[row.add] || seen[row.add] || g.hitBuffs[skill+"|"+row.add] {
 			return
@@ -1167,7 +1193,7 @@ func configRows(skills *skilldata.Catalog, g *gen, skill string, level int) []co
 		}
 	}
 	// 同名状态：架招 / 被动技的不算；族员可见、有时长的才是挂在身上的状态。
-	if def.EffectType == 3 || def.LaunchType != 0 {
+	if def.EffectType == 3 || def.LaunchType != 0 { // 架招 / 被动技描述里的出招霸体说的是它自动施展的那一招（_hide，自己有行），不出招霸体行
 		return out
 	}
 	ids, root := g.sameNameIDs(skill), "buf_"+skill
@@ -1176,7 +1202,7 @@ func configRows(skills *skilldata.Catalog, g *gen, skill string, level int) []co
 	extra := g.displacedStates(skill, ids)
 	if !g.known[root] {
 		if len(extra) == 0 {
-			return out
+			return append(out, armor...)
 		}
 		ids, root = extra, extra[0]
 	} else {
@@ -1212,7 +1238,7 @@ func configRows(skills *skilldata.Catalog, g *gen, skill string, level int) []co
 			keys[g.descKey(id)] >= 2 && extraOf[id] == extraOf[root])
 		add(g.sameNameRow(skill, level, def, id, buff, staged))
 	}
-	return out
+	return append(out, armor...)
 }
 
 // ---- 同名状态 ----
@@ -1326,9 +1352,9 @@ var (
 	recastMechanicRe = regexp.MustCompile(`可(?:以)?再次(?:施展|使用)`)
 	ifPoemRe         = regexp.MustCompile(`^(?:见|隐|现|显|乎|干|同|似|如|即)`)
 	ifParryOnlyRe    = regexp.MustCompile(`^(?:目标|敌|敌人|敌方|对方)?(?:命中|击中)?(?:未招架|未格挡|未被招架|未被格挡|未及招架|没有招架|来不及招架|未及时招架|未来得及招架|招架)[^，。；]{0,6}$|^(?:成功)?(?:击破|破防|破招|破除|打破)[^，。；]{0,8}$|^(?:暴击|会心)$`)
-	// 增益的事件：提了命中（或招架、暴击这类命中才有的）挂命中；只提使用 / 施展 / 进入的挂出招。
+	// 增益的事件：提了命中（或招架、暴击这类命中才有的）挂命中；只提使用 / 施展 / 出手 / 进入的挂出招。
 	sameHitRe  = regexp.MustCompile(`命中|击中|打中|破防|击破|招架|格挡|暴击|会心`)
-	sameCastRe = regexp.MustCompile(`使用|施展|施放|出招|释放|发动|进入`)
+	sameCastRe = regexp.MustCompile(`使用|施展|施放|出招|出手|释放|发动|进入`)
 )
 
 // sameConds 引擎表达不了的条件：依据里命中一个就关着，原因写是哪一个（括号里是原文）。
@@ -1666,11 +1692,12 @@ func onlyConds(cond string, want ...string) bool {
 	return true
 }
 
-// castSentence 依据里有一句提了使用 / 施展 / 出招 / 进入、这一句又没提命中的（负面挂命中，只给自身状态用）：
+// castSentence 依据里有一句提了使用 / 施展 / 出招 / 出手 / 进入、这一句又没提命中的（负面挂命中，只给自身状态用）：
 // 锋霜影雪的根「每次使用招式后，提升自身冲锋速度和距离」，同文另一句的「招式命中目标后」说的是 _01。
+// 「招架忽视」这类属性名里的招架不是命中条件（天工合卷 9 层起「出招时自身获得“剑律”状态：…外功招架忽视…」）。
 func castSentence(scan string) bool {
 	for _, s := range sentenceRe.Split(scan, -1) {
-		if sameCastRe.MatchString(s) && !sameHitRe.MatchString(s) {
+		if sameCastRe.MatchString(s) && !sameHitRe.MatchString(parryIgnoreRe.ReplaceAllString(s, "")) {
 			return true
 		}
 	}
@@ -2721,7 +2748,7 @@ func render(rows []tables.Trigger) []byte {
 	sb.WriteString("               对得上的是按伤害计算行的设计注释找的（tools/datagen bufftrigger 的 damageCalc）\n")
 	sb.WriteString("    Source     desc 状态描述 / config 伤害计算行 / config-name 招式的同名状态（增益给自身或周围队友 allies:R / mates:R、\n")
 	sb.WriteString("               选中的那一个人 aimed，负面给目标；\n")
-	sb.WriteString("               关着的写明条件，见 Why）\n")
+	sb.WriteString("               关着的写明条件，见 Why）/ cast-armor 出招霸体（出招挂，收招 / 被打断那一拍摘；tools/datagen/bufftrigger/armor.go）\n")
 	sb.WriteString("    Word Clause 依据原文\n-->\n")
 	sb.WriteString("<Object>\n")
 	for _, r := range rows {

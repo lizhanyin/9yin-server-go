@@ -32,6 +32,9 @@ type offlineShadowState struct {
 	walking   bool
 	lastSave  time.Time
 	buildSent bool // 建档帧已广播（换活后重建）
+	// 合成化身＝离线机器人（botshadow.go）：没有真人、没有存档；home＝投放到的图。
+	synthetic bool
+	home      string
 }
 
 // offlineAct 合成 clientID 的激活上下文（查档回执认领）。
@@ -153,8 +156,8 @@ func (s *Server) offlineActivate(name string) {
 	if p := s.players.FindByName(name); p != nil {
 		return // 已重连：不需要化身
 	}
-	if len(s.offline.shadows) >= offlineMax() {
-		s.offlineEvict()
+	if len(s.offline.shadows)-s.botShadowCount() >= offlineMax() {
+		s.offlineEvict() // 上限只数真人化身：离线机器人由投放器按配置增减（botshadow.go）
 	}
 	if s.offline.pending == nil {
 		s.offline.pending = map[uint32]*offlineAct{}
@@ -175,6 +178,9 @@ func (s *Server) offlineActivate(name string) {
 func (s *Server) offlineEvict() {
 	var victim *Player
 	for _, shadow := range s.offline.shadows {
+		if shadow.offlineSh != nil && shadow.offlineSh.synthetic {
+			continue // 离线机器人不参与淘汰（投放器管）
+		}
 		if victim == nil {
 			victim = shadow
 			continue
@@ -351,11 +357,17 @@ func (s *Server) shadowArmJob(shadow *Player) bool {
 	}
 	st := stations[off.StationIdx]
 	state.Position = [4]float64{float64(st.X), float64(st.Y), float64(st.Z), float64(st.Orient)}
+	prev := shadow.offlineSh // 重建前的那一份（换活时才有）
 	shadow.offlineSh = &offlineShadowState{
 		watchers: map[uint64]*Player{},
 		stations: stations,
 		idx:      off.StationIdx,
 		nextAt:   time.Now().Add(time.Duration(st.DwellMs) * time.Millisecond),
+	}
+	if prev != nil {
+		// 换活重建：离线机器人的标记跟着走（botshadow.go）——丢了它，存档闸 / 投放器计数 /
+		// 绑票日限就都认不出这只化身（一个班次 NeedTime 到点就走这里）。
+		shadow.offlineSh.synthetic, shadow.offlineSh.home = prev.synthetic, prev.home
 	}
 	s.assignPlayerIdent(shadow)
 	return true
@@ -386,8 +398,8 @@ func (s *Server) shadowCollectWatchers(shadow *Player) {
 		shadow.offlineSh.watchers = map[uint64]*Player{}
 	}
 	for _, other := range s.players.order {
-		if other.State != PlOnline || other.presence.scene != scene {
-			continue
+		if other.State != PlOnline || other.presence.scene != scene || other.bot != nil {
+			continue // 机器人没有客户端：不当观看者（帧只会被丢）
 		}
 		shadow.offlineSh.watchers[presenceKey(other)] = other
 	}
@@ -396,6 +408,9 @@ func (s *Server) shadowCollectWatchers(shadow *Player) {
 // offlineShadowsEnter 在线玩家进场（presenceEnter 之后调）：同场景化身的
 // 建档帧发给它，互记观看。
 func (s *Server) offlineShadowsEnter(pl *Player) {
+	if pl.bot != nil {
+		return // 机器人不收化身的建档（没有客户端）
+	}
 	presenceMu.Lock()
 	scene := pl.presence.scene
 	presenceMu.Unlock()
@@ -593,6 +608,9 @@ func (s *Server) shadowSave(shadow *Player, now time.Time) {
 // → store 0x04（合成 clientID；与真玩家的存档按 account+name 归并，接管读
 // 回的就是化身存过的档）。
 func (s *Server) offlineSaveShadow(shadow *Player) bool {
+	if shadow.offlineSh != nil && shadow.offlineSh.synthetic {
+		return false // 离线机器人没有真档：存了就是往 store 写一份假档
+	}
 	state := shadow.roleState
 	state.Buffs = persistedBuffs(state.Buffs, combatNow())
 	state.BagAnchors = rolestate.FoldBagAnchorsForSave(state.BagAnchors, time.Now().Unix())

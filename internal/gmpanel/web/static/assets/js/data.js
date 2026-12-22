@@ -9,6 +9,7 @@
 //   gm ngbooks 应答行          = internal/fssoloworld/gmngbooks.go（内功点数计算器全目录）
 //   gm bot taolus / list 应答行 = internal/fssoloworld/botconfig.go / bot.go（AI 玩家）
 //   gm bag 应答行              = internal/fssoloworld/gmbag.go（GM「背包」子页）
+//   gm switch 应答行           = internal/fssoloworld/gmswitch.go（「功能开关」页：九阴志阶段 + 活动开关）
 //   日志行前缀 / 级别关键字     = internal/gmpanel/api.go（lineLevel）
 //   告警类型码                 = internal/fssolomonitor（nx_monitor.type）
 (function () {
@@ -583,7 +584,114 @@
     return out;
   }
 
+  // parseSwitchLines `gm switch`（功能开关的全量读数；world gmswitch.go gmSwitchDump）的应答行
+  // → { jyz, chapters:[…], switches:[…] }；没有计数头回 null（旧版 world 的用法行、面板的错误
+  // 文本）。行方言（面板 echocli 已剥前导 >）：
+  //   `gm switch: 开关 N 个（开 K，带任务条件的 J）；九阴志 T 章，阶段 S`   计数头
+  //   `jyz|章数|阶段|进行中章|设阶段|设进行中章|env|下发章数`     阶段 / 进行中章是生效值；设 0 / -1＝没设
+  //   `chapter|章|名|开启条件条数|完成结果条数|任务数`           任务数＝带九阴志函数门（22 / 33）条件的任务
+  //   `switch|号|开 1/0|任务数|名`                             任务数＝带这个开关（函数门 27）条件的任务；名在末列
+  // 认行按前缀与列数；行序＝world 的序（章升序、开关号数值升序在前）。纯函数。
+  function parseSwitchLines(lines) {
+    const all = (lines || []).map((line) => String(line).replace(/^>/, "").replace(/\r+$/, "").trim());
+    if (!all.some((line) => /^gm switch: 开关 \d+ 个（开 \d+，带任务条件的 \d+）；九阴志 \d+ 章，阶段 \d+$/.test(line))) return null;
+    const num = (s) => (/^-?\d+$/.test(s) ? Number(s) : 0); // 设值位可以是 -1（没设）
+    const out = { jyz: null, chapters: [], switches: [] };
+    for (const line of all) {
+      const f = line.split("|");
+      if (f[0] === "jyz" && f.length === 8) {
+        out.jyz = { total: num(f[1]), stage: num(f[2]), active: num(f[3]), setStage: num(f[4]), setActive: num(f[5]), env: f[6], emitted: num(f[7]) };
+      } else if (f[0] === "chapter" && f.length === 6 && /^\d+$/.test(f[1])) {
+        out.chapters.push({ index: Number(f[1]), name: f[2], events: num(f[3]), results: num(f[4]), tasks: num(f[5]) });
+      } else if (f[0] === "switch" && f.length === 5 && f[1] !== "" && /^[01]$/.test(f[2])) {
+        out.switches.push({ id: f[1], open: f[2] === "1", tasks: num(f[3]), name: f[4] });
+      }
+    }
+    return out;
+  }
+
+  // jyzChapterState 九阴志一章在阶段下的状态（world jiuyinzhi.go jyzChapterState）：done 已完成 /
+  // progress 进行中 / none 未开启。
+  function jyzChapterState(ch, jyz) {
+    if (ch.index < jyz.stage) return "done";
+    if (ch.index === jyz.stage && jyz.active !== 0) return "progress";
+    return "none";
+  }
+  const JYZ_STATE_CN = { done: "已完成", progress: "进行中", none: "未开启" };
+
+  // jyzStageLabel 阶段的中文摘要：「第 4 章 四内进行中」「第 5 章 六品装备未开启」「全部完成」。纯函数。
+  function jyzStageLabel(jyz, chapters) {
+    if (jyz.stage > jyz.total) return "全部完成";
+    const cur = (chapters || []).find((c) => c.index === jyz.stage);
+    return "第 " + jyz.stage + " 章" + (cur && cur.name ? " " + cur.name : "") + (jyz.active ? "进行中" : "未开启");
+  }
+
+  // filterSwitchRows 开关表的筛选：q 匹配号 / 名（不分大小写）；onlyOpen 只留开着的；onlyGated 只留
+  // 任务条件里带的。行序不变。纯函数。
+  function filterSwitchRows(rows, f) {
+    f = f || {};
+    const q = String(f.q || "").trim().toLowerCase();
+    return (rows || []).filter((r) =>
+      (!q || r.id.toLowerCase().includes(q) || (r.name || "").toLowerCase().includes(q)) &&
+      (!f.onlyOpen || r.open) && (!f.onlyGated || r.tasks > 0));
+  }
+
   /* ================= 状态仓库 ================= */
+  // parseRobotLines `gm robot`（在线机器人和离线机器人的全量读数；world botfarm.go gmRobotDump）
+  // 的应答行 → { online:{target,cap,live}, offline:{…}, on, scenes:[…] }；没有计数头回 null（旧版
+  // world 的用法行、面板的错误文本）。行方言（面板 echocli 已剥前导 >）：
+  //   `robot: 在线 目标 T（封顶 C）在场 L；离线 目标 T2（封顶 C2）在场 L2；开关 开/停`   计数头
+  //   `scene|resource|名|类别|打工数|在线目标|在线生效|在线在场|离线目标|离线生效|离线在场`   一行一图
+  // 目标＝各图生效数之和；打工数＝这张图可开的离线打工（0＝投不了离线机器人）。认行按前缀与列数；
+  // 行序＝world 的序。纯函数。
+  function parseRobotLines(lines) {
+    const all = (lines || []).map((line) => String(line).replace(/^>/, "").replace(/\r+$/, "").trim());
+    const head = /^robot: 在线 目标 (\d+)（封顶 (\d+)）在场 (\d+)；离线 目标 (\d+)（封顶 (\d+)）在场 (\d+)；开关 (开|停)$/.exec(all.find((line) => line.startsWith("robot: ")) || "");
+    if (!head) return null;
+    const num = (s) => (/^\d+$/.test(s) ? Number(s) : 0);
+    const out = {
+      online: { target: +head[1], cap: +head[2], live: +head[3] },
+      offline: { target: +head[4], cap: +head[5], live: +head[6] },
+      on: head[7] === "开",
+      scenes: [],
+    };
+    for (const line of all) {
+      const f = line.split("|");
+      if (f[0] === "scene" && f.length === 11 && f[1] !== "") {
+        out.scenes.push({
+          resource: f[1], name: f[2], category: f[3], jobs: num(f[4]),
+          onlineTarget: num(f[5]), onlineEffective: num(f[6]), onlineLive: num(f[7]),
+          offlineTarget: num(f[8]), offlineEffective: num(f[9]), offlineLive: num(f[10]),
+        });
+      }
+    }
+    return out;
+  }
+
+  // robotKind / robotCount / robotResource gm robot 的三个参数在发送前校验（面板拼错一个词，world 只会回用法行）。
+  const robotKind = (kind) => {
+    if (kind !== "online" && kind !== "offline") throw new Error("机器人类别只认 online / offline");
+    return kind;
+  };
+  const robotCount = (n) => {
+    const v = Number(n);
+    if (!Number.isInteger(v) || v < 0) throw new Error("数量须是非负整数");
+    return String(v);
+  };
+  const robotResource = (r) => {
+    const v = String(r);
+    if (!/^[a-z]\w*$/.test(v)) throw new Error("图的 resource 短名只能含字母 / 数字 / _");
+    return v;
+  };
+  // robotSend 拼 gm robot 的命令行；参数不合法回拒掉的 promise（页面按发送失败处理），不同步抛。
+  const robotSend = (build) => {
+    try {
+      return S.gmRaw(build());
+    } catch (e) {
+      return Promise.reject(e);
+    }
+  };
+
   const S = {
     Bus,
     tick: 0,
@@ -621,6 +729,7 @@
     PROP_CN, LOGIC_CN, PK_CN, levelOf, parseLogLine, fmtLogDT, appendedSince, parseRatioLines, parseLootLine, parseTaoluLines, parseJingmaiInfo, parseCloneList,
     parseNgBookLines, groupNgBooks, ngLevelState, ngAggregate, parseNgLearned,
     parseBotTaolus, botWeaponGroups, parseBotList, parseBagLines, fmtBagRemain, bagDurability, BAG_PAGE_CN, BAG_QUALITY_CN,
+    parseSwitchLines, jyzChapterState, JYZ_STATE_CN, jyzStageLabel, filterSwitchRows, parseRobotLines,
     SCENE_PRESETS, ALERT_TYPES,
 
     /* ---- 派生 ---- */
@@ -950,6 +1059,79 @@
         }
       })();
       return botTaolusPromise;
+    },
+
+    /* ---- 功能开关（world echo gm switch；无目标玩家） ---- */
+    switches: null, // parseSwitchLines 的结果（null = 还没取到）
+    switchesError: "",
+    // loadSwitches 全量读数：每次都重取（开关是全服热值，别的操作员 / telnet 也会改）。world 冷
+    // 启动后头一回要现扫四张字表，首行赶不上面板的行间空闲窗口——表现为空应答，自动补一趟。
+    // 失败只记 switchesError、回 null（不抛）。
+    async loadSwitches() {
+      try {
+        let lines = await this.gmRaw("gm switch");
+        if (!lines || !lines.length) lines = await this.gmRaw("gm switch");
+        const parsed = parseSwitchLines(lines);
+        if (!parsed) {
+          const first = (lines && lines[0]) || "";
+          throw new Error(/^usage: gm/.test(first) ? "world 不认 gm switch 全量读数（旧版 world，需重编 world）" : first || "（无应答）");
+        }
+        this.switches = parsed;
+        this.switchesError = "";
+        return parsed;
+      } catch (e) {
+        this.switchesError = (e && e.message) || String(e);
+        return null;
+      }
+    },
+    // setSwitch 开 / 关一个开关（函数门 27）；closeAllSwitches 全关；setJyzStage 设九阴志阶段
+    //（stage 0 / active -1＝回缺省）。应答行原样返回，页面随后重读全量。
+    setSwitch(id, on) {
+      if (!/^[\w.-]+$/.test(String(id))) return Promise.reject(new Error("开关号只能含字母 / 数字 / _ . -"));
+      return this.gmRaw("gm switch " + (on ? "open " : "close ") + id);
+    },
+    closeAllSwitches() {
+      return this.gmRaw("gm switch close *");
+    },
+    setJyzStage(stage, active) {
+      return this.gmRaw("gm switch jyz stage " + stage + " active " + active);
+    },
+
+    /* ---- 在线机器人和离线机器人（world echo gm robot；无目标玩家） ---- */
+    robots: null, // parseRobotLines 的结果（null = 还没取到）
+    robotsError: "",
+    // loadRobots 全量读数：每次都重取（投放器每秒对账，在场数一直在变；别的操作员 / telnet 也会改）。
+    // 失败只记 robotsError、回 null（不抛）。
+    async loadRobots() {
+      try {
+        let lines = await this.gmRaw("gm robot");
+        if (!lines || !lines.length) lines = await this.gmRaw("gm robot");
+        const parsed = parseRobotLines(lines);
+        if (!parsed) {
+          const first = (lines && lines[0]) || "";
+          throw new Error(/^usage: gm/.test(first) ? "world 不认 gm robot（旧版 world，需重编 world）" : first || "（无应答）");
+        }
+        this.robots = parsed;
+        this.robotsError = "";
+        return parsed;
+      } catch (e) {
+        this.robotsError = (e && e.message) || String(e);
+        return null;
+      }
+    },
+    // setRobotTotal 一类机器人的总数上限；setRobotScene 某图目标（0＝撤）；robotSwitch 按配置上线 /
+    // 全下场；clearRobots 配置清零。应答行原样返回，页面随后重读全量。
+    setRobotTotal(kind, n) {
+      return robotSend(() => "gm robot " + robotKind(kind) + " total " + robotCount(n));
+    },
+    setRobotScene(kind, resource, n) {
+      return robotSend(() => "gm robot " + robotKind(kind) + " set " + robotResource(resource) + " " + robotCount(n));
+    },
+    robotSwitch(on) {
+      return this.gmRaw("gm robot " + (on ? "start" : "stop"));
+    },
+    clearRobots() {
+      return this.gmRaw("gm robot clear");
     },
   };
 

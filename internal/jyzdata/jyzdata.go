@@ -5,14 +5,16 @@
 // （"sow_chapter_1"）与序号在客户端拼：ui_jiuyinzhi_<ResName>_ep_<序>、_er_<序>、
 // text_jiuyinzhi_<ResName>_close / _open；服务端只在 S2C 416 里给章节数、每章的
 // 键干与状态、开启条件的文案序号与完成结果条数。所以服务端要读的就只有「每章
-// 几条开启条件、几条完成结果」。文案档缺席时用内建表（2026-12-09 按同一份档清点：
-// 二内 / 三内 / 镇派 / 四内 / 六品装备 / 五内 / 新门派 / 六内 共八章）。
+// 几条开启条件、几条完成结果」，另带每章的章名（text_jiuyinzhi_<ResName>_close，运维
+// 面板「功能开关」页的九阴志阶段表用）。文案档缺席时用内建表（2026-12-09 按同一份
+// 档清点：二内 / 三内 / 镇派 / 四内 / 六品装备 / 五内 / 新门派 / 六内 共八章）。
 package jyzdata
 
 import (
 	"bytes"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"sync"
 
 	"github.com/lizhanyin/9yin-server-go/internal/sharedata"
@@ -25,6 +27,7 @@ const File = "text/chineses/jiuyinzhi.idres"
 type Chapter struct {
 	Index   int    // 章（1 起＝文案档的 sow_chapter_<章>）
 	ResName string // 文案 / 贴图键干："sow_chapter_1"
+	Name    string // 章名：文案档 text_jiuyinzhi_sow_chapter_<章>_close「二内开启」去掉「开启」（面板「功能开关」页的九阴志阶段表用）
 	Events  int    // 开启条件条数（ep_1..ep_n 连续前缀）
 	Results int    // 完成结果条数（er_1..er_n 连续前缀）
 }
@@ -34,13 +37,16 @@ type Catalog struct {
 	Chapters []Chapter
 }
 
-// builtin 内建章节表（文案档缺席时的回落）。第四章的档里另有一条孤立的 ep_12
+// builtin 内建章节表（文案档缺席时的回落；章名同文案档）。第四章的档里另有一条孤立的 ep_12
 // （前面没有 7..11），按连续前缀只数到 6。
 func builtin() *Catalog {
-	rows := []struct{ events, results int }{{3, 4}, {6, 4}, {7, 3}, {6, 5}, {4, 2}, {7, 7}, {5, 13}, {4, 3}}
+	rows := []struct {
+		name            string
+		events, results int
+	}{{"二内", 3, 4}, {"三内", 6, 4}, {"镇派", 7, 3}, {"四内", 6, 5}, {"六品装备", 4, 2}, {"五内", 7, 7}, {"新门派", 5, 13}, {"六内", 4, 3}}
 	c := &Catalog{}
 	for i, row := range rows {
-		c.Chapters = append(c.Chapters, Chapter{Index: i + 1, ResName: "sow_chapter_" + strconv.Itoa(i+1), Events: row.events, Results: row.results})
+		c.Chapters = append(c.Chapters, Chapter{Index: i + 1, ResName: "sow_chapter_" + strconv.Itoa(i+1), Name: row.name, Events: row.events, Results: row.results})
 	}
 	return c
 }
@@ -67,14 +73,27 @@ func (c *Catalog) Chapter(index int) (Chapter, bool) {
 	return c.Chapters[index-1], true
 }
 
-// Parse 解析文案档：按 ui_jiuyinzhi_sow_chapter_<章>_{ep|er}_<序>= 清点连续前缀。
-// UTF-8（带 BOM）或 GBK 都能数——只认 ASCII 前缀。一章都数不出返回 nil。
+// Parse 解析文案档：按 ui_jiuyinzhi_sow_chapter_<章>_{ep|er}_<序>= 清点连续前缀；章名取
+// text_jiuyinzhi_sow_chapter_<章>_close（「二内开启」去掉「开启」）。UTF-8（带 BOM）或
+// GBK 都能数——只认 ASCII 前缀。一章都数不出返回 nil。
 func Parse(data []byte) *Catalog {
 	data = bytes.TrimPrefix(data, []byte{0xEF, 0xBB, 0xBF})
-	const prefix = "ui_jiuyinzhi_sow_chapter_"
+	const prefix, titlePrefix = "ui_jiuyinzhi_sow_chapter_", "text_jiuyinzhi_sow_chapter_"
 	events, results := map[int]map[int]bool{}, map[int]map[int]bool{}
+	names := map[int]string{}
 	for _, line := range bytes.Split(data, []byte("\n")) {
 		line = bytes.TrimSpace(line)
+		if bytes.HasPrefix(line, []byte(titlePrefix)) {
+			if key, value, ok := bytes.Cut(line, []byte("=")); ok {
+				key = bytes.TrimSpace(key)
+				if rest, has := bytes.CutSuffix(key, []byte("_close")); has {
+					if n, err := strconv.Atoi(string(bytes.TrimPrefix(rest, []byte(titlePrefix)))); err == nil && n >= 1 {
+						names[n] = strings.TrimSpace(strings.TrimSuffix(string(bytes.TrimSpace(value)), "开启"))
+					}
+				}
+			}
+			continue
+		}
 		if !bytes.HasPrefix(line, []byte(prefix)) || !bytes.Contains(line, []byte("=")) {
 			continue
 		}
@@ -125,7 +144,7 @@ func Parse(data []byte) *Catalog {
 			continue
 		}
 		c.Chapters = append(c.Chapters, Chapter{Index: chapter, ResName: "sow_chapter_" + strconv.Itoa(chapter),
-			Events: prefixLen(events[chapter]), Results: prefixLen(results[chapter])})
+			Name: names[chapter], Events: prefixLen(events[chapter]), Results: prefixLen(results[chapter])})
 	}
 	if len(c.Chapters) == 0 {
 		return nil

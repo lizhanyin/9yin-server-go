@@ -1,7 +1,6 @@
 package fssoloworld
 
-// gmtask.go gm task / gm switch：任务两道闸（接取 taskgate.go、提交）的排查面与
-// 测试动作，活动开关（函数门 27，condview.go）的读数与开关。
+// gmtask.go gm task：任务两道闸（接取 taskgate.go、提交）的排查面与测试动作。
 //
 //	gm task <who> why <任务号>          一条任务两道闸逐条件拆开：满足 / 没满足 / 本服
 //	                                   判不了（永远过不了）
@@ -11,14 +10,12 @@ package fssoloworld
 //	gm task <who> done <任务号>         直接交掉：在做的话各步记满走完成簇（不过提交
 //	                                   闸；奖励、链式后继照发），没在做的只置完成位
 //	gm task <who> reset <任务号>        清完成位与进度，回到「没接过」
-//	gm switch list | open <号> | close <号>   活动开关（全服，无目标玩家）
+//
+// 活动开关 / 九阴志阶段（全服函数门开关，无目标玩家）在 gmswitch.go。
 
 import (
 	"fmt"
 	"net"
-	"os"
-	"slices"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -334,82 +331,4 @@ func (s *Server) gmTaskReset(pl *Player, catalog *taskdata.Catalog, taskID int) 
 		return fmt.Sprintf("%d 清理没做成", taskID)
 	}
 	return fmt.Sprintf("%d 已清（进度行、已接行、完成位、轮次记录）", taskID)
-}
-
-// gmSwitchCommand gm switch list | open <号> | close <号>：活动开关（全服，无目标
-// 玩家）。开了 / 关了之后在线玩家按新开关重判带函数门 27 条件的任务。
-func (s *Server) gmSwitchCommand(nc net.Conn, fields []string) {
-	const usage = ">usage: gm switch list | open <开关号> | close <开关号>\r"
-	if len(fields) < 2 {
-		fmt.Fprint(nc, usage)
-		return
-	}
-	open := openActivitySwitches()
-	switch strings.ToLower(fields[1]) {
-	case "list":
-		fmt.Fprintf(nc, ">gm switch：开着 %v（启动环境变量 NINEYIN_ACTIVITY_SWITCHES=%q；缺省全关）\r", open,
-			strings.TrimSpace(os.Getenv("NINEYIN_ACTIVITY_SWITCHES")))
-		counts := s.activitySwitchTasks()
-		for _, id := range sortedSwitchIDs(counts) {
-			state := "关"
-			if slices.Contains(open, id) {
-				state = "开"
-			}
-			fmt.Fprintf(nc, ">  开关 %s [%s] 带它的条件的任务 %d 条\r", id, state, counts[id])
-		}
-	case "open", "close":
-		if len(fields) < 3 || strings.TrimSpace(fields[2]) == "" {
-			fmt.Fprint(nc, usage)
-			return
-		}
-		id := strings.TrimSpace(fields[2])
-		next := make([]string, 0, len(open)+1)
-		for _, v := range open {
-			if v != id {
-				next = append(next, v)
-			}
-		}
-		if strings.EqualFold(fields[1], "open") {
-			next = append(next, id)
-		}
-		sort.Strings(next)
-		s.activitySwitchesSet(next)
-		fmt.Fprintf(nc, ">gm switch %s %s：现在开着 %v\r", strings.ToLower(fields[1]), id, next)
-	default:
-		fmt.Fprint(nc, usage)
-	}
-}
-
-func sortedSwitchIDs(counts map[string]int) []string {
-	ids := make([]string, 0, len(counts))
-	for id := range counts {
-		ids = append(ids, id)
-	}
-	sort.Strings(ids)
-	return ids
-}
-
-// activitySwitchTasks 带函数门 27 条件的任务数，按开关号分（接取与提交条件都算）。
-func (s *Server) activitySwitchTasks() map[string]int {
-	catalog := s.npcTaskCatalogOf()
-	evaluator := s.taskGateEvaluator(catalog)
-	if catalog == nil || evaluator == nil {
-		return nil
-	}
-	counts := make(map[string]int)
-	catalog.EachTask(func(task taskdata.Task) bool {
-		seen := make(map[string]bool)
-		for _, id := range append(append([]string(nil), task.AcceptLimits...), task.SubmitLimits...) {
-			for _, leafID := range evaluator.Leaves(id) {
-				leaf, ok := evaluator.Leaf(leafID)
-				if !ok || leaf.Type != "19" || leaf.Para[0] != "27" || seen[leaf.Para[1]] {
-					continue
-				}
-				seen[leaf.Para[1]] = true
-				counts[leaf.Para[1]]++
-			}
-		}
-		return true
-	})
-	return counts
 }

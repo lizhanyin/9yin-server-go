@@ -284,7 +284,9 @@ func (s *Server) npcMaterializeSend(pl *Player, trigger string) {
 		s.sendToClient(pl, frame)
 	}
 	s.trace("npc materialize (%s): %d frames client=%d", trigger, len(npcFrames), pl.Conn1)
-	s.npcTaskEnterScene(pl)
+	if pl.bot == nil || !pl.bot.resident { // 常驻机器人不跑任务面（引导根 / 任务刷怪与它无关）
+		s.npcTaskEnterScene(pl)
+	}
 	s.presenceEnter(pl) // 玩家互见：同场景的别人建档到我这儿、我建档到他们那儿（presence.go）
 }
 

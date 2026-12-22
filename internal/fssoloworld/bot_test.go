@@ -401,8 +401,15 @@ func TestBotFollowTeleport(t *testing.T) {
 		t.Fatalf("超远应落位到队长身旁，dist=%.1f", d)
 	}
 	obj, own := f.botKey()
-	if !frameWith(f.take(), 0x21, obj, own, 3) {
+	sent := f.take()
+	if !frameWith(sent, 0x21, obj, own, 3) {
 		t.Fatal("落位应给主人收一条停止记录（0x21）")
+	}
+	// 停止记录的标志位照旧是 0：机器人上报的 intent 0 不混用真人客户端的移动 id（presence.go）。
+	for _, e := range allDestEntries(t, sent) {
+		if e.ObjectID == obj && e.OwnerID == own && e.MoveFlags != presenceStopFlags {
+			t.Fatalf("机器人停止记录的标志位=%#08X want %#x", e.MoveFlags, presenceStopFlags)
+		}
 	}
 }
 

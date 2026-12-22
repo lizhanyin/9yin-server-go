@@ -104,13 +104,20 @@ func (e *EchoConsole) gmCommand(nc net.Conn, fields []string) {
 		s.gmNeiGongBooksCommand(nc)
 		return
 	}
-	// gm switch 是全服的活动开关（无目标玩家；gmtask.go）：同样在长度校验之前分流。
+	// gm switch 是全服的函数门开关（活动开关 / 九阴志阶段；无目标玩家；gmswitch.go）：
+	// 同样在长度校验之前分流。
 	if len(fields) >= 1 && fields[0] == "switch" {
 		s.gmSwitchCommand(nc, fields)
 		return
 	}
+	// gm robot 是常驻机器人投放器（在线 / 离线机器人的总数与每图数量；无目标玩家；
+	// botfarm.go）：同样在长度校验之前分流。
+	if len(fields) >= 1 && fields[0] == "robot" {
+		s.gmRobotCommand(nc, fields)
+		return
+	}
 	if len(fields) < 2 {
-		fmt.Fprint(nc, ">usage: gm <state|set|money|tp|msg|view|flush|item|bag|equiptmpl|build|treasure|mail|dummy|bot|scene|guide|rage|move|livepoint|faculty|holdfaculty|livespeed|place|actratio|five|pk|jingmai|title|origin|ngpoint|neigong|binglu|trigger|vip|relive|weather|chat|shop|body|chest|life|jyz|wuji|companion|tiguan|task|school|save> <who> [args]\r>gm ratio [key [倍率|reset]] / gm loot [normal|always|off|reset] / gm items <query> [viewID] [limit] / gm taolu <type> / gm ngbooks / gm switch list|open|close <号> / gm bot taolus：无目标玩家\r>end\r")
+		fmt.Fprint(nc, ">usage: gm <state|set|money|tp|msg|view|flush|item|bag|equiptmpl|build|treasure|mail|dummy|bot|scene|guide|rage|move|livepoint|faculty|holdfaculty|livespeed|place|actratio|five|pk|jingmai|title|origin|ngpoint|neigong|binglu|trigger|vip|relive|weather|chat|shop|body|chest|life|jyz|wuji|companion|tiguan|task|school|save> <who> [args]\r>gm ratio [key [倍率|reset]] / gm loot [normal|always|off|reset] / gm items <query> [viewID] [limit] / gm taolu <type> / gm ngbooks / gm switch [list|open|close <号>…|jyz [stage <阶段>] [active <章>]] / gm bot taolus / gm robot [online|offline total <N> | online|offline set <图> <N> | start|stop|clear]：无目标玩家\r>end\r")
 		return
 	}
 	sub, who := fields[0], fields[1]

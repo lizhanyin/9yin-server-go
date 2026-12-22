@@ -142,7 +142,8 @@ func (s *Server) clientActivity(pl *Player, frame []byte) bool {
 		if !rooted {
 			s.absorbPlayerPosition(pl, pos)
 		}
-		// 67B 位移包＝停步 / 原地转向上报（state 4）：看得到我的人收一条停止记录（presence.go）；
+		// 67B 位移包＝停步 / 原地转向上报（state 4）：看得到我的人收一条停止记录（presence.go；
+		// 标志位＝包里的移动 id 原样：站定 0xa0000000、走动中发起的停 0xa0000900 是两种）；
 		// 别的态不转（腾空各态官服另有记录方言）。位移镜像照记（档位判落地 / 走动中；心跳与 m15
 		// 同样不改空中态与走动中）；本人回显只对 m15 上报发（技能包里没有 67B 包，无样本）。被定
 		// 在原地时位置没收编，朝向镜像也不跟着报文走——不然放开了会朝着一个没走过的方向。
@@ -153,7 +154,7 @@ func (s *Server) clientActivity(pl *Player, frame []byte) bool {
 			} else {
 				s.notePlayerStop(pl, pos)
 			}
-			s.relayPlayerStop(pl, pos)
+			s.relayPlayerStop(pl, pos, motionPacketIntent(frame))
 		case moveStateTakeoff, moveStateAir, moveStateMove, moveStateIdle:
 			s.notePlayerMotion(pl, state)
 		}
