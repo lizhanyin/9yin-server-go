@@ -61,7 +61,9 @@ func (s *Server) cloneSceneInfoOf(inst *cloneInstance) entergen.CloneSceneInfo {
 // 0x0F 五属性重推 → 预显示挡板行 365 → CloneUseTime 心跳起搏。
 func (s *Server) cloneSceneEnterTail(pl *Player) {
 	inst := pl.cloneInst
-	if inst == nil || !strings.EqualFold(inst.resource, pl.roleState.Resource) {
+	// 家园实例（home.go）没有副本定义：0x0F / 挡板 / 计时心跳都不发，进园簇在
+	// 就绪信息之后另推（homeEnterTail）。
+	if inst == nil || inst.home != nil || inst.def == nil || !strings.EqualFold(inst.resource, pl.roleState.Resource) {
 		return
 	}
 	if frame, err := entergen.CloneScenePropFrame(entergen.CloneSceneInfoProps(s.cloneSceneInfoOf(inst))); err == nil {

@@ -494,10 +494,10 @@ func (k *frameSink) npcProp(f *npcFighter, name string, value entergen.PropertyV
 }
 
 // killNpcLocked 把 NPC 战斗体切进死亡态并作废在途起手 / 受控位移 / 追击标志。
-// 调用方持 f.mu；返回死亡前是否处于移动、巡逻或受控状态（需清 State=""）以及
+// 调用方持 f.mu；返回死亡前是否处于移动、巡逻、受控状态或摆着预备动作（需清 State=""）以及
 // 是否正在施法（需清 CurSkillID="" / CurSkillTarget=0）。
 func killNpcLocked(f *npcFighter, now time.Time) (clearState, wasCasting bool) {
-	clearState = f.moving || f.spawn.Schedule != nil || f.ctrlState != ""
+	clearState = f.moving || f.spawn.Schedule != nil || f.ctrlState != "" || (f.cast != nil && f.cast.prepare)
 	wasCasting = f.cast != nil
 	f.dead, f.deathAt = true, now
 	f.cast, f.moving, f.target, f.wakeDue = nil, false, 0, false

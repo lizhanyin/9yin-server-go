@@ -365,7 +365,11 @@ func (s *Server) handleNPCObjectRequest(pl *Player, req npcObjectRequest) bool {
 	services = append(services, s.treasureMenuServices(pl, spawn.ConfigID)...)
 	// 踢馆入口 / 出口 NPC 追加「挑战」或「结算 / 离开」行（tiguan.go）。
 	services = append(services, s.tiguanMenuServices(pl, spawn.ConfigID)...)
+	// 家园出口门追加「离开家园」行（home.go；不在园里零行）。
+	services = append(services, s.homeMenuServices(pl, spawn)...)
 	s.sendNPCTalkMenu(pl, spawn, services)
+	// 家园建筑：对话窗之后追加建筑选项窗 m200 32（home.go；非家园建筑零帧）。
+	s.homeBuildingWindow(pl, spawn)
 	npcMenuMu.Lock()
 	npcMenuState[pl.Conn1] = &npcActiveMenu{
 		objectID: spawn.ObjectID, ownerID: spawn.OwnerID, at: time.Now(),
@@ -468,6 +472,10 @@ func (s *Server) handleNPCMenuSelect(pl *Player, req npcObjectRequest) bool {
 		}
 		// 踢馆行：入口「挑战 / 加入」、出口「结算 / 离开」（tiguan.go）。
 		if s.tiguanMenuSelect(pl, menu, req.FuncID) {
+			return true
+		}
+		// 家园出口门：第二级确认窗 / 确认离开（home.go）。
+		if s.homeMenuSelect(pl, menu, req.FuncID) {
 			return true
 		}
 		// 「生活职业」行（模板 Job 列是职业）：拜师 / 升级要约（lifejob.go）。

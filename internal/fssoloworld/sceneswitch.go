@@ -109,6 +109,7 @@ func (s *Server) transferPlayer(pl *Player, dest sceneDestination, source string
 	// cloneLeave 的回锚点，实例就地销毁；锚点已在玩家身上，roleState 马上
 	// 被下面改写为目标场景，存档不再落回锚点＝就地离本，clonescene.go）。
 	if inst := pl.cloneInst; inst != nil && dest.Instance != inst.no {
+		s.homeExit(pl, inst) // 家园离场收尾（摘加速 buff＋撤技能栏；非家园实例零帧，home.go）
 		cloneDropInstance(pl)
 		s.cloneDestroyInstance(inst)
 	}
@@ -171,13 +172,18 @@ func (s *Server) transferPlayer(pl *Player, dest sceneDestination, source string
 			s.assignPlayerIdent(pl)
 			ctx := s.enterContext(pl, false) // 新场景 config/resource + 本次进场 ident
 			// 副本实例的 0x0B 是七属性官服形（Name 真名 / MaxVisuals=100 /
-			// ID / SourceID / Level——暮色抓包 §四）；世界场景维持五属性。
+			// ID / SourceID / Level——暮色抓包 §四）；家园是四属性形（Name
+			// 「世界小场景」/ MaxVisuals / ConfigID / Resource——家园拜访抓包）；
+			// 世界场景维持五属性。
 			inst := pl.cloneInst
 			var entry []byte
 			var err error
-			if inst != nil && inst.no == dest.Instance && inst.def != nil {
+			switch {
+			case inst != nil && inst.no == dest.Instance && inst.home != nil:
+				entry, err = entergen.HomeEntrySceneFrame(ctx.Identity, dest.Config, dest.Resource)
+			case inst != nil && inst.no == dest.Instance && inst.def != nil:
 				entry, err = entergen.CloneEntrySceneFrame(ctx.Identity, s.cloneSceneInfoOf(inst))
-			} else {
+			default:
 				entry, err = entergen.EntrySceneFrame(ctx.Identity, dest.Config, dest.Resource)
 			}
 			if err != nil {
@@ -343,6 +349,9 @@ func (s *Server) reentryReady(pl *Player, pending *sceneSwitchState) {
 	} else {
 		s.trace("reentry login buffs failed client=%d: %v", pl.Conn1, err)
 	}
+	// 家园进园簇（home.go）：视图 112 ＋ 三张记录表 ＋ 访客技能栏 ＋ 加速 buff——
+	// 官服在就绪信息之后；不在园里零帧。
+	sent += s.homeEnterTail(pl)
 	// 视图族重建（每帧自带容器声明）：View40 武学 / View41 普攻 / View43 内功 /
 	// View45 经脉 / View46 轻功。
 	for _, build := range []func(rolestate.RoleState) ([][]byte, error){

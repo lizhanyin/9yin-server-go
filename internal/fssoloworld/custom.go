@@ -71,6 +71,8 @@ const (
 	clientCustomReliveCheck     int32 = 289 // 就近疗伤预检（零参）→ S2C 155（relive.go）
 	clientCustomRelive          int32 = 290 // 复活 / 救治 [290, 类型, check, value]（relive.go）
 	clientCustomShotAutoFill    int32 = 272 // 自动填充暗器开关 [272, 0|1]（CLIENT_CUSTOMMSG_AUTO_EQUIP_SHOTWEAPON，ammostack.go）
+	clientCustomHome            int32 = 151 // 家园界面 [151, 子令, …]（CLIENT_CUSTOMMSG_HOME，home.go）
+	clientCustomExtraSkill      int32 = 561 // 额外技能栏 [561, 类型, 槽位]（CLIENT_CUSTOMMSG_EXTRA_SKILL，home.go）
 )
 
 // 梳妆阁（attire.go / attirecollect.go / attirecopy.go）：保存形象 / 显示档位 / 右键图纸
@@ -326,6 +328,16 @@ func (s *Server) dispatchCustom(pl *Player, message entergen.CustomInbound) {
 		// msg961 骑术技能 [961, 技能名]（mount.go）。
 		if s.requireRoleState(pl, id) {
 			s.handleRideSkillUse(pl, message)
+		}
+	case clientCustomHome:
+		// msg151 家园界面子令族：面板查询 / 进园 / 建筑互动（home.go）。
+		if s.requireRoleState(pl, id) {
+			s.handleHomeCustom(pl, message)
+		}
+	case clientCustomExtraSkill:
+		// msg561 额外技能栏：只接家园访客技能 [561, 9, 槽位]（home.go）。
+		if s.requireRoleState(pl, id) {
+			s.handleExtraSkill(pl, message)
 		}
 	case clientCustomSetPKMode:
 		// msg291 切攻击模式 [291, 1 和平|2 江湖]：落档 + 本人 0x10 + 旁观者 0x2D、

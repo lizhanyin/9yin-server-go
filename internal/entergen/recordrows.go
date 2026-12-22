@@ -14,6 +14,15 @@ import (
 // RecordAddCellsRowsFrame 0x11 多行整行加：[11][target=0][obj][own][rec]
 // [起始行 u16][行数 u16]{各行按官方 schema 列型写满；缺尾列补零}。
 func RecordAddCellsRowsFrame(objectID, ownerID uint32, recordIndex uint16, rowStart int, rows [][]RecordCell) ([]byte, error) {
+	return recordRowsFrame(0, objectID, ownerID, recordIndex, rowStart, rows)
+}
+
+// recordRowsFrame 多行整行加的编码核；target 位由调用方给（家园记录挂视图对象
+// 用 target 3，home.go）。
+func recordRowsFrame(target byte, objectID, ownerID uint32, recordIndex uint16, rowStart int, rows [][]RecordCell) ([]byte, error) {
+	if target > 3 {
+		return nil, fmt.Errorf("record target %d is invalid", target)
+	}
 	schema, ok := clientdata.RecordSchemaByIndex(int(recordIndex))
 	if !ok {
 		return nil, fmt.Errorf("record index %d outside official table", recordIndex)
@@ -29,7 +38,7 @@ func RecordAddCellsRowsFrame(objectID, ownerID uint32, recordIndex uint16, rowSt
 	}
 	msg := make([]byte, 16, 16+len(rows)*len(colTypes)*9)
 	msg[0] = 0x11
-	msg[1] = 0
+	msg[1] = target
 	binary.LittleEndian.PutUint32(msg[2:], objectID)
 	binary.LittleEndian.PutUint32(msg[6:], ownerID)
 	binary.LittleEndian.PutUint16(msg[10:], recordIndex)

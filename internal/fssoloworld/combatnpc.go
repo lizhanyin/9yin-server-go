@@ -41,7 +41,7 @@ type npcSkillRef struct {
 }
 
 // npcSkills NPC 的技能表：战斗行 SkillID1..8（静态包号 → ConfigID）按
-// SkillLevelN 取定义；全缺先取模板技能包（SkillPackID），再回落 default_normal_skill。
+// SkillLevelN 取定义；全缺回落 default_normal_skill。
 func (s *Server) npcSkills(f *npcFighter) []npcSkillRef {
 	if f.skills != nil {
 		return f.skills
@@ -72,11 +72,7 @@ func (s *Server) npcSkills(f *npcFighter) []npcSkillRef {
 		}
 	}
 	if len(refs) == 0 && lua.skills != nil {
-		// 战斗行没配技能：先取模板技能包（官服迟谷 / 变身 boss 的命中帧记的就是它：Npc_born_mscz01 / 03），
-		// 没有才回落 default_normal_skill。
-		if ref, ok := s.npcPackSkill(f); ok && ref.def.DamageCalculate != 0 {
-			refs = append(refs, ref)
-		} else if def, err := lua.skills.Definition("default_normal_skill", 1); err == nil {
+		if def, err := lua.skills.Definition("default_normal_skill", 1); err == nil {
 			refs = append(refs, npcSkillRef{def: def, action: "atkhit1"})
 		}
 	}
@@ -102,13 +98,6 @@ func (s *Server) npcWake(f *npcFighter, target uint64) {
 	f.target = target
 	f.fightAt = combatNow()
 	f.wakeDue = false // 决策在这里就排上了，首击不必再排（lockEngageLocked 留的标记作废）
-	if npcParryCapable(f) {
-		// 会架招的 boss 第一次起手要等一个战斗频率（模板 AIFightFreq；官服两场都是进战斗约 3 秒才轮到
-		// 起手——在那之前先挨击就架上了，npcparry.go）。
-		if freq := npcFightFreq(f); freq > 0 {
-			f.nextCast = combatNow().Add(freq)
-		}
-	}
 	f.mu.Unlock()
 	s.npcReact(f)
 }
@@ -303,6 +292,8 @@ func (s *Server) npcStrikeAfter(f *npcFighter, seq int, ref npcSkillRef) {
 	sink.subject(f)
 	sink.pubCustom(20, sink.npcValue(f), entergen.CustomString(ref.action), sink.playerObject(),
 		entergen.CustomInt(0), entergen.CustomFloat32(0))
+	// 受击者开了自动招架：举架簇排在 m20 之前（同 nbCast 立即出招的那一支）。
+	s.autoParryRaiseInto(pl, sink, len(sink.frames)-1)
 	sink.flush()
 }
 
@@ -568,6 +559,9 @@ func (s *Server) npcCalm(f *npcFighter, reason string) {
 	prev, hadDuel := f.target, f.duel != nil // 先记下对手：下一行就清了
 	f.logic, f.target, f.cast, f.fightAt = logicNormal, 0, nil, time.Time{}
 	f.wakeDue = false
+	if f.parry != nil {
+		f.parry.counter = false // 松架后那一手没出就脱战了：作废（npcparry.go）
+	}
 	if hadDuel {
 		f.duel.calmLocked()
 	}
@@ -755,6 +749,7 @@ func (s *Server) npcRespawn(f *npcFighter, deathSeq int) {
 	f.ctrlState = ""
 	f.duel = nil   // 对打状态从头来（npcduel.go）
 	f.gather = nil // 采集点回场：次数簿记重来（lifegather.go）
+	f.parry = nil  // 架招状态从头来（npcparry.go）
 	f.pos = [4]float64{float64(f.spawn.X), float64(f.spawn.Y), float64(f.spawn.Z), float64(f.spawn.Orient)}
 	spawn := f.spawn
 	f.mu.Unlock()

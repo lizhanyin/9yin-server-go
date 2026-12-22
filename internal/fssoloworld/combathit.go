@@ -618,13 +618,16 @@ func (s *Server) hitNPC(pl *Player, def skilldata.Definition, f *npcFighter, hur
 	f.hp -= dealt
 	killed := f.hp <= 0
 	var clearState, wasCasting bool
-	var raiseParry, droppedParry bool
+	var raiseParry, droppedParry, parrying bool
 	parrySeq := 0
 	if killed {
 		clearState, wasCasting = killNpcLocked(f, now)
 	} else {
-		f.noteHurtLocked(dealt)                                 // 淤血线（掉血帧在 m205 之后发：resolveSkillHit / skillflash.go channelWave）
-		raiseParry, parrySeq = f.npcParryTakeLocked(dealt, now) // 对玩家架招（npcparry.go）：InParry=1 排在命中事件之前
+		f.noteHurtLocked(dealt) // 淤血线（掉血帧在 m205 之后发：resolveSkillHit / skillflash.go channelWave）
+		if control == nil {     // 带受控的击不架（官服 #14121 / #14224：m24 56 之后没有 InParry=1）
+			raiseParry, parrySeq = f.npcParryTakeLocked(dealt, now) // 对玩家架招（npcparry.go）：InParry=1 排在命中事件之前
+		}
+		parrying = npcParryOnLocked(f) // 架着的挨击不发受击动作 m18（官服韩枫 21 击 0 条）
 	}
 	if killed {
 		droppedParry = f.npcParryDieLocked() // 架着死的：InParry=0 排在 m24 29 之前（官服 #7256 → #7257）
@@ -675,10 +678,10 @@ func (s *Server) hitNPC(pl *Player, def skilldata.Definition, f *npcFighter, hur
 			entergen.CustomString(targetName), entergen.CustomString(pl.Name))
 		// 受击动作由技能自己的帧序先行下发的（闪击通道波，skillflash.go）这里
 		// 不再补发。
-		if !spec.hurtSent {
+		if !spec.hurtSent && !droppedParry {
 			sink.pubCustom(18, sink.npcValue(f), entergen.CustomString("hurt_half"), entergen.CustomInt(0), sink.actorObject())
 		}
-	} else if stagger && !(spec.firstOnly && !debut) {
+	} else if stagger && !parrying && !(spec.firstOnly && !debut) {
 		// 受击动作：首次交手必发（把 NPC 从出生姿态里拉出来）；其余按技能
 		// 事件包——每击发，或只靠 m24 40 的受击特效。
 		sink.pubCustom(18, sink.npcValue(f), entergen.CustomString("hurt_half"), entergen.CustomInt(0), sink.actorObject())

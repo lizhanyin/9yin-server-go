@@ -205,6 +205,7 @@ func (s *Server) enterContext(pl *Player, materializeNPC bool) entergen.Context 
 	if pl.State == PlShadow && pl.offlineSh != nil {
 		ctx.Shadow = s.shadowInfoOf(pl)
 	}
+	ctx.Home = s.homeStateOf(pl) // 在园里：0x0D 带 CurHome* 五属性（home.go）
 	return ctx
 }
 

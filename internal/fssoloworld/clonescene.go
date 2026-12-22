@@ -58,6 +58,10 @@ type cloneInstance struct {
 	prepRows  []npcfeed.Spawn // 365 预显示挡板（Block* 摆放，行序；开闸删首行）
 	countRows []cloneCountRow // 363 计数行（行号＝追加序）
 	stageRow  bool            // 362 行 1 阶段计时在场
+
+	// home 非 nil＝这份实例是一处家园（home.go）：adv120 的一次拜访——没有副本
+	// 定义 / 难度 / 倒计时，回锚点、存档锚点、断线销毁都沿用副本这一套。
+	home *homeVisit
 }
 
 // sceneKeyParts 场景键 → (目录名, 实例号)；无 '#' 或尾段非正整数＝世界场景
@@ -238,6 +242,7 @@ func (s *Server) cloneLeave(pl *Player, source string) error {
 	}
 	s.cloneEventLeave(pl, inst) // 玩法层：销毁之前的最后一拍（clonelua.go）
 	s.cloneClearTimer(pl, inst)
+	s.homeExit(pl, inst) // 家园离场收尾；非家园实例零帧（home.go）。要赶在摘关联前——transferPlayer 的那处看不到已摘的实例
 	cloneDropInstance(pl)
 	s.cloneDestroyInstance(inst)
 	back := sceneDestination{

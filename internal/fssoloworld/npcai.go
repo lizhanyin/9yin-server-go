@@ -49,9 +49,9 @@ func (s *Server) npcThinkTree(f *npcFighter) {
 	br := &npcBrain{s: s, f: f, pl: pl, now: now, parryAt: -1}
 	before := f.castSeq
 	f.tree.Tick(br, now)
-	started := f.castSeq != before // 这一拍起手了：锁外续玩家这边的战斗活动（npcCastEngages）
+	prepared := f.castSeq != before && f.cast.prepare // 锁外续玩家这边的战斗活动（npcCastEngages）
 	f.mu.Unlock()
-	if started {
+	if prepared {
 		s.npcCastEngages(pl, f)
 	}
 	if br.calm != "" {
@@ -241,6 +241,16 @@ func nbCast(br *npcBrain) behavior.Status {
 	if len(ref.def.Flow.HitActions) > 0 {
 		ref.action = ref.def.Flow.HitActions[(f.step-1)%len(ref.def.Flow.HitActions)]
 	}
+	// 松架后的那一手换成技能包技能（官服变身 boss：InParry=0 → CurSkillID=Npc_born_mscz03；npcparry.go）；
+	// 模板没配、或不是伤害技的，照技能表出。
+	packCast := f.npcParryCounterLocked()
+	if packCast {
+		if pack, ok := br.s.npcPackSkill(f); ok && pack.def.DamageCalculate != 0 {
+			ref = pack
+		} else {
+			packCast = false
+		}
+	}
 	f.castSeq++
 	f.cast = &npcCast{skill: ref.def, action: ref.action, seq: f.castSeq}
 	f.cast.aux = br.s.registerAux(&auxObject{kind: script.HelperSkill, config: ref.def.ID, script: ref.def.LuaScript,
@@ -255,11 +265,12 @@ func nbCast(br *npcBrain) behavior.Status {
 		float32(f.pos[0]), float32(f.pos[1]), float32(f.pos[2]), float32(f.pos[3])), nil, false)
 	plan := br.s.skillHitPlan(ref.action, ref.def)
 	seq := f.castSeq
-	// 起手动作包带 PrepareTime（模板技能包那一类）：先摆预备动作，到点才 m20、命中跟着顺延（官服迟谷：
-	// State=b_buffloop1_1 → 3 秒 → m20 k_atk3_1；变身 boss：CurSkillID → 3 秒 → m20 b_datk1_2）。
-	prepare := time.Duration(ref.def.Flow.PrepareTimeMS) * time.Millisecond
-	if !plan.valid() {
-		prepare = 0
+	// 只有技能包技能那一手摆预备动作（官服迟谷：State=b_buffloop1_1 → 3 秒 → m20 k_atk3_1；变身 boss：
+	// CurSkillID → 3 秒 → m20）：先摆 State、到点才 m20、命中跟着顺延。别的技能流程包里也有 PrepareTime
+	// （3,526 个），没有样本说 NPC 出它们要摆，照旧立即 m20。
+	prepare := time.Duration(0)
+	if packCast && plan.valid() {
+		prepare = time.Duration(ref.def.Flow.PrepareTimeMS) * time.Millisecond
 	}
 	if prepare > 0 {
 		f.cast.prepare = true

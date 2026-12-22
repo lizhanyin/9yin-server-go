@@ -543,6 +543,9 @@ func appearanceProps(ctx Context) []IndexedProperty {
 			props = append(props, prop)
 		}
 	}
+	if ctx.Home != nil {
+		props = append(props, homeProps(*ctx.Home)...)
+	}
 	return withKeybindArchiveProps(props, keybindArchiveProps(state))
 }
 

@@ -964,12 +964,13 @@ func (s *Server) interruptNpc(sink *frameSink, f *npcFighter, pushed, cluster bo
 		return
 	}
 	// 与 breakFlow 同款：出招对象清空、序号推进让余击落空。
+	prepared := f.cast.prepare // 摆着预备动作的：下面把 State 清回去（官服 #13414）
 	f.cast, f.castSeq = nil, f.castSeq+1
 	if pushed {
 		f.ctrlState = ""
 	}
 	f.mu.Unlock()
-	if pushed {
+	if pushed || prepared {
 		sink.npcProp(f, "State", entergen.StringValue(""))
 	}
 	sink.npcProp(f, "CurSkillID", entergen.StringValue(""))

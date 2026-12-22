@@ -175,7 +175,7 @@ func (s *Server) handleCloneReset(pl *Player, message entergen.CustomInbound) {
 		s.trace("clone reset reject: bad level client=%d", pl.Conn1)
 		return
 	}
-	if inst := pl.cloneInst; inst != nil && strings.EqualFold(inst.def.Config, config) && inst.level == int(level) {
+	if inst := pl.cloneInst; inst != nil && inst.def != nil && strings.EqualFold(inst.def.Config, config) && inst.level == int(level) {
 		s.trace("clone reset reject: 人还在该副本里 client=%d", pl.Conn1)
 		return
 	}

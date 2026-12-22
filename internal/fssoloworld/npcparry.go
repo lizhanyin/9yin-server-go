@@ -2,34 +2,33 @@ package fssoloworld
 
 // npcparry.go 任务 boss 对玩家的架招（此前只有 NPC 打 NPC 那条路有架，npcduel.go）。
 //
-// 官服 完整引导-女 三场（tmp/guide9/bosstrack.py / singles.py）：
+// 官服 完整引导-女 三场（tmp/guide9/bosstrack.py / singles.py；容器 tmp/qgcheck/guide.pcfr.bin）：
 //
 //	韩枫 bossborn003002（1344，382.102–400.661 秒）：挨玩家第一击那一拍 InParry=1（#6715，排在
 //	          命中事件 m24 17 之前），一直架到死——玩家两击间隔最长 2.6 秒；每一击 m205 之后
 //	          0x2D：举架那一击 HPRatio → BufferInfo1="11CE,<对象>,<拥有者>,1,0,0"（BuffInParry）→
 //	          HitHPRatio（#6723），之后每一击 LastParryTime（秒）→ ParryRatio → HPRatio → [HitHPRatio]
-//	          （#6733 起，架值 98 / 96），架值回满单独一帧 ParryRatio=100（末击后 0.2～1.1 秒）；
-//	          全程没有出招（没有一条 m20 以它为出手人）。死亡：InParry=0（#7256）→ m24 29（#7257）
-//	          → 0x2D LastParryTime, ParryRatio=98, Dead=1, LastObject=0, BufferInfo1="", …（#7266）
-//	变身 boss bossborn003003（1349，722.831 秒起五段）：没出招时挨击 → InParry=1，架 3.45 秒
-//	          （#11918 → #12128，期间 723.356 又挨一击）→ InParry=0，同一拍 CurSkillID=技能包技能
-//	          （Npc_born_mscz03）→ 出招；出招中挨击不架（#12368）。架值挨 112 / 120 的击 → 83
-//	          （−17），之后每 0.9 秒 +3（86 / 89 / 92 / 95 / 99）；松架后的第一帧架值带 BufferInfo1=""
-//	          （#12153）
-//	迟谷 bossborn003001（AI 编辑包 1327）：全程不架，按技能包出招（State=b_buffloop1_1 → 3 秒 →
-//	          m20 k_atk3_1 → 命中记 Npc_born_mscz01）加普攻 atkhit1 / atkhit2（命中记 default_normal_skill）
+//	          （#6733 起，架值 98 / 96）；全程 21 击没有一条受击动作 m18、也没有出招。死亡：InParry=0
+//	          （#7256）→ m24 29（#7257）→ 0x2D LastParryTime, ParryRatio=98, Dead=1, LastObject=0,
+//	          BufferInfo1="", …（#7266）
+//	变身 boss bossborn003003（1349，722.831 秒起）：没出招时挨击 → InParry=1，末击后 3.45 秒
+//	          InParry=0，松架后 0～1 秒 CurSkillID=技能包技能（Npc_born_mscz03；#12128 → #12129、
+//	          #12583 → #12594、#13352 → #13365），预备 3 秒才 m20；出招中挨击不架（#12368）；被带
+//	          受控的技打断时 State="" → CurSkillID="" → m189（#13414–#13416）。其余 13 手都是
+//	          default_normal_skill（起手间隔 1.7～9.3 秒，没解出规律）。架值挨 112 / 120 的击 → 83，
+//	          之后每 0.9 秒 +3；松架后的第一帧架值带 BufferInfo1=""（#12153）
+//	迟谷 bossborn003001（AI 编辑包 1327）：全程不架；普攻与技能包技能混着出（AI 编辑包的节拍没建模）
 //
 // 判据（模板列）：BossNpc（AITemplate 7）且没有 AIEditorPackID 的才架——三场样本都合，别的怪不动。
-// 架值：举架那一击不扣，之后每被架住一击扣 max(2, round(伤害×0.14))（样本 8 / 16 → 2、112 / 120 → 17），
-// 每 0.9 秒 +3 回到 100。松架＝最后一记被架住的击之后 3.45 秒（韩枫两击间隔没超过它，所以架到死）；
-// 架着不出招（npc.melee 里「架着 → 这一拍不决策」），松架后同一拍接着决策。
+// 架值：举架那一击不扣，之后每被架住一击扣 max(2, round(伤害×0.14))，每 0.9 秒 +3 回到 100。
+// 松架＝最后一记被架住的击之后 3.45 秒；架着不出招，松架后同一拍接着决策，下一手换成技能包技能
+// （npcai.go nbCast：只有这一手摆预备动作、到点才 m20），之后照技能表轮。
 //
-// 没做的：ParryCD（003 模板有；官服后三段隔 20～40 秒才再架，没解出算法——这里没出招时挨击就架）；
-// 韩枫样本架值回满是一帧到 100（这里按 +3 一格一格回）；AI 编辑包的起手节拍（迟谷）。
+// 没做的：ParryCD（003 模板有；官服后几段隔 20～40 秒才再架，没解出算法——这里没出招时挨击就架）；
+// 韩枫样本架值回满是一帧到 100（这里按 +3 一格一格回）；AI 编辑包的节拍（迟谷）与普攻的起手间隔。
 
 import (
 	"math"
-	"strconv"
 	"strings"
 	"time"
 
@@ -60,6 +59,7 @@ type npcParry struct {
 	take    int       // 这一击扣掉的架值（hitNPC 记、掉血帧取走；0＝掉血帧不带架值列）
 	died    bool      // 架着死的（死亡帧带 LastParryTime / ParryRatio / BufferInfo1=""）
 	ticking bool      // 架值回复有一拍排着（不重复排；再挨一击作废后排新的）
+	counter bool      // 松架后的第一手换成技能包技能（nbCast 取走；脱战作废）
 }
 
 func (f *npcFighter) parryLocked() *npcParry {
@@ -79,11 +79,21 @@ func npcParryOnLocked(f *npcFighter) bool {
 	return f.parry != nil && f.parry.on
 }
 
+// npcParryCounterLocked 这一手是不是松架后的那一手（是就取走标记，换成技能包技能——官服变身 boss
+// 三次都是松架后 0～1 秒出它，其余都是普攻）。调用方持 f.mu。
+func (f *npcFighter) npcParryCounterLocked() bool {
+	if p := f.parry; p != nil && p.counter {
+		p.counter = false
+		return true
+	}
+	return false
+}
+
 // npcParryTakeLocked 玩家非致死的一击打在 f 身上（dealt＝实际掉血）：架着的续架并扣架值，没架的
-// 架上（出招中不架，官服 #12368）。返回（这一拍要不要发 InParry=1，架招状态的代次；0＝没架）。
-// 调用方持 f.mu；发帧与排定时器在锁外（npcParrySchedule）。
+// 架上（出招中不架，官服 #12368；受控在身不架，#14224–#14290）。返回（这一拍要不要发 InParry=1，
+// 架招状态的代次；0＝没架）。调用方持 f.mu；发帧与排定时器在锁外（npcParrySchedule）。
 func (f *npcFighter) npcParryTakeLocked(dealt int, now time.Time) (bool, int) {
-	if !npcParryCapable(f) || f.cast != nil {
+	if !npcParryCapable(f) || f.cast != nil || npcControlledLocked(f) {
 		return false, 0
 	}
 	p := f.parryLocked()
@@ -128,7 +138,7 @@ func (s *Server) npcParryRegenArm(f *npcFighter, seq int) {
 }
 
 // npcParryEnd 松架到点：这一代没被后面的一击作废 → InParry=0，松架后的那一拍架值把 BufferInfo1
-// 清掉，接着决策一次（官服 #12128 → #12129：松架同一拍起手）。
+// 清掉，接着决策一次（官服 #12128 → #12129：松架同一拍起手，下一手是技能包技能）。
 func (s *Server) npcParryEnd(f *npcFighter, seq int) {
 	f.mu.Lock()
 	p := f.parry
@@ -136,7 +146,7 @@ func (s *Server) npcParryEnd(f *npcFighter, seq int) {
 		f.mu.Unlock()
 		return
 	}
-	p.on = false
+	p.on, p.counter = false, true
 	f.mu.Unlock()
 	s.npcBroadcast(f, npcProperty(f, "InParry", entergen.Int32Value(0)))
 	s.npcParryRegenArm(f, seq)
@@ -172,7 +182,7 @@ func (s *Server) npcParryRegenTick(f *npcFighter, seq int) {
 
 // npcParryHurtProps 架着的掉血帧的列（调用方持 f.mu；取走这一击记下的 first / take）：
 // 举架那一击 HPRatio → BufferInfo1 → HitHPRatio；之后每一击 LastParryTime → ParryRatio → HPRatio
-// → [HitHPRatio]。second＝这一帧要不要带 HitHPRatio。ok＝这一帧按架的形发。
+// → [HitHPRatio]。withHit＝这一帧要不要带 HitHPRatio。ok＝这一帧按架的形发。
 func (f *npcFighter) npcParryHurtProps(ratio, hit int32, withHit bool) (props []entergen.IndexedProperty, ok bool) {
 	p := f.parry
 	if p == nil || !(p.first || p.take > 0) {
@@ -196,13 +206,4 @@ func (f *npcFighter) npcParryHurtProps(ratio, hit int32, withHit bool) (props []
 		props = append(props, entergen.NamedProperty("HitHPRatio", entergen.Int32Value(hit)))
 	}
 	return props, true
-}
-
-// npcFightFreq 模板 AIFightFreq（战斗频率，毫秒）；没配 0。
-func npcFightFreq(f *npcFighter) time.Duration {
-	ms, err := strconv.Atoi(strings.TrimSpace(f.spawn.Template["AIFightFreq"]))
-	if err != nil || ms <= 0 {
-		return 0
-	}
-	return time.Duration(ms) * time.Millisecond
 }

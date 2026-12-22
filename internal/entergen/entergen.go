@@ -152,6 +152,10 @@ type Context struct {
 	// 恒 0）。WorkCloth＝工作服按性别选好的部位覆盖（Cloth/Hat/Pants/Shoes →
 	// 模型；空值不覆盖）。只影响 0x28/0x2D 外观与建档属性，不影响记录行。
 	Shadow *ShadowInfo
+	// Home 家园拜访态（fssoloworld/home.go）：非空＝人在家园里，0x0D 带
+	// CurHomeUID / CurHomeOwnerName / CurHomeGroup / EnterHomeType / CurHomeInOutType
+	//（官服「新号记录2」进园 0x0D）。nil＝不在园里，不带。
+	Home *HomeState
 }
 
 // ShadowInfo 离线化身的进场覆盖（bystander / 0x0D 同源）。
