@@ -267,4 +267,16 @@
   <Property ID="CS_jh_myjf01" Event="hit" Target="victim" Add="buf_CS_jh_myjf01_02" Enabled="0"
             Source="manual" Why="叠疏影的是分身的每一击（CS_jh_myjf01_npc 的行）；2026-12-20 用户裁决主招自己那一击不叠"
             Word="疏影" Clause="每次命中敌人都会添加一层“疏影”状态：减速、禁轻功"/>
+  <!--主招 CS_jh_myjf08 自己那一击不挂「1 秒僵直」（2026-12-21，同上口径）：「攻击附带1秒僵直」说的是分身每一斩
+      （HitEffect_Override.xml 里 CS_jh_myjf08_npc 的行，载体就是这个 buff），关掉生成器记到主招头上的那一行。-->
+  <Property ID="CS_jh_myjf08" Event="hit" Target="victim" Add="buf_CS_jh_myjf08" Enabled="0"
+            Source="manual" Why="1 秒僵直是分身每一斩附带的（CS_jh_myjf08_npc 的受控行）；主招自己那一击不挂"
+            Word="僵直" Clause="魅影直接对目标及其范围内敌人进行跳跃式斩击（攻击附带1秒僵直），最多斩击5次"/>
+  <!--天王托塔的减速 30% 无条件（2026-12-22，状态名按名归位的连带）：描述「对周围3米范围内的所有目标造成669点伤害,并造成
+      内伤减速30%,持续3秒」的减速不带队列条件，「当存在“怒海奔潮”时，添加“天王托塔”…」只是给自身添状态那一句的条件。
+      生成器没点名的减速那一行把后一句的条件也带上了（此前因为怒海奔潮没人挂、整行关着；按名归位补进自身增益后那一环活了、
+      它就带着条件开了）。这一行顶替它。-->
+  <Property ID="wx_wd_tymz03" Event="hit" Target="victim" Add="buf_wx_wd_tymz03" Source="manual"
+            Why="减速 30% 无条件：条件只系在自身添「天王托塔」那一句上" Word="天王托塔(减速)"
+            Clause="对周围3米范围内的所有目标造成669点伤害,并造成内伤减速30%,持续3秒"/>
 </Object>

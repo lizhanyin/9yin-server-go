@@ -21,6 +21,7 @@ package fssoloworld
 //	modifypack    proppack（6311 / 88001..88005 / 88011）、buffpack（51 / 54 / 57 / 58 / 59 / 61 / 64）
 
 import (
+	"maps"
 	"math"
 	"os"
 	"path/filepath"
@@ -145,8 +146,18 @@ var qgHoldTables = map[string]string{
 // 定时器替身都就位。
 func qgHoldFixture(t *testing.T) (*Server, *Player, *qgFakeTimers) {
 	t.Helper()
+	return qgHoldFixtureOverlay(t, nil)
+}
+
+// qgHoldFixtureOverlay 在 qgHoldTables 之上整文件覆盖几张表（qinggongactive_test.go 扩展用）。
+func qgHoldFixtureOverlay(t *testing.T, overlay map[string]string) (*Server, *Player, *qgFakeTimers) {
+	t.Helper()
 	root := writeQingGongWorldTree(t)
-	for rel, content := range qgHoldTables {
+	tables := maps.Clone(qgHoldTables)
+	for rel, content := range overlay {
+		tables[rel] = content
+	}
+	for rel, content := range tables {
 		dst := filepath.Join(root, filepath.FromSlash(rel))
 		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
 			t.Fatal(err)
@@ -343,7 +354,7 @@ func TestQingGongHoldShenXing(t *testing.T) {
 
 // qgDrainOf 只算某张状态 buff 的每拍扣点（不起状态、不排定时器）：learned 是已学心法
 // → 层。qgHoldDrainOf 只读已学心法与进程级包集，服务器与玩家都可以是空壳。
-func qgDrainOf(t *testing.T, skills *skilldata.Catalog, buff string, learned map[string]int32) int {
+func qgDrainOf(t *testing.T, skills *skilldata.Catalog, buff string, learned map[string]int32, running string) int {
 	t.Helper()
 	def, err := skills.Buff(buff, 1)
 	if err != nil {
@@ -353,7 +364,7 @@ func qgDrainOf(t *testing.T, skills *skilldata.Catalog, buff string, learned map
 	for id := range learned {
 		pl.roleState.QingGongSkills = append(pl.roleState.QingGongSkills, id)
 	}
-	pl.roleState.QingGongLevel = learned
+	pl.roleState.QingGongLevel, pl.roleState.CurNeiGong = learned, running
 	return (&Server{}).qgHoldDrainOf(pl, def)
 }
 
@@ -392,21 +403,21 @@ func TestQingGongHoldPassiveLowersDrain(t *testing.T) {
 	// 各管各的：疾行诀（buf_qg_fast）在身，踏水照旧 −7；踏波诀（buf_qg_drift）在身，
 	// 疾跑照旧 −7。
 	skills := s.combatLua().skills
-	if got := qgDrainOf(t, skills, qgTestDrift, map[string]int32{"QG_T_001": 5}); got != 7 {
+	if got := qgDrainOf(t, skills, qgTestDrift, map[string]int32{"QG_T_001": 5}, ""); got != 7 {
 		t.Fatalf("疾行诀不该减踏水消耗：踏水每拍扣 = %d，要 7", got)
 	}
-	if got := qgDrainOf(t, skills, qgTestFast, map[string]int32{"QG_T_003": 5}); got != 7 {
+	if got := qgDrainOf(t, skills, qgTestFast, map[string]int32{"QG_T_003": 5}, ""); got != 7 {
 		t.Fatalf("踏波诀不该减疾跑消耗：疾跑每拍扣 = %d，要 7", got)
 	}
 	// 两张都管到：各减各的，互不影响。
-	if got := qgDrainOf(t, skills, qgTestFast, map[string]int32{"QG_T_001": 1, "QG_T_003": 5}); got != 6 {
+	if got := qgDrainOf(t, skills, qgTestFast, map[string]int32{"QG_T_001": 1, "QG_T_003": 5}, ""); got != 6 {
 		t.Fatalf("疾跑每拍扣 = %d，要 6", got)
 	}
-	if got := qgDrainOf(t, skills, qgTestDrift, map[string]int32{"QG_T_001": 1, "QG_T_003": 5}); got != 5 {
+	if got := qgDrainOf(t, skills, qgTestDrift, map[string]int32{"QG_T_001": 1, "QG_T_003": 5}, ""); got != 5 {
 		t.Fatalf("踏水每拍扣 = %d，要 5", got)
 	}
 	// 等级行：只写给 2 级的行不吃（状态 buff 固定 1 级），1 级行与不限级行照吃。
-	if got := qgDrainOf(t, skills, qgTestFast, map[string]int32{"QG_T_004": 1}); got != 1 {
+	if got := qgDrainOf(t, skills, qgTestFast, map[string]int32{"QG_T_004": 1}, ""); got != 1 {
 		t.Fatalf("疾行秘要下疾跑每拍扣 = %d，要 1（−7＋2＋4，仅 2 级的 +5 不吃）", got)
 	}
 }
@@ -439,7 +450,7 @@ func TestQingGongHoldDriftDrains(t *testing.T) {
 	for _, want := range []struct {
 		level, drain int32
 	}{{1, 6}, {3, 6}, {4, 5}, {5, 5}} {
-		if got := qgDrainOf(t, skills, qgTestDrift, map[string]int32{"QG_T_003": want.level}); got != int(want.drain) {
+		if got := qgDrainOf(t, skills, qgTestDrift, map[string]int32{"QG_T_003": want.level}, ""); got != int(want.drain) {
 			t.Fatalf("%d 层踏波诀踏水每拍扣 = %d，要 %d", want.level, got, want.drain)
 		}
 	}
@@ -976,7 +987,8 @@ func TestQingGongHoldStaleTimer(t *testing.T) {
 // 且带状态 buff 的正是这八个——踏波行 / 神行无踪 / 壁虎游墙 / 上天梯 / 遁沙行 / 轻身术 /
 // 鲸起潮生 / 玄蛟坠渊，状态 buff 的 1 级逐级行给出拍长与每拍扣点；心法 buff 包按目标
 // buff 各减各的（疾跑：五门单层心法各 +1；踏水：踏波行 4 层起 +1；缓降：只有 QG_EM_007
-// 一层 +1；爬墙 / 遁沙 / 泳姿：没有心法管）。多出别的按住型动作、心法的 CCQGP 行指向
+// 一层 +1；爬墙 / 遁沙 / 泳姿：没有心法管）；心法按运行内功取舍（门派之间不叠、不限内功的江湖心法
+// 叠加，qgActiveSkills）。多出别的按住型动作、心法的 CCQGP 行指向
 // 别的 buff，都要过目。
 func TestQingGongHoldDrainRealRoot(t *testing.T) {
 	qgRealRoot(t)
@@ -1031,47 +1043,58 @@ func TestQingGongHoldDrainRealRoot(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if def.BufferID != w.buff || buff.EffectTimerMS != w.ms || buff.LifeTimeMS <= 0 || qgDrainOf(t, skills, w.buff, nil) != w.drain {
+		if def.BufferID != w.buff || buff.EffectTimerMS != w.ms || buff.LifeTimeMS <= 0 || qgDrainOf(t, skills, w.buff, nil, "") != w.drain {
 			t.Errorf("%s：状态 buff %s / %dms / 每拍 %d，要 %s / %dms / 每拍 %d",
-				id, def.BufferID, buff.EffectTimerMS, qgDrainOf(t, skills, w.buff, nil), w.buff, w.ms, w.drain)
+				id, def.BufferID, buff.EffectTimerMS, qgDrainOf(t, skills, w.buff, nil, ""), w.buff, w.ms, w.drain)
 		}
 	}
-	// 心法减耗锚点。
+	// 心法减耗锚点（按运行内功取舍：门派心法只在本门内功运行时生效、不同门派之间不叠；不限内功的
+	// 江湖心法学了就生效、与门派心法叠加——用户 2026-12-22）。
 	fastPassives := map[string]int32{"QG_WD_001": 1, "QG_EM_002": 1, "QG_GB_005": 1, "QG_JL_004": 1, "QG_JZ_005": 1}
 	for _, c := range []struct {
 		buff    string
 		learned map[string]int32
+		running string
 		want    int
 	}{
-		{"buf_qg_fast", map[string]int32{"QG_WD_001": 1}, 6},
-		{"buf_qg_fast", fastPassives, 2},
-		{"buf_qg_fast", map[string]int32{"QG_JH_02_001": 5}, 7}, // 踏水的心法不减疾跑
-		{"buf_qg_drift", map[string]int32{"QG_JH_02_001": 3}, 7},
-		{"buf_qg_drift", map[string]int32{"QG_JH_02_001": 4}, 6},
-		{"buf_qg_drift", map[string]int32{"QG_JH_02_001": 4, "QG_SL_005": 1, "QG_JL_007": 1}, 4},
-		{"buf_qg_drift", fastPassives, 7}, // 疾跑的心法不减踏水
-		{"buf_qg_light", map[string]int32{"QG_EM_007": 1}, 9},
-		{"buf_qg_light", fastPassives, 10}, // 疾跑的心法不减缓降
+		{"buf_qg_fast", map[string]int32{"QG_WD_001": 1}, "ng_wd_001", 6},    // 运行武当：八步赶蝉 −1
+		{"buf_qg_fast", map[string]int32{"QG_WD_001": 1}, "ng_sl_001", 7},    // 不符合＝基础（疾跑没有不限内功的心法）
+		{"buf_qg_fast", fastPassives, "ng_em_001", 6},                        // 五门都学只收符合的那一门
+		{"buf_qg_fast", map[string]int32{"QG_JH_02_001": 5}, "ng_jh_201", 7}, // 踏水的心法不减疾跑
+		{"buf_qg_drift", map[string]int32{"QG_JH_02_001": 3}, "ng_jh_201", 7},
+		{"buf_qg_drift", map[string]int32{"QG_JH_02_001": 4}, "ng_jh_201", 6},                                 // 踏波行不限内功，4 层起 −1
+		{"buf_qg_drift", map[string]int32{"QG_JH_02_001": 4, "QG_SL_005": 1, "QG_JL_007": 1}, "ng_sl_001", 5}, // 一苇渡江 −1 ＋ 踏波行 4 层 −1（叠加）
+		{"buf_qg_drift", map[string]int32{"QG_JH_02_001": 4, "QG_SL_005": 1, "QG_JL_007": 1}, "ng_jl_001", 5}, // 月影踏波 −1 ＋ 踏波行 −1（叠加）
+		{"buf_qg_drift", fastPassives, "ng_wd_001", 7},                                                        // 疾跑的心法不减踏水
+		{"buf_qg_light", map[string]int32{"QG_EM_007": 1}, "ng_em_001", 9},
+		{"buf_qg_light", map[string]int32{"QG_EM_007": 1}, "ng_wd_001", 10}, // 不符合＝基础
+		{"buf_qg_light", fastPassives, "ng_wd_001", 10},                     // 疾跑的心法不减缓降
 	} {
-		if got := qgDrainOf(t, skills, c.buff, c.learned); got != c.want {
-			t.Errorf("%s 心法 %v 下每拍扣 = %d，要 %d", c.buff, c.learned, got, c.want)
+		if got := qgDrainOf(t, skills, c.buff, c.learned, c.running); got != c.want {
+			t.Errorf("%s 心法 %v 运行 %s：每拍扣 = %d，要 %d", c.buff, c.learned, c.running, got, c.want)
 		}
 	}
-	// 全部心法满层在学：疾跑 −5、踏水 −3，缓降只收了 QG_EM_007 一层（−1）；爬墙 / 遁沙 /
-	// 两个泳姿没有心法管。
+	// 全部心法满层在学，按运行内功各取各的：疾跑只收本门那一门（−1）、没有的回落基础；踏水＝不限
+	// 内功的踏波行（4 层起 −1）叠本门的（少林一苇渡江 / 君子月影踏波 各再 −1）；缓降只有峨眉的仙影
+	// 御风（−1）；爬墙 / 遁沙 / 两个泳姿没有心法管。
 	all := map[string]int32{}
 	for _, skill := range set.Skills.All() {
 		all[skill.ID] = skill.MaxLevel
 	}
 	for _, c := range []struct {
-		buff string
-		want int
+		running string
+		want    map[string]int
 	}{
-		{"buf_qg_fast", 2}, {"buf_qg_drift", 4}, {"buf_qg_climb", 7}, {"buf_qg_under_sand", 1},
-		{"buf_qg_light", 9}, {"buf_qg_swim_raise", 4}, {"buf_qg_swim_sink", 4},
+		{"ng_wd_001", map[string]int{"buf_qg_fast": 6, "buf_qg_drift": 6, "buf_qg_climb": 7, "buf_qg_under_sand": 1,
+			"buf_qg_light": 10, "buf_qg_swim_raise": 4, "buf_qg_swim_sink": 4}},
+		{"ng_em_001", map[string]int{"buf_qg_fast": 6, "buf_qg_drift": 6, "buf_qg_light": 9}},
+		{"ng_sl_001", map[string]int{"buf_qg_fast": 7, "buf_qg_drift": 5, "buf_qg_light": 10}}, // 少林没有疾跑 / 缓降心法；踏水叠两门
+		{"ng_jh_201", map[string]int{"buf_qg_fast": 7, "buf_qg_drift": 6, "buf_qg_light": 10}},
 	} {
-		if got := qgDrainOf(t, skills, c.buff, all); got != c.want {
-			t.Errorf("全部心法满层：%s 每拍扣 = %d，要 %d", c.buff, got, c.want)
+		for buff, want := range c.want {
+			if got := qgDrainOf(t, skills, buff, all, c.running); got != want {
+				t.Errorf("全部心法满层运行 %s：%s 每拍扣 = %d，要 %d", c.running, buff, got, want)
+			}
 		}
 	}
 	// 心法引用的 CCQGP 行只指向这三张 buff（buf_qg_light 是轻身术）；出现别的目标要过目。

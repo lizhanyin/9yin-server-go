@@ -42,6 +42,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/lizhanyin/9yin-server-go/internal/entergen"
 	"github.com/lizhanyin/9yin-server-go/internal/modifypack"
 	"github.com/lizhanyin/9yin-server-go/internal/qinggong"
 	"github.com/lizhanyin/9yin-server-go/internal/skilldata"
@@ -127,8 +128,14 @@ func (s *Server) qgAcceptHold(pl *Player, def qinggong.Definition) {
 		frames = append(frames, frame)
 	}
 	frames = append(frames, s.qgAddBuffFrames(pl, def.BufferID, buff.LifeTimeMS, 1)...)
-	s.sendFrames(pl, frames)
 	link.hold, link.holdBuff = def.ID, def.BufferID
+	// 生效心法的 EndBuff（八步赶蝉 buf_qg_wd_001 等：奔跑速度提升的逐层包；门派心法与江湖心法
+	// 叠加）随按住挂、松开摘（用户 2026-12-21 裁决：先作为服务端 buff，只算属性）。
+	for _, end := range qgEndBuffsOf(&pl.roleState, def.ID) {
+		frames = append(frames, s.qgAddServerBuff(pl, end.id, buff.LifeTimeMS, int(end.level))...)
+		link.holdEnd = append(link.holdEnd, end.id)
+	}
+	s.sendFrames(pl, frames)
 	link.holdSeq, link.holdTick = link.holdSeq+1, buff.EffectTimerMS
 	link.holdDrain = s.qgHoldDrainOf(pl, buff)
 	s.trace("qinggong: 按住型轻功受理 %s cost=%d pool=%d drain=%d/%dms client=%d",
@@ -138,14 +145,81 @@ func (s *Server) qgAcceptHold(pl *Player, def qinggong.Definition) {
 	}
 }
 
-// qgHoldDrainOf 状态在身时每拍扣的轻功值：buff 逐级行 CCQGP（负＝消耗）叠已学心法
-// 当前层的 buff 参数包里指向这张 buff 的 CCQGP 直加行。结果不消耗（≥0）＝0。
+// qgAddServerBuff 只在服务端算属性的 buff（用户 2026-12-21 裁决：心法的 EndBuff 先这样接——加速度
+// 走面板来源；减消耗仍由 qgHoldDrainOf 的心法 buff 参数包给）：进战斗列表、属性位重推，不占槽、
+// 不发 m169。返回本人属性帧（不发）。
+func (s *Server) qgAddServerBuff(pl *Player, id string, lifeMS, level int) [][]byte {
+	lua := s.combatLua()
+	if lua.skills == nil {
+		return nil
+	}
+	def, err := lua.skills.Buff(id, level)
+	if err != nil {
+		s.trace("qinggong: EndBuff %s 无定义: %v", id, err)
+		return nil
+	}
+	buff := combatBuff{id: def.ID, level: level, category: def.Category, lua: def.LuaScript,
+		caster: playerHandle(pl), hidden: true}
+	buffStaticOf(&buff, def)
+	buff.casterName = pl.Name
+	life := time.Duration(max(lifeMS, 1)) * time.Millisecond
+	_, _, own := s.addBuff(playerHandle(pl), buff, life, def.EffectType, def.EffectTimerMS, nil, lua.vm)
+	return own
+}
+
+// qgAirJumpSignals 位移上报（C2S 15）腾空态的移动号（低 16 位）→ 瞬时基础动作。0x1A02＝凌空踏虚：
+// 官服 完整引导-女 428.185 那条之后约 100ms 回 QingGongPoint=136（150−14）＋JumpTimes=1，普通
+// 起跳的 0x1702 不扣；客户端做这些动作不发 216。
+// shortcut: 只认有官服样本的这一个；点水跳 / 扶摇步法 / 穿云纵 / 雁行功 / 云龙折没有样本、
+// 信号未知＝不扣，拿到样本往表里加。
+var qgAirJumpSignals = map[uint32]string{0x1A02: "qinggong_4"}
+
+// qgAirJumpDedupe 同一次腾空里同号上报的去重窗口。
+const qgAirJumpDedupe = 300 * time.Millisecond
+
+// qgAirJumpCost 瞬时基础动作的扣点（用户 2026-12-21 裁决：扣基础轻功值，减消耗在基价上减）：
+// 普通池扣 Consume − 该动作生效心法的 Consumedec（再吃 QingGongConsumeMul），回点数帧。
+// 不足、链路在冲刺、受控都不扣（动作客户端已经做了，服务端只管记账）。
+func (s *Server) qgAirJumpCost(pl *Player, state int32, values []entergen.CustomInboundValue) {
+	if state != moveStateAir || len(values) < 3 || qgLinkOf(pl).qgActive() {
+		return
+	}
+	intent, ok := values[1].ExactInt32()
+	if !ok {
+		return
+	}
+	name, known := qgAirJumpSignals[uint32(intent)&0xFFFF]
+	if !known || qingGongCatalogSet == nil || !qingGongCategoryKnown(&pl.roleState, name) {
+		return
+	}
+	link := qgLinkOf(pl)
+	if s.qgControlled(pl) || time.Since(link.airJumpAt) < qgAirJumpDedupe {
+		return
+	}
+	link.airJumpAt = time.Now()
+	def, _ := qingGongCatalogSet.Actions.Lookup(name)
+	pool, ok := s.qgSpendQingGong(pl, def.Consume-qgConsumeDec(&pl.roleState, name))
+	if !ok {
+		s.trace("qinggong: %s 轻功值不足 pool=%d client=%d", name, pool, pl.Conn1)
+		return
+	}
+	if frame := s.qgPointFrame(pl, "QingGongPoint", pool); frame != nil {
+		s.sendFrames(pl, [][]byte{frame})
+	}
+}
+
+// qgHoldDrainOf 状态在身时每拍扣的轻功值：buff 逐级行 CCQGP（负＝消耗）叠生效心法
+// 当前层的 buff 参数包里指向这张 buff 的 CCQGP 直加行（生效心法＝qgActiveSkills）。结果不消耗（≥0）＝0。
 func (s *Server) qgHoldDrainOf(pl *Player, buff skilldata.BuffDefinition) int {
 	ccqgp := buff.CCQGP
 	set := qingGongCatalogSet
 	if packs := qgBuffPacksCached; packs != nil && set != nil {
 		st := &pl.roleState
+		active := qgActiveSkills(st)
 		for _, id := range st.QingGongSkills {
+			if !active[id] {
+				continue
+			}
 			skill, ok := set.Skill(id)
 			if !ok {
 				continue
@@ -221,7 +295,11 @@ func (s *Server) qgEndHold(pl *Player, reason string, force bool) {
 	if name == "" {
 		return
 	}
-	link.hold, link.holdBuff, link.holdDrain, link.holdTick = "", "", 0, 0
+	ends := link.holdEnd
+	link.hold, link.holdBuff, link.holdEnd, link.holdDrain, link.holdTick = "", "", nil, 0, 0
+	for _, end := range ends {
+		s.qgRemoveBuff(pl, end, false)
+	}
 	if force && buff != "" {
 		s.qgRemoveBuff(pl, buff, true)
 	}

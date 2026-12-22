@@ -95,6 +95,9 @@ var spawnDefaults = map[string]PropValue{
 	"RefreshAtOnce":    int32Val(0),
 }
 
+// npc0x28OnlyColumns 只进 0x28 建档帧、不进 0x0D 头行块的模板列。
+var npc0x28OnlyColumns = map[string]bool{"Photo": true, "BossLevel": true, "WeaponType": true}
+
 // OrderedProperties 头行块合成（按 0x09 官方表场景域表序输出）。
 func (s Spawn) OrderedProperties() []Prop {
 	props := map[string]PropValue{}
@@ -109,9 +112,11 @@ func (s Spawn) OrderedProperties() []Prop {
 	// 模板层：XML 行同名列绑定（ConfigID→ID 别名、ID 结构列不直连）。
 	// 真档含脏值（如 WalkSpeed="#N/A"）——单字段解析失败跳过（默认层兜底）。
 	// NotPositive 是服务端索敌判据（monster.go），不进头行块：0x09 表虽有
-	// 同名列（idx 1596），进帧等于改掉全部 NPC 的 0x0D。
+	// 同名列（idx 1596），进帧等于改掉全部 NPC 的 0x0D。Photo / BossLevel /
+	// WeaponType（2026-12-21 起模板行带着）只进 0x28 建档帧（frame.go），
+	// 头行块照旧——0x0D 尾部的官方追加块另有自己的 Photo / BossLevel。
 	for _, field := range clientdata.OfficialSceneFields() {
-		if field.Name == "ID" || field.Name == "NotPositive" {
+		if field.Name == "ID" || field.Name == "NotPositive" || npc0x28OnlyColumns[field.Name] {
 			continue
 		}
 		column := field.Name

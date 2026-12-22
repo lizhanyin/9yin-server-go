@@ -523,6 +523,7 @@ func (s *Server) lifeOnMove(pl *Player, pos [4]float64) {
 		}
 	}
 	s.fishingOnMove(pl, pos)
+	s.taskGatherOnMove(pl, pos) // 任务拾取读条偏离打断（taskgather.go）
 }
 
 // lifeLeaveScene 换场 / 下线：会话态直接清（客户端对象随 0x0C 重建，不发收尾帧）。换场
@@ -531,6 +532,7 @@ func (s *Server) lifeLeaveScene(pl *Player) {
 	pl.life.mining = nil
 	pl.life.fishing = nil
 	pl.life.effect = ""
+	s.taskGatherLeaveScene(pl) // 任务拾取读条会话同样作废（taskgather.go）
 }
 
 // lifeTipPair m1 [2, 编号, 串, 整数]——「获得[道具]×N」「{job}心得提升N点」这种一带串

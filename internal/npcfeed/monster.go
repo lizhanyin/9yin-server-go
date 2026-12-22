@@ -120,7 +120,9 @@ func applyMonster(spawn *Spawn, p Placement, tpl TemplateRow) {
 // placementOverlay 摆放层可覆盖模板层的视觉列：物化帧只读模板层，摆放点的
 // 持握方式 / 武器不叠上去，怪就全按模板默认持握出场（已摆点里 2 万处带）。
 // 空值不覆盖（creator 行不收空值属性，表达不了「清空」）。
-var placementOverlay = []string{"WeaponName", "WeaponMode"}
+// NotPositive 也叠（2026-12-21）：建档帧的被动怪标记（护院 NotPositive=1 → 黄名）按叠完的行取，
+// 与索敌判据 aggressiveOf 同一个值。
+var placementOverlay = []string{"WeaponName", "WeaponMode", "NotPositive"}
 
 // overlayPlacement 摆放层叠在模板层上（没有可覆盖的列就原样返回模板表，
 // 不克隆）。

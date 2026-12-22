@@ -306,6 +306,13 @@ func ReadyFrames(ctx Context, now time.Time) ([][]byte, error) {
 		return nil, err
 	}
 	frames = append(frames, derived...)
+	// 速度族收尾：物理流在进场段（PreReadyFrames）把 0x0D 的合速度盖回了常量 3.9，这里
+	// 按官服面板簇尾的形（MoveSpeed → 非零轻功加成位 → DropHeightPub）补回面板值。
+	tail, err := MotionTailFrames(ctx)
+	if err != nil {
+		return nil, err
+	}
+	frames = append(frames, tail...)
 
 	// 玩家对象域配置：键位域 0x10（198/199/200/223/201）→ 快捷栏
 	// shortcut_rec 0x11 行（视图簇之后；无档零帧，行集以档内基线为准）。

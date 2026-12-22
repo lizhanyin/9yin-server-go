@@ -79,6 +79,13 @@ type Spawn struct {
 	// Summon 技能召唤物（fssoloworld summon.go：魅影分身）建档帧的附加段；nil＝不是
 	// 召唤物。只进 0x28（0x46）帧。
 	Summon *SummonInfo
+
+	// Rotate 摆放行旋转三元组的原文（ax / ay / az；缺席＝空串）：官服建档帧的 RotatePara 就是这三段
+	// 原文拼的（"0.071,0.092,-0.253"、"0.0,0.630,0.0"，缺省 "0.0"）；运行时生成的对象没有。
+	Rotate [3]string
+	// TaskStep / TaskStepType 任务触发摆放行的 TaskSubId / TaskSubType（taskspawn.go；0＝不是任务
+	// 触发）。官服杀怪步刷出来的怪带 TaskSubId / TaskSubType 两行，引导标记一类不带。
+	TaskStep, TaskStepType int
 }
 
 // SummonInfo 技能召唤物建档帧的主人两行与出生比值（官服魅影分身建档帧 0x0D：Master=主人名、
@@ -88,6 +95,15 @@ type SummonInfo struct {
 	MasterObjectID, MasterOwnerID uint32 // 主人对象（MasterObj 与 SummonPlayer 同值）
 	// 出生比值（%）；0＝按普通 NPC 发 100。
 	HPRatio, ParryRatio, HitHPRatio int32
+}
+
+// placementRotate 摆放行旋转三元组原文（ax / ay / az；去空白，缺席＝空串）。
+func placementRotate(attrs map[string]string) [3]string {
+	var out [3]string
+	for i, key := range [...]string{"ax", "ay", "az"} {
+		out[i] = strings.TrimSpace(attrs[key])
+	}
+	return out
 }
 
 // attrInt 摆放行整数控（缺席 / 非数＝0）。
@@ -344,6 +360,7 @@ func spawnOf(p Placement, templates map[string]TemplateRow, combat map[string]Co
 		CloneMode:   attrInt(p.Attrs, "CloneMode"),   // 副本难度过滤（0=没写=全档；clonescene.go）
 		NpcProgress: attrInt(p.Attrs, "NpcProgress"), // 副本阶段刻度（0=没写=常驻）
 		Scale:       placementScale(p.Attrs),         // 摆放缩放（缺省 1；预显示挡板行用）
+		Rotate:      placementRotate(p.Attrs),        // RotatePara 的三元组原文（ax / ay / az）
 	}
 	if monsterFiles[p.File] {
 		applyMonster(&spawn, p, tpl)

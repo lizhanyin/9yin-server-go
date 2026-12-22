@@ -325,6 +325,11 @@ func (s *Server) handleNPCObjectRequest(pl *Player, req npcObjectRequest) bool {
 	if s.taskCollectObject(pl, spawn) {
 		return true
 	}
+	// 任务拾取物（交互步的目标是 GatherBorn*，1344 房顶的半本秘籍）：点一下读条采集，不弹
+	// 步骤确认窗（taskgather.go；没有对应的交互步时原样往下走）。
+	if s.taskGatherObject(pl, spawn) {
+		return true
+	}
 	// 野生采集物（矿 / 树 / 草药 / 鱼群）：点击即采集，不弹对话菜单（lifegather.go）。
 	if spawn.Gather {
 		s.handleGatherNode(pl, spawn)

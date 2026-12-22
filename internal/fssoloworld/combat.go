@@ -159,6 +159,9 @@ type combatBuff struct {
 	// equip 装备给的（套装凑件 / 单件特效包，equipbuff.go）：穿脱对账时摘挂，不吃清除标志、
 	// 不存档（taozhuang.ini 表头：那张表不保存）。
 	equip bool
+	// hidden 只在服务端算属性的 buff（轻功 EndBuff，qinggonghold.go qgAddServerBuff）：进战斗列表与
+	// 面板来源，不占 BufferInfo 槽、不发 m169、不存档——客户端不知道这张 buff。
+	hidden bool
 	// overlay 叠加上限（逐级行 OverlayCount；0＝不叠层），stacks 当前层数（不叠层的恒 0）：
 	// 叠层 buff 在身时再挂层数 +1 到上限、到期刷新，属性包与技能参数包按层数放大
 	//（格挡触发的后续 buff，stance.go）。

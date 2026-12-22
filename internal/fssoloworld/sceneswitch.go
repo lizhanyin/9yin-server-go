@@ -412,6 +412,15 @@ func (s *Server) reentryReady(pl *Player, pending *sceneSwitchState) {
 	} else {
 		s.trace("reentry combat attrs failed client=%d: %v", pl.Conn1, err)
 	}
+	// 速度族收尾（登录就绪簇同款）：上面的物理流把 0x0D 的合速度盖回常量，这里补回面板值。
+	if tail, err := entergen.MotionTailFrames(ctx); err == nil {
+		for _, frame := range tail {
+			s.sendToClient(pl, frame)
+			sent++
+		}
+	} else {
+		s.trace("reentry motion tail failed client=%d: %v", pl.Conn1, err)
+	}
 	// 玩家对象随 0x0C 重建、面板随上面的整推重发：客户端认定的面板重置为这一份
 	//（paneldelta.go）。
 	s.markPanelSynced(pl)

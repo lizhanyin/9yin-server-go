@@ -5,7 +5,9 @@ package fssoloworld
 //
 //	565（1344）   学轻功那一步记满 → 紧跟 m198 "clone003\476zhaozijiqinggongzhidao"：赵子亟
 //	             轻功指导的剧本（赵子亟跳上房顶，玩家跟着上去取半本秘籍）。客户端自己演，
-//	             不回报结束，服务端只发这一帧（#7660：记录格 ×3 之后、NPC 标记之前）。
+//	             不回报结束，服务端只发这一帧（#7660：记录格 ×3 之后、NPC 标记之前），随后
+//	             把原位的赵子亟摘掉、选中置空（官服是客户端剧本自己摘的、对话收尾后自己清的
+//	             选中，#7701–7702；npcgone.go）。
 //	568（1346）   「赶到村长家」：走到事件点 EventNpcBorn003003（摆点 (-55.18, -120.30)，
 //	             WakeupRange 5 米；官服 #11421 玩家站在 (-52.01, -120.32)）就记满 → 紧接着
 //	             放影像 478（#11451；被逼到生死关头、力量爆发）。影像期间不出怪、不占位。
@@ -22,6 +24,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/lizhanyin/9yin-server-go/internal/clientdata"
 	"github.com/lizhanyin/9yin-server-go/internal/entergen"
 	"github.com/lizhanyin/9yin-server-go/internal/rolestate"
 	"github.com/lizhanyin/9yin-server-go/internal/taskdata"
@@ -29,23 +32,36 @@ import (
 
 // ---- 步骤记满后的场景剧本（m198）----
 
-// taskStepScenarios 步骤记满后紧跟的场景剧本：键＝步骤域行号，值＝ ini/scenario 下的剧本名。
-var taskStepScenarios = map[int]string{
-	565: `clone003\476zhaozijiqinggongzhidao`, // 赵子亟轻功指导（1344 学轻功）
+// taskStepScenario 一步记满后紧跟的场景剧本。
+type taskStepScenario struct {
+	name  string   // ini/scenario 下的剧本名（m198 的参数）
+	hides []string // 剧情一开始要从玩家眼前摘掉的同位 NPC（配置号；npcgone.go）
 }
 
-// taskStepScenarioFrames 这一步记满后要紧跟的场景剧本帧（没有返回 nil）。调用方持 taskMu。
-func (s *Server) taskStepScenarioFrames(step taskdata.Step) [][]byte {
-	name, ok := taskStepScenarios[step.Index]
+// taskStepScenarios 步骤记满后紧跟的场景剧本：键＝步骤域行号。
+var taskStepScenarios = map[int]taskStepScenario{
+	565: {
+		name: `clone003\476zhaozijiqinggongzhidao`, // 赵子亟轻功指导（1344 学轻功）
+		// 原位 (26.419, 22.001, -108.941) 上的五份拷贝：官服触发跳房后原位没有（用户 2026-12-22
+		// 真机），同拍把它们头顶的标记清零 / 改可提交（#7661–7679）。
+		hides: []string{"funnpcborn003033", "funnpcborn003037", "funnpcborn003040", "funnpcborn003044", "funnpcborn003045"},
+	},
+}
+
+// taskStepScenarioFrames 这一步记满后要紧跟的场景剧本帧，其后是同位 NPC 的摘除帧、再后是清选中两帧
+// （摘掉的正是选中的那只时；没有剧本返回 nil）。调用方持 taskMu。
+func (s *Server) taskStepScenarioFrames(pl *Player, step taskdata.Step) [][]byte {
+	scenario, ok := taskStepScenarios[step.Index]
 	if !ok {
 		return nil
 	}
-	frame, err := entergen.CustomMessageFrame(198, entergen.CustomString(name))
+	frame, err := entergen.CustomMessageFrame(198, entergen.CustomString(scenario.name))
 	if err != nil {
-		s.trace("npc task: 步骤 %d 的场景剧本 %s 帧编码失败: %v", step.Index, name, err)
+		s.trace("npc task: 步骤 %d 的场景剧本 %s 帧编码失败: %v", step.Index, scenario.name, err)
 		return nil
 	}
-	return [][]byte{frame}
+	taken, ids := s.npcGoneTake(pl, scenario.hides)
+	return append(append([][]byte{frame}, taken...), s.npcGoneClearSelectFrames(pl, ids)...)
 }
 
 // ---- 到点记满 ----
@@ -175,7 +191,8 @@ var guidePowerBurstBuffs = map[string][]rolestate.BuffScriptRow{
 }
 
 // guidePowerBurst 影像 478 结束的爆发：buff 两个（挂载簇：属性位 → 槽串 → m169）→ 血蓝
-// 回满（官服 HP / MP 都是满值）→ 剧本技能七个（triggerSkillLearn 的学会簇）。调用方持 taskMu。
+// 回满（官服 HP / MP 都是满值）→ 剧本技能七个（每个：BufferSkillRec 行 → triggerSkillLearn 的
+// 学会簇）。调用方持 taskMu。
 func (s *Server) guidePowerBurst(pl *Player) {
 	sink := s.sinkFor(pl)
 	lua := s.combatLua()
@@ -187,10 +204,29 @@ func (s *Server) guidePowerBurst(pl *Player) {
 	}
 	sink.flush()
 	s.refillVitals(pl)
-	s.triggerSkillLearn(pl, strings.Join(guidePowerBurstSkills, ","), false)
+	for row, skill := range guidePowerBurstSkills {
+		// 七个技能是绑在「变身」buff 上的技能栏：官服每个技能都是「先一行 BufferSkillRec
+		// [技能 | buf_musejuben_bianshen | 0]、再学会簇」（S#8805 → 技能行 → … → S#8853）。
+		// 只进技能列表不发这一行，客户端的技能栏不会切成剧本技能（用户 2026-12-21 真机
+		// 「最后的战斗中任务技能没给」）。
+		s.guideBuffSkillRow(pl, row, skill, "buf_musejuben_bianshen")
+		s.triggerSkillLearn(pl, skill, false)
+	}
 	s.sendRoleSave(pl)
 	s.trace("npc task guide: 爆发（影像 %d 结束）buff %d 个、技能 %d 个 client=%d",
 		guidePowerBurstMovie, len(guidePowerBurstBuffs), len(guidePowerBurstSkills), pl.Conn1)
+}
+
+// guideBuffSkillRow BufferSkillRec 的一行（记录下标按名解析）：[技能, 所属 buff, 0]。
+func (s *Server) guideBuffSkillRow(pl *Player, row int, skill, buff string) {
+	id := pl.entergenIdentity()
+	frame, err := entergen.RecordAddRowFrame(id.ObjectID, id.OwnerID, clientdata.MustRecordIndexByName("BufferSkillRec"), uint16(row),
+		[]entergen.RecordCell{entergen.RecordString(skill), entergen.RecordString(buff), entergen.RecordByte(0)})
+	if err != nil {
+		s.trace("npc task guide: BufferSkillRec 行帧编码失败 %s: %v", skill, err)
+		return
+	}
+	s.sendToClient(pl, frame)
 }
 
 // refillVitals 血蓝回满并下发当前血蓝帧。

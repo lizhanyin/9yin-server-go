@@ -314,7 +314,11 @@ func (s *Server) handleUseNeiGong(pl *Player, message entergen.CustomInbound) {
 	// 3. 战斗面板单属性逐帧：只推相对客户端认定面板变化的位（加成位段在前、
 	// 推导位段在后——官服运行内功后推的就是变化的位：StrAdd=2、MaxHP=122 等，
 	// 取证文档 §7.2；paneldelta.go）。
+	motionBefore := pl.panelSynced
 	s.sendFrames(pl, s.panelDeltaFrames(pl, false))
+	// 轻功心法按运行内功取舍（qgActiveSkills）：换书可能换掉生效的那一门，不在可推面的心法
+	// 速度位（跳跃 / 踏波 / 冲刺）跟着补推——不推的话停在旧值，重登才对。
+	s.sendFrames(pl, s.pushQingGongPropsSince(pl, motionBefore))
 
 	// 4. m169 两值帧：登记新书可见 buff（图标只由此帧驱动）。
 	if book.BuffID != "" {

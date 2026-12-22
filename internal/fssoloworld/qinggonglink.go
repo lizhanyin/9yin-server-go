@@ -49,11 +49,14 @@ type qinggongLink struct {
 	headSeen bool
 	heading  float64
 	// ---- 按住型初级轻功（qinggonghold.go：神行无踪等 UseType=1 的动作）----
-	hold      string // 在身的按住型动作名（qinggong_8…；空＝没按）
-	holdBuff  string // 它的状态 buff 名（受理时从动作定义取，之后不再查目录）
-	holdSeq   int    // 代次：每受理＋1，上一轮在途的扣点定时器按它作废
-	holdDrain int    // 每拍扣的轻功值（buff 逐级行 CCQGP 叠心法 buff 包；0＝状态不耗点）
-	holdTick  int    // 扣点拍长毫秒（buff 的 EffectTimer）
+	hold     string   // 在身的按住型动作名（qinggong_8…；空＝没按）
+	holdBuff string   // 它的状态 buff 名（受理时从动作定义取，之后不再查目录）
+	holdEnd  []string // 随它挂的服务端 EndBuff 名（qinggonghold.go qgAddServerBuff；空＝没有）
+	// airJumpAt 最近一次按位移上报扣点的瞬时轻功（凌空踏虚）时刻：同一次腾空的连报去重。
+	airJumpAt time.Time
+	holdSeq   int // 代次：每受理＋1，上一轮在途的扣点定时器按它作废
+	holdDrain int // 每拍扣的轻功值（buff 逐级行 CCQGP 叠心法 buff 包；0＝状态不耗点）
+	holdTick  int // 扣点拍长毫秒（buff 的 EffectTimer）
 }
 
 // qgActive 链是否活跃（腾跃起到链清空——飞行窗口判定共用）。

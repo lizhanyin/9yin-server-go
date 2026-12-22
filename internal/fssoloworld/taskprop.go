@@ -37,7 +37,8 @@ package fssoloworld
 //
 // 物化帧：本服 NPC 走 0x28 建档（npcfeed），官服那一条压缩批里的碰撞体 / 不可攻击 / 火焰
 // buff / 缩放紧跟在建档之后用一帧 0x2D 补（RotatePara 不动——0x28 里它的动态形曾让 NPC
-// 全不显示，见 frame.go）。触发器只当圆用、不物化（与 1341 的到点刷怪触发器同口径）。
+// 全不显示，见 frame.go）。触发器那一行（灭火圈 museborn_ydtx_8a）本身也物化：跟在房子后头
+// 进场、与房子同批撤（官服 #6407 / #6525；taskmarks.go）。
 // 下线：灭火这一步在做而物件在场＝这一场开过打，照 taskreset.go 作废（任务要在接取 NPC
 // 重接）；物件本身随运行时对象清、重登对账再刷出来（任务没交，照旧烧着）。刷不出来（分不到
 // 对象号）留痕、下一次对账再试；这一步在水桶那头办不成，回占位推进。
@@ -174,6 +175,7 @@ func (s *Server) taskPropSync(pl *Player, scene string) {
 		case !want && on:
 			s.releaseDynamic(pl.taskProps[index], true)
 			delete(pl.taskProps, index)
+			s.taskPropMarkRelease(pl, index) // 灭火圈与房子同批撤（官服 #6525 / #6526；taskmarks.go）
 		case want && !on && entered && pl.taskMovie == nil:
 			s.taskPropSpawn(pl, index, script)
 		}
@@ -207,6 +209,11 @@ func (s *Server) taskPropSpawn(pl *Player, index int, script taskPropStep) {
 	case frame != nil:
 		s.sendToClient(pl, frame)
 	}
+	if pl.taskPropMarks == nil {
+		pl.taskPropMarks = map[int][]uint32{}
+	}
+	// 灭火圈（触发器那一行本身）跟在房子后头进场（官服 #6407 同批：房子在前）。
+	pl.taskPropMarks[index] = s.taskMarksSpawn(pl, index, scene, s.taskPropMarkRows(scene, index, script))
 	s.trace("task spawn: 任务 %d 步骤 %d 物件 %s 进场 client=%d", script.task, index, spawn.ConfigID, pl.Conn1)
 }
 

@@ -5,10 +5,11 @@
 //   - testdata/struct/npc/*.xml（VisibleNpc 及其 6 个 include）
 //
 // 分类（审计报告四类）：
-//   direct   两边同名同义，直通
-//   rename   改名映射（注释给 review 依据）
-//   tableRec table@ 前缀引用列，去前缀保留（撞名加序号）
-//   dropped  未映射，不进输出，仅记录（附中文列注释，便于后续扩词汇）
+//
+//	direct   两边同名同义，直通
+//	rename   改名映射（注释给 review 依据）
+//	tableRec table@ 前缀引用列，去前缀保留（撞名加序号）
+//	dropped  未映射，不进输出，仅记录（附中文列注释，便于后续扩词汇）
 //
 // 只列人工核对过的绑定，不猜：没把握的宁可 dropped 也不 invent。
 package npc
@@ -97,6 +98,10 @@ var columnBindings = map[string]binding{
 	// stand），npcfeed pose.go 按 摆放 BornAction > 模板 BornAction > 模板
 	// BornActionRec 分层取值。----
 	"BornAction": {Server: "BornAction"},
+	// 建档帧列（与 internal/npcfeed/load_share.go 同步；只进 0x28）
+	"Photo":      {Server: "Photo"},
+	"BossLevel":  {Server: "BossLevel"},
+	"WeaponType": {Server: "WeaponType"},
 
 	// ---- rename：改名映射 ----
 	"PathID": {Server: "PathId", Kind: "rename", Note: "大小写对齐黑金档 PathId（巡逻路径 ID）"},

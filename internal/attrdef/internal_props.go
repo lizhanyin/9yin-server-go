@@ -38,4 +38,6 @@ var internalDefs = []internalDef{
 	{name: "CantHitDownEffect", unit: UnitPoints, note: "免疫击倒（命中控制种类表 ControlKind.xml 的 Immune 位）"},
 	{name: "CantHitOutEffect", unit: UnitPoints, note: "免疫击飞（同上）"},
 	{name: "CantHitBackEffect", unit: UnitPoints, note: "免疫击退（同上）"},
+
+	{name: "DropHeightAdd", unit: UnitPoints, note: "安全下落高度加成（轻功心法 / 基础动作 ExistBuff / buff 包）；官服属性表没有这个名，服务端折进 DropHeightPub 下发（entergen.DropHeightPubOf）"},
 }

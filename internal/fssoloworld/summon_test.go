@@ -571,7 +571,8 @@ func TestSummonStrikesTwoSteps(t *testing.T) {
 }
 
 // TestSummonStrikesSingle 08 鬼步斩影的分身：单体技——0.8s 出招（m20 动作名 qzj_07_1、目标位带主招
-// 目标），表里没有它的判定帧，按实测的 0.15s 一拍先于主招自己那一击（1s）落到目标身上；旁观者不挨打。
+// 目标），表里没有它的判定帧，首斩按官服实测的 +0.15s 先于主招自己那一击（1s）落到目标身上；旁观者
+// 不挨打（30 米外，不在连锁的换靶范围里）。后续 4 斩见 TestSummonStrikesChain。
 func TestSummonStrikesSingle(t *testing.T) {
 	f := newSummonFixture(t)
 	st := &f.a.combat // 08 还耗战意
@@ -607,6 +608,147 @@ func TestSummonStrikesSingle(t *testing.T) {
 	}
 	if hp, _, _ := f.hp(f.c); hp != 1000 {
 		t.Errorf("08 的分身是单体技，旁观者不该挨打：HP=%d", hp)
+	}
+}
+
+// summonSP 给主人够用的战意（08 鬼步斩影的主招要 50，缺省 0 时受理不过）。
+func summonSP(f *pvpFixture) {
+	st := &f.a.combat
+	st.mu.Lock()
+	f.s.ensureLiveLocked(st, f.a)
+	st.live.sp = 100
+	st.mu.Unlock()
+}
+
+// TestSummonStrikesChain 08 的分身是闪击连锁斩（官服包 7 组完整 5 斩：m24 71、间隔 0.34~0.51 秒）：起手后
+// 0.15s 第 1 斩，之后每 0.44s 一斩，范围内只有主招目标一个敌人时 5 斩都在他身上、每一斩掉血；每斩受击者侧
+// 一条闪击帧——首斩 12 值、动作名空，其后 myjf_08_2..5，起点＝上一斩的受击者；m205 只在首斩发、CurSkillID
+// 首斩之后就清（官服 +0.17~0.19s）；每一斩附带 1 秒僵直（仓内订正表 HitEffect_Override.xml 的 08_npc 行）。
+func TestSummonStrikesChain(t *testing.T) {
+	f := newSummonFixture(t)
+	fullHitEffects(t)
+	summonSP(f)
+	f.setHP(f.b, 5000, 5000)
+	f.castAt(f.a, "CS_jh_myjf08", f.b)
+	obj, own, _, _, ok := summonBuilt(t, f, f.b, "NPC_myjf04")
+	if !ok {
+		t.Fatalf("b 应收到分身建档帧：%v", f.take(f.b))
+	}
+	f.drain()
+	label := summonLabel(obj, own)
+	flash := func(from, to, action string) string {
+		return fmt.Sprintf("m24(%s,i:71,%s,s:,i:1,%s,f:30.000,f:0.000,s:%s", from, to, label, action)
+	}
+	f.creep(950 * time.Millisecond) // 起手 0.8s，首斩 0.95s
+	atFirst := append([][]byte(nil), *f.out[f.b]...)
+	first := f.joined(f.b)
+	if !strings.Contains(first, flash("b", "b", ",f:0.000,s:)")) {
+		t.Fatalf("首斩应带 12 值、动作名空的闪击帧：%s", first)
+	}
+	if !strings.Contains(first, "m205("+label+",s:CS_jh_myjf08_npc,b)") || !f.hasControl(f.b, "stun") {
+		t.Fatalf("首斩应发 m205 并给目标 1 秒僵直：%s", first)
+	}
+	if skill, ok := summonSkillOf(t, atFirst, obj, own); !ok || skill != "" {
+		t.Fatalf("首斩之后分身就该收招（CurSkillID 清空）：CurSkillID=%q", skill)
+	}
+	last := func() int { hp, _, _ := f.hp(f.b); return hp }
+	for k := 2; k <= 5; k++ {
+		before := last()
+		f.creep(460 * time.Millisecond) // 第 2 斩那一窗里还有主招自己那一击（1s）
+		text := f.joined(f.b)
+		if !strings.Contains(text, flash("b", "b", "myjf_08_"+fmt.Sprint(k)+")")) {
+			t.Fatalf("第 %d 斩应带闪击帧（起点＝上一斩的受击者）：%s", k, text)
+		}
+		if strings.Contains(text, "m205("+label+",s:CS_jh_myjf08_npc,") {
+			t.Fatalf("m205 一次出招只发一次，第 %d 斩不该再发：%s", k, text)
+		}
+		if last() >= before {
+			t.Fatalf("第 %d 斩应掉目标的血：%d → %d", k, before, last())
+		}
+		t.Logf("08 分身第 %d 斩：目标 HP %d → %d（第 2 斩那一窗里还有主招自己那一击）", k, before, last())
+	}
+	if n := strings.Count(f.joined(f.a), "m24(b,i:71,"); n != 5 {
+		t.Fatalf("看得到分身的主人应收到 5 条闪击帧：%d 条", n)
+	}
+}
+
+// TestSummonChainNPC 连锁斩打怪（真机多半是打怪）：08 点着怪出招，分身落在怪身上，5 斩逐斩掉怪的血、每斩
+// 一条闪击帧（起止都是这只怪）、m205 只有一条；怪的仇恨记主人。
+func TestSummonChainNPC(t *testing.T) {
+	f := newSummonFixture(t)
+	summonSP(f)
+	// b 就站在怪的落点旁边：不挪走的话他在换靶范围（12 米）里，后几斩会在怪和他之间随机——这里只验打怪。
+	for _, pl := range []*Player{f.b, f.c} {
+		pl.roleState.Position = [4]float64{130, 5, 200, 0}
+	}
+	monster := spawnCombatMonster(f.s, f.scene, 0x0E000101, 101.5, 5, 200, "5000")
+	hpOf := func() int {
+		monster.mu.Lock()
+		defer monster.mu.Unlock()
+		return monster.hp
+	}
+	key := fighterKey(monster)
+	pos := f.a.roleState.Position
+	f.s.handleSkillCast(f.a, castMessage("CS_jh_myjf08", float32(pos[0]), 5, float32(pos[2]), float32(math.Pi/2),
+		&key, 101.5, 5, 200))
+	obj, own, _, _, ok := summonBuilt(t, f, f.a, "NPC_myjf04")
+	if !ok {
+		t.Fatalf("点着怪出招也应出分身（落在怪身上）：%v", f.take(f.a))
+	}
+	f.drain()
+	label := summonLabel(obj, own)
+	for k := 1; k <= 5; k++ {
+		before := hpOf()
+		if k == 1 {
+			f.creep(950 * time.Millisecond) // 起手 0.8s，首斩 0.95s
+		} else {
+			f.creep(460 * time.Millisecond)
+		}
+		if after := hpOf(); after >= before {
+			t.Fatalf("第 %d 斩应掉怪的血：%d → %d", k, before, after)
+		}
+		t.Logf("08 分身打怪第 %d 斩：怪 HP %d → %d", k, before, hpOf())
+	}
+	text := f.joined(f.a)
+	if n := strings.Count(text, "m24(npc,i:71,npc,s:,i:1,"); n != 5 {
+		t.Fatalf("5 斩每斩一条闪击帧（起止都是这只怪）：%d 条：%s", n, text)
+	}
+	if n := strings.Count(text, "m205("+label+",s:CS_jh_myjf08_npc,"); n != 1 {
+		t.Fatalf("m205 一次出招只发一次：分身技能的 m205 应只有一条，实得 %d：%s", n, text)
+	}
+	if monster.target != persistKey(f.a.Conn1, f.a.Conn2) {
+		t.Fatalf("怪该记恨主人（分身不可被攻击）")
+	}
+}
+
+// TestSummonChainStops 连锁的后几斩在分身周围（08_npc 的射程 12 米、圆心＝分身站位）可打的目标里换：主招目标
+// 不在了就换到旁边的敌人（闪击帧的起点还是上一斩的受击者）；一个人都没有就停——「最多斩击 5 次」。
+func TestSummonChainStops(t *testing.T) {
+	chain := func(second bool) (slashes, fromB, onC, cHP int) {
+		f := newSummonFixture(t)
+		summonSP(f)
+		f.setHP(f.b, 5000, 5000)
+		if second {
+			// 离分身 11.9 米（在射程里）、离主人 12.9 米（在射程外）——圆心取错就够不着；主人开着江湖模式。
+			f.c.roleState.Position = [4]float64{112.9, 5, 200, 0}
+		}
+		f.castAt(f.a, "CS_jh_myjf08", f.b)
+		f.drain()
+		f.creep(950 * time.Millisecond) // 首斩落在主招目标身上
+		f.b.State = PlOffline           // 目标下线：后几斩换靶
+		f.creep(2 * time.Second)
+		text := f.joined(f.a)
+		cHP, _, _ = f.hp(f.c)
+		return strings.Count(text, "i:71,"), strings.Count(text, "m24(b,i:71,"), strings.Count(text, ",i:71,c,"), cHP
+	}
+	if slashes, fromB, onC, cHP := chain(false); slashes != 1 || fromB != 1 || onC != 0 || cHP != 1000 {
+		t.Fatalf("范围内没有别的敌人：连锁应止于首斩（闪击帧 %d 条、从 b 起的 %d 条、落在 c 身上的 %d 条、c 的血 %d）",
+			slashes, fromB, onC, cHP)
+	}
+	// 5 条：首斩 b→b、第 2 斩 b→c（起点＝上一斩的受击者）、其后 c→c 三条。
+	if slashes, fromB, onC, cHP := chain(true); slashes != 5 || fromB != 2 || onC != 4 || cHP >= 1000 {
+		t.Fatalf("旁边还有敌人：后 4 斩换到他身上（闪击帧 %d 条、从 b 起的 %d 条、落在 c 身上的 %d 条、c 的血 %d）",
+			slashes, fromB, onC, cHP)
 	}
 }
 
@@ -770,14 +912,15 @@ func TestSummonMasterOffline(t *testing.T) {
 	}
 }
 
-// TestSummonMainClean 主招自己那一击不带分身的那些效果（2026-12-20 用户裁决「主招的要去掉」）：仓内
-// 完整的命中控制表与触发表里，CS_jh_myjf01 / CS_jh_myjf02 没有受控行、01 没有叠疏影的行；分身的
-// _npc 招有。夹具缺省只装手维护的受控表、触发表是空目录，这里都换成完整的。
+// TestSummonMainClean 主招自己那一击不带分身的那些效果（2026-12-20 用户裁决「主招的要去掉」；08 的「1 秒僵直」
+// 2026-12-21 同口径）：仓内完整的命中控制表与触发表里，CS_jh_myjf01 / CS_jh_myjf02 / CS_jh_myjf08 没有受控行、
+// 01 没有叠疏影的行、08 不挂「僵直」buff；分身的 _npc 招有。夹具缺省只装手维护的受控表、触发表是空目录，
+// 这里都换成完整的。
 func TestSummonMainClean(t *testing.T) {
 	f := newSummonFixture(t)
 	fullHitEffects(t)
 	fullTriggers(t)
-	for _, skill := range []string{"CS_jh_myjf01", "CS_jh_myjf02"} {
+	for _, skill := range []string{"CS_jh_myjf01", "CS_jh_myjf02", "CS_jh_myjf08"} {
 		if control := f.s.controlAt(skill, 1, hitBeat{1, 1}, nil); control != nil {
 			t.Errorf("主招 %s 自己那一击不该带受控：%+v", skill, control)
 		}
@@ -785,11 +928,20 @@ func TestSummonMainClean(t *testing.T) {
 	if rows := f.s.triggers().For("CS_jh_myjf01", 1, bufftrigger.EventHit); len(rows) != 0 {
 		t.Errorf("主招 CS_jh_myjf01 自己那一击不该叠疏影：%+v", rows)
 	}
-	for skill, kind := range map[string]string{"CS_jh_myjf02_npc": "launch", "CS_jh_myjf04_npc": "knockdown"} {
+	if rows := f.s.triggers().For("CS_jh_myjf08", 1, bufftrigger.EventHit); len(rows) != 0 {
+		t.Errorf("主招 CS_jh_myjf08 自己那一击不该挂「僵直」buff：%+v", rows)
+	}
+	for skill, kind := range map[string]string{"CS_jh_myjf02_npc": "launch", "CS_jh_myjf04_npc": "knockdown",
+		"CS_jh_myjf08_npc": "stun"} {
 		control := f.s.controlAt(skill, 1, hitBeat{1, 1}, nil)
 		if control == nil || len(control.effects) == 0 || control.effects[0].Kind != kind {
 			t.Errorf("分身的 %s 应带%s：%+v", skill, kind, control)
 		}
+	}
+	// 08：每一斩 1 秒僵直，载体是这一族自带的 buf_CS_jh_myjf08（生命期 1000）。
+	if control := f.s.controlAt("CS_jh_myjf08_npc", 1, hitBeat{1, 5}, nil); control == nil || len(control.effects) == 0 ||
+		control.effects[0].DurMS != 1000 || control.effects[0].Buff != "buf_CS_jh_myjf08" {
+		t.Errorf("分身的 CS_jh_myjf08_npc 每一斩应带 1 秒僵直（载体 buf_CS_jh_myjf08）：%+v", control)
 	}
 	if rows := f.s.triggers().For("CS_jh_myjf01_npc", 1, bufftrigger.EventHit); len(rows) != 1 || rows[0].Add != "buf_CS_jh_myjf01_02" {
 		t.Errorf("分身的 CS_jh_myjf01_npc 每次命中应叠疏影：%+v", rows)

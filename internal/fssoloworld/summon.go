@@ -35,10 +35,20 @@ package fssoloworld
 //	      怒 / 战意 / 连击 / 关系行 / 击杀归属记主人（分身不可被攻击，受击者的还击关系记主人才
 //	      讲得通）。不走 NPC 命中链（npcResolveHit）：那是「怪打人」的语义（致命伤钳到 1 点）。
 //	离场   在场上限到了发 0x0E（官服出招收尾 0x21 停止记录 → 0x0E，§3.3）。
+//	连锁   08 的分身是闪击连锁斩（官服 m24 71＝客户端 player_flash_attack，与寒心恨雪同族，skillflash.go）：
+//	      起手那一拍是第 1 斩（+0.15s），之后每 0.44s 一斩、最多 5 斩；每斩受击者侧带一条 c71（起点＝
+//	      上一斩的受击者、终点＝这一斩的，首斩两者相同；动作名首斩空、其后 myjf_08_2..5），m205 只在
+//	      首斩发、CurSkillID 在首斩之后清（官服 +0.17~0.19s）。后几斩的受击者在分身周围 12 米（08_npc
+//	      的射程）可打的目标里随机换（官服样本里只有一个敌人，5 斩都是主招目标）；没有人就停。命中附带
+//	      的 1 秒僵直走订正表（HitEffect_Override.xml：08_npc stun 1000，载体＝官服那个受击者 buff
+//	      buf_CS_jh_myjf08；封哪些动作按「击晕＝官服受击硬直态」落——那个 buff 的事件流程没解出来；
+//	      生成器原本把这一句记在主招命中上，Buff_Trigger_Override.xml 里关了）。
 //
 // shortcut: 晚进半径的玩家拿不到在场分身的补档（分身只活几秒；官服像是有的，§3.3）——补档要
-// npcReconcile 把登记表里在场的召唤物并进「新进视口」。分身给受击者挂的状态（疏影）来源位写的是
-// 主人（触发引擎按载体归属挂）。08 的连锁段（m24 71）没发、01 的出生 buff（363B）没挂。
+// npcReconcile 把登记表里在场的召唤物并进「新进视口」。01 的出生 buff（363B）没挂；08 起手时分身
+// 转向目标的 0x1F / m337、连锁期间分身自己的锁态 buff（233B / 30C1）没发；分身给受击者挂的状态（疏影）
+// 来源位写的是主人（触发引擎按载体归属挂）。每一斩按一发 _npc 招的完整伤害算——同族实证：寒心恨雪
+// 挑战包（出招者本人线路）8 跳每跳一发完整伤害、不按跳数分摊；分身这一发的绝对数值没对过官服。
 
 import (
 	"os"
@@ -68,16 +78,46 @@ type summonSpec struct {
 type summonStep struct {
 	skill string        // _npc 招
 	delay time.Duration // 距上一段末击的延时（首段＝距生成；AI 表 OpDifTime，定版 §2.4）
-	beat  time.Duration // >0＝动作在招式表里没有判定帧时用的单拍（08 的 qzj_07_1：实测 +0.09~0.21 秒）
+	// flash 非 nil＝闪击连锁斩（08）：起手那一拍是第 1 斩，之后每 interval 一斩、最多 waves 斩，受击者
+	// 侧每斩带一条 c71。动作在招式表里没有判定帧，时刻按 summonFirstSlash / interval 排。
+	flash *summonFlash
+}
+
+// summonFlash 连锁斩的参数（官服包 7 组完整 5 斩：间隔 0.34~0.51 秒、tm_speed 30、动作名 myjf_08_2..5）。
+type summonFlash struct {
+	waves    int
+	interval time.Duration // 斩间隔
+	speed    float32       // c71 的 tm_speed（m/s）
+	action   string        // 第 k 斩（k≥2）的位移动作名 = action_k；首斩空（动画由起手 m20 驱动）
+}
+
+// summonFirstSlash 首斩落在起手后的时刻（官服：首斩与起手同批发出，m205 在其后 0.09~0.21 秒）。
+const summonFirstSlash = 150 * time.Millisecond
+
+// plan 连锁各斩的时刻表：首斩 summonFirstSlash，其后每 interval 一斩。
+func (f *summonFlash) plan(action string) hitPlan {
+	times, stagger := make([]time.Duration, f.waves), make([]bool, f.waves)
+	for i := range times {
+		times[i], stagger[i] = summonFirstSlash+time.Duration(i)*f.interval, true
+	}
+	return hitPlan{times: times, stagger: stagger, action: action, hurt: 1}
+}
+
+// waveAction 第 k 斩的 c71 动作名：首斩空（12 值形态，flashAttackValues），其后 action_k。
+func (f *summonFlash) waveAction(k int) string {
+	if k <= 1 {
+		return ""
+	}
+	return f.action + "_" + strconv.Itoa(k)
 }
 
 // mirrorImageOf 魅影召唤表：只有 01 / 02 / 04 / 08 召 NPC（03 是自身幻化、05 / 06 / 07 是
 // 状态，定版 §2.2）；配置号跟模板走——04 的分身是两段连招，配置号叫 NPC_myjf01。女号 _f
 // 变体线上没观测到、触发条件未定，不取。
 //
-// shortcut: 在场上限取官服「建档 → 离场」折算到生成时刻的中位数（01≈6.0s / 02≈2.0s / 04≈3.1s /
-// 08≈3.0s，定版 §四 §五），各段末击都落在它之前（最晚是 01 的 5.5s）；官服由出招收尾定，这里是
-// 定时的——要跟官服对齐就改成末击后按型固定延时。
+// shortcut: 在场上限取官服「建档 → 离场」折算到生成时刻的中位数（01≈6.0s / 02≈2.0s / 04≈3.1s，
+// 定版 §四 §五），各段末击都落在它之前（最晚是 01 的 5.5s）；官服由出招收尾定，这里是定时的——
+// 要跟官服对齐就改成末击后按型固定延时。08 取那只完整 5 斩的实测（末斩后 1.43s 离场）。
 var mirrorImageOf = map[string]summonSpec{
 	"CS_jh_myjf01": {configID: "NPC_myjf", life: 6 * time.Second,
 		steps: []summonStep{{skill: "CS_jh_myjf01_npc", delay: time.Second}}},
@@ -85,8 +125,9 @@ var mirrorImageOf = map[string]summonSpec{
 		steps: []summonStep{{skill: "CS_jh_myjf02_npc", delay: 1500 * time.Millisecond}}},
 	"CS_jh_myjf04": {configID: "NPC_myjf01", life: 3100 * time.Millisecond,
 		steps: []summonStep{{skill: "CS_jh_myjf05_npc", delay: time.Second}, {skill: "CS_jh_myjf04_npc", delay: 500 * time.Millisecond}}},
-	"CS_jh_myjf08": {configID: "NPC_myjf04", life: 3 * time.Second,
-		steps: []summonStep{{skill: "CS_jh_myjf08_npc", delay: 800 * time.Millisecond, beat: 150 * time.Millisecond}}},
+	"CS_jh_myjf08": {configID: "NPC_myjf04", life: 4 * time.Second,
+		steps: []summonStep{{skill: "CS_jh_myjf08_npc", delay: 800 * time.Millisecond,
+			flash: &summonFlash{waves: 5, interval: 440 * time.Millisecond, speed: 30, action: "myjf_08"}}}},
 }
 
 // mirrorImageRatio 分身出生比值（HPRatio / ParryRatio / HitHPRatio）：官服建档帧里只由主招
@@ -198,20 +239,22 @@ func (s *Server) summonSpawn(pl *Player, spawn npcfeed.Spawn, spec summonSpec, c
 	}
 	s.trace("summon: %s 生成 client=%d obj=%X at (%.2f, %.2f, %.2f)",
 		spawn.ConfigID, pl.Conn1, spawn.ObjectID, spawn.X, spawn.Y, spawn.Z)
-	s.summonAct(summonActor{master: pl, npc: &npcFighter{spawn: spawn, scene: scene}, cast: cast}, layer, spec)
+	s.summonAct(&summonActor{master: pl, npc: &npcFighter{spawn: spawn, scene: scene}, cast: cast}, layer, spec)
 	s.after(spec.life, func() { s.releaseDynamic(spawn.ObjectID, true) })
 }
 
 // summonActor 一只出招中的分身：主人、它的战斗体（帧主体，见文件头「战斗体」）与主招的目标（各拍
 // 共用）。主人下了线或换了场景、分身已被注销（主人离场时随他名下的对象一并注销——就算几秒后回到
-// 同一场景，也不该接着打），在途的各拍就不落。
+// 同一场景，也不该接着打），在途的各拍就不落。at＝连锁斩上一斩的受击者（0＝还没斩到人），下一斩的
+// c71 以它为起点；只在事件循环上读写。
 type summonActor struct {
 	master *Player
 	npc    *npcFighter
 	cast   skillCast
+	at     uint64
 }
 
-func (s *Server) summonLive(a summonActor) bool {
+func (s *Server) summonLive(a *summonActor) bool {
 	if a.master.State != PlOnline || playerScene(a.master) != a.npc.scene {
 		return false
 	}
@@ -221,7 +264,7 @@ func (s *Server) summonLive(a summonActor) bool {
 
 // summonAct 给分身排招（定版 §2.4 AI 表 / §五）：每一段延时到了起手，后一段排在前一段末击之后。
 // _npc 招不在技能目录里（数据根缺这一族）就不出，分身照常离场。
-func (s *Server) summonAct(a summonActor, layer int, spec summonSpec) {
+func (s *Server) summonAct(a *summonActor, layer int, spec summonSpec) {
 	lua := s.combatLua()
 	if lua.skills == nil {
 		return
@@ -239,22 +282,23 @@ func (s *Server) summonAct(a summonActor, layer int, spec summonSpec) {
 			action = def.Flow.HitActions[0] // m20 动作名可与技能名不同（04 分身第一击是 CS_jh_myjf05，定版 §3.2）
 		}
 		plan := s.skillHitPlan(action, def)
-		if step.beat > 0 {
-			plan = hitPlan{times: []time.Duration{step.beat}, stagger: []bool{true}, action: action, hurt: 1}
+		if step.flash != nil {
+			plan = step.flash.plan(action) // 动作在招式表里没有判定帧：按「首斩 + 固定间隔」排（官服实测）
 		}
 		if !plan.valid() {
 			s.trace("summon: %s 的 %s（%s）没有判定帧，不出", a.npc.spawn.ConfigID, step.skill, action)
 			return
 		}
-		s.after(at, func() { s.summonCast(a, def, action, plan) })
+		s.after(at, func() { s.summonCast(a, def, action, plan, step.flash) })
 		at += plan.last()
 	}
 }
 
 // summonCast 分身起手：出招帧发在分身对象上（CurSkillID → m20；官服 §3.2——单体技的 m20 带主招
-// 目标，范围技的目标位是空），再登记各拍（summonStrike）。_npc 招不挂技能脚本：技能辅助对象
-// 只在招挂了脚本时才建（伤害脚本要拿它）。
-func (s *Server) summonCast(a summonActor, def skilldata.Definition, action string, plan hitPlan) {
+// 目标，范围技的目标位是空），再登记各拍（summonStrike）。flash 非 nil＝这一段是连锁斩（文件头
+// 「连锁」——跟着这一段走，不挂在分身上：同一只分身别的段的多拍照常）。_npc 招不挂技能脚本：
+// 技能辅助对象只在招挂了脚本时才建（伤害脚本要拿它）。
+func (s *Server) summonCast(a *summonActor, def skilldata.Definition, action string, plan hitPlan, flash *summonFlash) {
 	if !s.summonLive(a) {
 		return
 	}
@@ -276,13 +320,14 @@ func (s *Server) summonCast(a summonActor, def skilldata.Definition, action stri
 	}
 	for i := range plan.times {
 		index := i + 1
-		s.after(plan.times[i], func() { s.summonStrike(a, def, plan, index, skillObj) })
+		s.after(plan.times[i], func() { s.summonStrike(a, def, plan, index, skillObj, flash) })
 	}
 }
 
 // summonStrike 分身的一击落地：走玩家命中链（landSkillHits），分身当替身（对外的帧里攻方是它）、
-// 索敌圆心＝分身站位；末击之后收招（清 CurSkillID、注销技能辅助对象）。
-func (s *Server) summonStrike(a summonActor, def skilldata.Definition, plan hitPlan, index int, skillObj uint64) {
+// 索敌圆心＝分身站位。普通招末击之后收招（清 CurSkillID、注销技能辅助对象）；连锁斩（flash 非 nil，
+// 文件头「连锁」）第 1 斩之后就收招，其后每一斩换靶（summonChainVictim），打到人再发 c71。
+func (s *Server) summonStrike(a *summonActor, def skilldata.Definition, plan hitPlan, index int, skillObj uint64, flash *summonFlash) {
 	last := index == len(plan.times)
 	if last && skillObj != 0 {
 		s.combatMu.Lock()
@@ -291,6 +336,15 @@ func (s *Server) summonStrike(a summonActor, def skilldata.Definition, plan hitP
 	}
 	if !s.summonLive(a) {
 		return
+	}
+	cast := a.cast
+	if flash != nil && index > 1 {
+		pick, ok := s.summonChainVictim(a, def)
+		if !ok {
+			s.trace("summon: %s 的 %s 第 %d 斩没有可打的目标，连锁止于 %d 斩", a.npc.spawn.ConfigID, def.ID, index, index-1)
+			return // 「最多斩击 5 次」：没有人就停
+		}
+		cast, plan.noRecord = pick, true // m205 一次出招只发一次（官服：首斩之后那一条）
 	}
 	st := &a.master.combat
 	st.mu.Lock()
@@ -304,8 +358,43 @@ func (s *Server) summonStrike(a summonActor, def skilldata.Definition, plan hitP
 	}()
 	spawn := a.npc.spawn
 	pos := [4]float64{float64(spawn.X), float64(spawn.Y), float64(spawn.Z), float64(spawn.Orient)}
-	s.landSkillHits(a.master, def, a.cast, plan, index, skillObj, pos, a.npc)
-	if last {
+	landed := s.landSkillHits(a.master, def, cast, plan, index, skillObj, pos, a.npc)
+	if landed && flash != nil {
+		s.summonFlashFrame(a, cast.targetKey(), flash, flash.waveAction(index))
+	}
+	if last || (flash != nil && index == 1) {
 		s.npcBroadcast(a.npc, npcProperty(a.npc, "CurSkillID", entergen.StringValue("")))
 	}
+}
+
+// summonChainVictim 连锁后一斩的受击者：分身站位周围 def.CastRange（08_npc＝12 米）可打的目标里随机
+// 一个（寒心恨雪的换靶口径，skillflash.go targetsInRange）；主招目标还在就也在候选里。
+func (s *Server) summonChainVictim(a *summonActor, def skilldata.Definition) (skillCast, bool) {
+	spawn := a.npc.spawn
+	origin := [4]float64{float64(spawn.X), float64(spawn.Y), float64(spawn.Z), float64(spawn.Orient)}
+	pool := s.targetsInRange(a.master, def, origin)
+	if len(pool) == 0 {
+		return skillCast{}, false
+	}
+	key := pool[channelPick(len(pool))].key()
+	cast := a.cast
+	cast.targetID, cast.targetOwner, cast.hasTarget = uint32(key), uint32(key>>32), true
+	return cast, true
+}
+
+// summonFlashFrame 连锁一斩的闪击帧 c71（skillflash.go flashAttackValues：起点＝上一斩的受击者、终点＝
+// 这一斩的，首斩两者相同），发给看得到分身的人；记下这一斩的受击者给下一斩当起点。
+func (s *Server) summonFlashFrame(a *summonActor, to uint64, flash *summonFlash, action string) {
+	from := a.at
+	if from == 0 {
+		from = to
+	}
+	frame, err := entergen.CustomMessageFrame(24, flashAttackValues(from, to,
+		wireIdent{objectID: a.npc.spawn.ObjectID, ownerID: a.npc.spawn.OwnerID}, flash.speed, action)...)
+	if err != nil {
+		s.trace("summon: %s 闪击帧编码失败: %v", a.npc.spawn.ConfigID, err)
+		return
+	}
+	s.npcBroadcast(a.npc, frame)
+	a.at = to
 }

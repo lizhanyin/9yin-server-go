@@ -79,6 +79,7 @@ type Player struct {
 	// 最近一次下发的 State 水位（walk/stand/路点到达动作，翻转帧用）。
 	npcMu         sync.Mutex
 	npcVisible    map[uint32]bool
+	npcGone       map[uint32]bool // 剧情摘掉的对象（npcgone.go）：视口对账不加回，重发建档帧的时点才回来
 	npcPos        [4]float64
 	npcScene      string
 	patrolReadyAt time.Time
@@ -136,6 +137,12 @@ type Player struct {
 	// taskProps 任务脚本步的场景物件（taskprop.go；步骤域行号 → 对象号，nil＝没有。只在
 	// 事件循环上碰，taskMu 保护）：燃烧的房子这类「任务没交就一直在」的物件，不跟当前步走。
 	taskProps map[int]uint32
+	// taskPropMarks 脚本步的引导标记（taskmarks.go；步骤域行号 → 对象号，nil＝没有）：灭火圈，
+	// 随房子进场 / 撤。
+	taskPropMarks map[int][]uint32
+	// taskStepMarks 没有刷怪会话的步骤的引导标记（taskmarks.go；步骤域行号 → 标记组，nil＝
+	// 没有）：576 跳房的三个圈，步骤成为当前步 3.7 秒后进场、步骤过了就撤。
+	taskStepMarks map[int]*taskStepMark
 	// guidePending 新手引导待选态（guide.go；taskMu 保护）：身在新手副本、
 	// 引导阶段未定且引导链未开始——已锁输入，等客户端 m972 点选（或兜底
 	// 计时到期）。
@@ -199,6 +206,8 @@ type Player struct {
 	// 不落库）：拜师 / 升级确认窗在途的职业、采集读条、钓鱼小游戏、挂着的生活工具
 	// 特效。只在事件循环上读写，不加锁。
 	life lifeSession
+	// taskGather 任务拾取的读条会话（taskgather.go；交互步的目标是 GatherBorn* 物件）。nil＝没有在途的。
+	taskGather *taskGatherSession
 	// panel 登录面板数值属性视图（combatcore.go playerPanel 懒建；公式与
 	// 脚本按属性名取值）。
 	panel map[string]float64

@@ -40,6 +40,10 @@ type hitPlan struct {
 	stagger []bool          // 各击的受击反应是否由服务端下发（产物 Stagger）
 	action  string          // 命中动作名（命中硬直 buff buf_<动作> 用）
 	hurt    int             // 分母击数（公式 HurtCount）
+
+	// noRecord＝这一击不发 m205 命中簇：召唤物的连锁斩（summon.go）后几斩——一次出招只发一次
+	// （官服 08：5 斩一条 m205，在首斩之后）。
+	noRecord bool
 }
 
 func (p hitPlan) valid() bool         { return len(p.times) > 0 }
@@ -244,9 +248,9 @@ func (s *Server) resolveSkillHit(pl *Player, def skilldata.Definition, cast skil
 // resolveSkillHit）。玩家出招与技能召唤物（summon.go）共用：origin＝范围技的索敌圆心（玩家是自己
 // 当前位，召唤物是它站的地方）；skillObj＝这一招的技能辅助对象；actor＝替 pl 出手的召唤物（nil＝
 // pl 亲自出手）：对外的帧里攻方写召唤物，结算与只发给本人的帧还是 pl 的；用的招不在 pl 的技能行
-// 里，首击不发 CurTargetCount。
+// 里，首击不发 CurTargetCount。返回这一击有没有落到人身上（被闪避的不算）。
 func (s *Server) landSkillHits(pl *Player, def skilldata.Definition, cast skillCast, plan hitPlan, index int,
-	skillObj uint64, origin [4]float64, actor *npcFighter) {
+	skillObj uint64, origin [4]float64, actor *npcFighter) bool {
 	st := &pl.combat
 	players := s.skillPlayerTargetsAt(pl, def, cast, origin)
 	targets := s.skillTargetsLimit(pl, def, cast, hitRoom(def, len(players)), origin)
@@ -274,10 +278,13 @@ func (s *Server) landSkillHits(pl *Player, def skilldata.Definition, cast skillC
 	control := s.controlAt(def.ID, castSkillLevel(pl, def.ID), at, pl)
 	var after []func()
 	var struck []*Player
+	touched := false // 有没有落到人身上（召唤物的连锁斩只在打到人时发 c71，summon.go）
 	for _, victim := range players {
-		if valid, _ := s.hitPlayer(pl, def, victim, plan.hurt, len(players)+len(targets), skillObj, stagger, control, at, sink, &after); valid {
+		valid, hit := s.hitPlayer(pl, def, victim, plan.hurt, len(players)+len(targets), skillObj, stagger, control, at, sink, &after)
+		if valid {
 			struck = append(struck, victim)
 		}
+		touched = touched || hit
 	}
 	type landing struct {
 		f      *npcFighter
@@ -290,6 +297,7 @@ func (s *Server) landSkillHits(pl *Player, def skilldata.Definition, cast skillC
 		sub.actor = actor
 		if landed, killed := s.hitNPC(pl, def, f, plan.hurt, len(players)+len(targets), skillObj, stagger, control, at, sub); landed {
 			hit = append(hit, landing{f: f, sink: sub, killed: killed})
+			touched = true
 		} else {
 			sink.absorb(sub) // 闪避等帧原位保留
 		}
@@ -312,7 +320,7 @@ func (s *Server) landSkillHits(pl *Player, def skilldata.Definition, cast skillC
 		for _, run := range after {
 			run()
 		}
-		return
+		return false
 	}
 	for _, item := range hit {
 		sink.absorb(item.sink)
@@ -322,18 +330,22 @@ func (s *Server) landSkillHits(pl *Player, def skilldata.Definition, cast skillC
 	if actor != nil && len(sink.subjects) == 0 {
 		sink.subject(actor)
 	}
-	values := []entergen.CustomValue{sink.actorObject(), entergen.CustomString(def.ID)}
-	for _, victim := range struck {
-		values = append(values, playerValue(victim))
-	}
 	var killed []*npcFighter
 	for _, item := range hit {
-		values = append(values, sink.npcValue(item.f))
 		if item.killed {
 			killed = append(killed, item.f)
 		}
 	}
-	sink.pubCustom(205, values...)
+	if !plan.noRecord {
+		values := []entergen.CustomValue{sink.actorObject(), entergen.CustomString(def.ID)}
+		for _, victim := range struck {
+			values = append(values, playerValue(victim))
+		}
+		for _, item := range hit {
+			values = append(values, sink.npcValue(item.f))
+		}
+		sink.pubCustom(205, values...)
+	}
 	sink.npcDeathAllProps(killed)
 	// 非致死目标的掉血帧（官服完整引导-女 #6227：m205 之后 [目标: HPRatio, HitHPRatio]）。
 	wounded := make([]*npcFighter, 0, len(hit))
@@ -378,6 +390,7 @@ func (s *Server) landSkillHits(pl *Player, def skilldata.Definition, cast skillC
 	for _, run := range after {
 		run()
 	}
+	return touched
 }
 
 // absorb 并入另一帧汇的帧与广播主体（保持次序）。

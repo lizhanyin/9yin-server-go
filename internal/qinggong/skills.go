@@ -58,6 +58,7 @@ type Skill struct {
 	QingGongType int32  // 轻功系统类型（大轻功 21、秘策 20；官服 ActiveQGSkillRec col1）
 	Quality      int32  // wuxuebaseinfo nQuality（官服 View46 行 Quality 列，byte；缺 0）
 	WuXing       int32  // wuxuebaseinfo nWuXing（官服 View46 行 WuXing 列；缺 0）
+	EndBuff      string // qgskillstatic EndBuff：心法生效时随动作挂的状态 buff（八步赶蝉 buf_qg_wd_001…）
 }
 
 // IsHighFlight 是大轻功本体（QingGongType 21——可激活、占 ActiveQGSkillRec 激活位的那一类）。
@@ -279,6 +280,7 @@ func LoadSkills(root string) (*SkillCatalog, error) {
 			QingGongType: int32(qType),
 			Quality:      quality[id],
 			WuXing:       wuXing[id],
+			EndBuff:      lastValue(staticFields, "EndBuff"),
 		}
 	}
 	if len(c.byID) == 0 {

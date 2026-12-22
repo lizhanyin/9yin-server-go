@@ -195,7 +195,7 @@ func (s *Server) syncPanelBuffs(pl *Player) {
 		}
 		out = append(out, rolestate.ActiveBuff{ConfigID: b.id, Level: b.level, StaticData: b.staticData,
 			Category: b.category, Caster: b.casterName, ExpireAt: unixMilli(b.expireAt), LifeTimeType: b.lifeTimeType,
-			Persistent: !b.offLineClear && !b.equip, LuaScript: b.lua, Slot: b.slot, ScriptRows: b.scriptRows, Stacks: b.stacks})
+			Persistent: !b.offLineClear && !b.equip && !b.hidden, LuaScript: b.lua, Slot: b.slot, ScriptRows: b.scriptRows, Stacks: b.stacks})
 	}
 	st.mu.Unlock()
 	pl.roleState.Buffs = out
@@ -215,7 +215,7 @@ func unixMilli(t time.Time) int64 {
 func (s *Server) buffAttachOwnFrames(pl *Player, buff *combatBuff) [][]byte {
 	st := &pl.combat
 	st.mu.Lock()
-	if buff.slot == 0 {
+	if buff.slot == 0 && !buff.hidden { // hidden＝只在服务端算属性，不占槽
 		buff.slot = allocBuffSlotLocked(st, pl, buff.id)
 	}
 	for i := range st.live.buffs {
@@ -439,6 +439,13 @@ func resetBuffCatalog() {
 	buffCatalogMu.Lock()
 	buffCatalogTried, buffCatalogCached = "", nil
 	buffCatalogMu.Unlock()
+}
+
+// loadedBuffCatalog 已装载的 buff 目录（不触发装载：帧层的取面里调）。
+func loadedBuffCatalog() *buffdata.Catalog {
+	buffCatalogMu.Lock()
+	defer buffCatalogMu.Unlock()
+	return buffCatalogCached
 }
 
 // registerBuffPacks 给面板登记「身上 buff 的两层属性包」取值面。catalog 为 nil＝

@@ -18,6 +18,7 @@ package bufftrigger
 import (
 	"fmt"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -248,4 +249,201 @@ func cnNum(s string) int {
 		cur = digits[r]
 	}
 	return n + cur
+}
+
+// ---- 状态名是别的招式的名字（2026-12-21）----
+//
+// 同名状态是按号找的（buf_<招式> 与数字尾缀的族）。号挂错的时候：本招的名字和描述都没提它，它的名字却是别的招式的
+// 名字（buf_CS_jh_myjf02 叫「魅影幢幢」，是 CS_jh_myjf07；敛影逃形的描述里没有它）。按名字归位：
+//
+//   - 本招（敛影逃形）的这一行关着写明（otherOwners，sameNameRow）；
+//   - 那一招（魅影幢幢）的族里没有它的补进来，照那一招的描述过闸（displacedStates，configRows）。补的几个说明
+//     要相同（同一个状态的几档），各不相同的（随机给一个的）不补。
+
+// skillLabel 招式的名字（文案表里 CS_xxx=名 的行，键小写）。变体（_sky / _hide / _npc）自己没有的用本招的。
+func (g *gen) skillLabel(skill string) string {
+	for _, id := range skillTextIDs(skill) {
+		if name := g.skillNames[id]; name != "" {
+			return name
+		}
+	}
+	return ""
+}
+
+// skillBase 招式号小写、去掉变体后缀（CS_jh_myjf07_hide → cs_jh_myjf07）。
+func skillBase(skill string) string {
+	ids := skillTextIDs(skill)
+	return ids[len(ids)-1]
+}
+
+// skillSet 同一套路：skillBase 从第一个数字起截掉（cs_jh_myjf07 → cs_jh_myjf）。同名的招式有几套的时候先认同一套的。
+func skillSet(skill string) string {
+	base := skillBase(skill)
+	if i := strings.IndexAny(base, "0123456789"); i >= 0 {
+		return base[:i]
+	}
+	return base
+}
+
+// bySkillNameIndex 招式名 → 招式号（变体并入本招，留原样的大小写；字典序；首次用时建）。
+func (g *gen) bySkillNameIndex() map[string][]string {
+	if g.bySkillName == nil {
+		g.bySkillName = map[string][]string{}
+		seen := map[string]bool{}
+		for id, name := range g.skillNames {
+			if base := skillBase(id); !seen[name+"|"+base] {
+				seen[name+"|"+base] = true
+				g.bySkillName[name] = append(g.bySkillName[name], id)
+			}
+		}
+		for name, ids := range g.bySkillName {
+			sort.Strings(ids)
+			g.bySkillName[name] = ids
+		}
+	}
+	return g.bySkillName
+}
+
+// genericStateNameRe 控制 / 负面的通名（减速、昏迷、持续伤害…）：同名的「招式」是占位的通用技能，状态叫这个不是哪一招给的。
+var genericStateNameRe = regexp.MustCompile(`减速|定身|封招|眩晕|昏迷|中毒|流血|撕裂|束缚|缴械|灼烧|烧伤|冰冻|麻痹|沉默|虚弱|破甲|碎甲|迟钝|迟缓|` +
+	`缠身|冰封|霜冻|致盲|失明|击退|击倒|击飞|伤害|无敌|霸体|护体|隐身|吸血|反弹`)
+
+// otherOwners 状态的名字是别的招式的名字、本招的名字和描述都没提它 → 那些招式（all：同一套的在前）与认得出的那一招
+// （owner：与本招同一套里唯一的，再是唯一的那一招；认不出 ""）。三种不动：名字是通名（genericStateNameRe）；本招的名字或
+// 描述里有它；那一招的族里有叫本招名字的状态（飘忽若神 / 小径轻荫的两个状态名字互换了——号是对的，效果对得上）。
+func (g *gen) otherOwners(skill, buffID, plain string) (owner string, all []string) {
+	name := g.names[buffID]
+	if name == "" || genericStateNameRe.MatchString(name) || strings.Contains(g.skillLabel(skill), name) || strings.Contains(plain, name) {
+		return "", nil
+	}
+	mine, label := skillBase(skill), g.skillLabel(skill)
+	swappedWith := map[string]bool{} // 叫本招名字的状态，号指的是哪一招
+	for _, member := range g.byName[label] {
+		if owner, ok := strings.CutPrefix(member, "buf_"); ok {
+			swappedWith[skillBase(owner)] = true
+		}
+	}
+	var same, other []string
+	for _, id := range g.bySkillNameIndex()[name] {
+		base := skillBase(id)
+		if base == mine {
+			continue
+		}
+		if swappedWith[base] {
+			return "", nil // 名字互换：那一招的状态叫的是本招的名字
+		}
+		if skillSet(base) == skillSet(skill) {
+			same = append(same, base)
+		} else {
+			other = append(other, base)
+		}
+	}
+	switch {
+	case len(same) == 1:
+		owner = same[0]
+	case len(same) == 0 && len(other) == 1:
+		owner = other[0]
+	}
+	return owner, append(append([]string{}, same...), other...)
+}
+
+// inFamily 状态在这一招按号找的族里（buf_<招式> 与数字尾缀的后续状态）；补进来的不在。
+func (g *gen) inFamily(skill, buffID string) bool {
+	for _, id := range g.sameNameIDs(skill) {
+		if id == buffID {
+			return true
+		}
+	}
+	return false
+}
+
+// sharedNumber 状态自己的说明里带单位的数（40% / 60点 / 2秒）招式描述里也有：描述写的就是它的效果——状态叫的是别的招式的
+// 名字也是本招给的（wx_jy 一族借的是别的套路的状态：摄魂荡魄的 buf_wx_jy_tmzh02 叫「猛虎跳槽」，效果「状态结束受到60点
+// 伤害」正是它描述里的「8秒后受到60点伤害」；追风断天的「减速40%」之于「降低移动速度40%」）。
+func sharedNumber(effect, plain string) bool {
+	plain = strings.ReplaceAll(plain, " ", "")
+	for _, n := range numberTokens.FindAllString(effect, -1) {
+		if strings.Contains(plain, strings.ReplaceAll(n, " ", "")) {
+			return true
+		}
+	}
+	return false
+}
+
+var numberTokens = regexp.MustCompile(`[0-9]+(?:\.[0-9]+)?\s*(?:[%％]|点|秒)`)
+
+// stateDescAll 状态各层自己的说明（去掉名字）并在一起：带单位的数逐层变（追风断天的减速 40% / 45%）。
+func (g *gen) stateDescAll(buffID string) string {
+	per := g.descs[buffID]
+	levels := make([]int, 0, len(per))
+	for level := range per {
+		levels = append(levels, level)
+	}
+	sort.Ints(levels)
+	var sb strings.Builder
+	for _, level := range levels {
+		sb.WriteString(strings.ReplaceAll(oneLine(skilldesc.Normalize(per[level])), stateName(g.names[buffID]), ""))
+		sb.WriteString("\n")
+	}
+	return sb.String()
+}
+
+// effectKey 状态自己的说明去掉名字（原样、去掉间隔号的都去）与数字：只剩个名字的（野球拳·壹——描述里就写了这三个字
+// 加个间隔号）算空。descKey 去不掉带间隔号的名字，这里不用它。
+func (g *gen) effectKey(buffID string) string {
+	text := oneLine(skilldesc.Normalize(firstDesc(g.descs[buffID])))
+	if name := g.names[buffID]; name != "" {
+		text = strings.NewReplacer(name, "", stateName(name), "").Replace(text)
+	}
+	return strings.Map(func(r rune) rune {
+		if r >= '0' && r <= '9' || r == '%' || r == '.' || r == ' ' || r == '％' {
+			return -1
+		}
+		return r
+	}, text)
+}
+
+// displacedStates 本招的名字命名的状态挂在了别的招式的号下（have＝本招的族里已有的不算）：号指的那一招的名字和
+// 描述都没提它的，是本招给的 → 补进本招的族。补的几个说明要相同（同一个状态的几档）；本招自己的根说明不同的只补
+// 第一个。说明是空的（只有个名字）不补。
+func (g *gen) displacedStates(skill string, have []string) []string {
+	label := g.skillLabel(skill)
+	if label == "" {
+		return nil
+	}
+	mine, root := skillBase(skill), "buf_"+skill
+	owned := map[string]bool{}
+	for _, id := range have {
+		owned[id] = true
+	}
+	var out []string
+	for _, id := range g.byName[label] {
+		owner, ok := strings.CutPrefix(id, "buf_")
+		if !ok || owned[id] || skillBase(owner) == mine {
+			continue
+		}
+		if g.skillLabel(owner) == "" { // 号上没有招式的名字（挂在族里后继号的 _01 下）：去掉数字尾缀再认
+			if m := numTailRe.FindStringSubmatch(owner); m != nil {
+				owner = m[1]
+			}
+		}
+		if g.skillLabel(owner) == "" {
+			continue
+		}
+		if owner, _ := g.otherOwners(owner, id, skilldesc.Normalize(g.skillText(owner, 1))); owner != "" && owner == mine {
+			out = append(out, id)
+		}
+	}
+	key := ""
+	for i, id := range out {
+		if k := g.effectKey(id); k == "" || i > 0 && k != key {
+			return nil // 说明是空的 / 各不相同：不是同一个状态的几档，是随机给一个的
+		} else {
+			key = k
+		}
+	}
+	if len(out) > 1 && owned[root] && g.effectKey(root) != key {
+		out = out[:1] // 本招自己的根是另一种状态：补的这几个里只有第一个当根
+	}
+	return out
 }

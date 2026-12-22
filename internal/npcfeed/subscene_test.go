@@ -47,6 +47,9 @@ func TestDedupeSubSceneRules(t *testing.T) {
 		{"SubSceneNo 带空白也算带号",
 			[]Placement{subRow(C, "ZHAO", "", "1"), subRow(C, "ZHAO", " 8000 ", "1")},
 			[]string{"ZHAO/-"}, 1},
+		{"全带号且值带空白：也只留第一行",
+			[]Placement{subRow(C, "G", " 8000 ", "2"), subRow(C, "G", " 8001 ", "2"), subRow(C, "G", "8002", "2")},
+			[]string{"G/8000"}, 2},
 		{"目录序不变（带号行排在无号行前面，各组仍按原先后）",
 			[]Placement{subRow(C, "B", "8000", "5"), subRow(C, "A", "", "4"), subRow(C, "B", "8001", "5")},
 			[]string{"B/8000", "A/-"}, 1},
@@ -107,12 +110,18 @@ func writeSubSceneRoot(t *testing.T) string {
   <Property File="commonnpc.xml" No="C1" id="DUP" x="3" y="0" z="3" ay="0"/>
   <Property File="commonnpc.xml" No="D1" id="MON" x="4" y="0" z="4" ay="0" SubSceneNo="8000"/>
   <Property File="commonnpc.xml" No="D1" id="MON" x="4" y="0" z="4" ay="0" SubSceneNo="8001"/>
+  <Property File="commonnpc.xml" No="D1" id="MON" x="4" y="0" z="4" ay="0"/>
+  <Property File="commonnpc.xml" No="E1" id="MON" x="5" y="0" z="5" ay="0" SubSceneNo="8000"/>
+  <Property File="commonnpc.xml" No="E1" id="MON" x="5" y="0" z="5" ay="0" SubSceneNo="   "/>
 </Object></Root>`)
 	return root
 }
 
 // TestSubSceneCatalogSynthetic 目录层面：副本行先并再联查再闸，对象号按并后的
-// 目录序续分；怪物族带号照旧整组不注册。
+// 目录序续分。MON 是战斗类（带号会被闸）：(4,4) 那组三行里不带号的排在最后，
+// 代表行必须取到它——取了带号的就被闸掉；(5,5) 那组第二行的 SubSceneNo 只含
+// 空白，去重与闸门（eligible）必须同口径把它当不带号——当成带号并掉，留下
+// 的 8000 行又会被闸，这个点的 MON 就没了。
 func TestSubSceneCatalogSynthetic(t *testing.T) {
 	root := writeSubSceneRoot(t)
 	t.Setenv("NINEYIN_DATA_ROOT", root)
@@ -128,12 +137,12 @@ func TestSubSceneCatalogSynthetic(t *testing.T) {
 	for _, s := range spawns {
 		got = append(got, s.ConfigID)
 	}
-	if want := "ZHAO ONLYSUB DUP DUP"; strings.Join(got, " ") != want {
+	if want := "ZHAO ONLYSUB DUP DUP MON MON"; strings.Join(got, " ") != want {
 		t.Fatalf("目录 = %q，应为 %q", strings.Join(got, " "), want)
 	}
-	// 摆放 9 行 → 并掉 4（ZHAO 8000 / 8001、ONLYSUB 8001、MON 8001）→ 计 5；联查 4、闸拦 1（MON）。
-	if stats.Placements != 5 || stats.SubSceneDups != 4 || stats.Resolved != 4 || stats.Skipped != 1 {
-		t.Fatalf("stats = %+v，应为 摆放 5 并掉 4 联查 4 闸拦 1", stats)
+	// 摆放 12 行 → 并掉 6（ZHAO 8000 / 8001、ONLYSUB 8001、MON 两组的带号行 8000 / 8001 / 8000）→ 计 6；联查 6、闸拦 0。
+	if stats.Placements != 6 || stats.SubSceneDups != 6 || stats.Resolved != 6 || stats.Skipped != 0 {
+		t.Fatalf("stats = %+v，应为 摆放 6 并掉 6 联查 6 闸拦 0", stats)
 	}
 	for i, s := range spawns {
 		if want := SceneObjectIDAt(9, 2+5*i); s.ObjectID != want {
@@ -146,16 +155,24 @@ func TestSubSceneCatalogSynthetic(t *testing.T) {
 	if o := spawns[1]; o.X != 2 {
 		t.Errorf("ONLYSUB 应是组内第一行（x=2），得 x=%v", o.X)
 	}
+	for i, x := range map[int]float32{4: 4, 5: 5} {
+		if m := spawns[i]; m.ConfigID != "MON" || m.Script != "AttackNpc" || m.X != x {
+			t.Errorf("条 %d 应是闸前并掉带号行后留下的 MON（x=%v），得 %s x=%v", i, x, m.ConfigID, m.X)
+		}
+	}
 }
 
 // TestSubSceneCatalogBornSingle 真实数据根（NINEYIN_DATA_ROOT 指部署 Res 或等价
-// 树才跑）：新手副本 born_single_01 的赵子亟·财宝（funnpcborn003033，摆了
-// 24 行：1 行无号＋8000–8023）与秘籍残本（GatherBorn003001，24 行全带号）目录里
-// 各只有 1 条——官服口径（初始账号登陆-完整引导-女.pcapng 到财宝点每种只建 1 个）。
+// 树才跑）：新手副本 born_single_01 的赵子亟·财宝（funnpcborn003033）与秘籍残本
+// （GatherBorn003001）各摆了 24 行、全带号 8000–8023，目录里各只有 1 条——官服
+// 口径（初始账号登陆-完整引导-女.pcapng 到财宝点每种只建 1 个）。
 func TestSubSceneCatalogBornSingle(t *testing.T) {
 	root := os.Getenv("NINEYIN_DATA_ROOT")
 	if root == "" {
-		t.Skip("要 NINEYIN_DATA_ROOT 指向带 share/creator/npc_creator/born_single_01 的数据根")
+		t.Skip("要 NINEYIN_DATA_ROOT 指向带 born_single_01 摆放的数据根")
+	}
+	if CanonicalSceneDir(root, "born_single_01") == "" {
+		t.Skipf("数据根 %s 里没有 born_single_01 的摆放目录", root)
 	}
 	ResetStore()
 	t.Cleanup(ResetStore)
@@ -178,7 +195,7 @@ func TestSubSceneCatalogBornSingle(t *testing.T) {
 	if count["GatherBorn003001"] > 1 {
 		t.Errorf("GatherBorn003001 目录里 %d 条，应 ≤1", count["GatherBorn003001"])
 	}
-	// 003033 并掉 23、秘籍残本并掉 23（组内全带号留第一行）。
+	// 003033 并掉 23、秘籍残本并掉 23（两组都是 24 行全带号、各留第一行）。
 	if stats.SubSceneDups < 46 {
 		t.Errorf("并掉的副本行 %d，应 ≥46（003033 的 23 + GatherBorn003001 的 23）", stats.SubSceneDups)
 	}

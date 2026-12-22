@@ -828,6 +828,11 @@ func TestSideKeywords(t *testing.T) {
 	if r := g.sameNameRow("CS_t_dr1", 1, pick, "buf_CS_t_dr1", dr1, false); r.why != whySameAllyRadius {
 		t.Fatalf("伤害技写着「提高己方伤害」、没写多少米 → 不挂给选中的那个人，关着: %+v", r)
 	}
+	// 伤害技点人（单体、要选目标）也不按 aimed 挂。
+	solo := skilldata.Definition{IsDamage: 1, TargetShape: skilldata.Shape{Kind: 1, Para2: 3}}
+	if r := g.sameNameRow("CS_t_dr1", 1, solo, "buf_CS_t_dr1", dr1, false); r.target == "aimed" {
+		t.Fatalf("伤害技点人（单体）也不按 aimed 挂: %+v", r)
+	}
 	// 没点名的行：条件只看写给己方的那几句——别的句子里的「未招架的敌人」不是这一行的条件。
 	dr2 := add("buf_CS_t_dr2", "腾龙", false, "受到的伤害降低20%")
 	text("cs_t_dr2", "跃马舞枪，对周围5米范围内敌人造成伤害包，招式第1击撞退并击晕未招架的敌人。\n出招时，自身激发出龙啸效果，可使自身及周围5米最多5名队友受到的伤害降低20%，持续5秒。")

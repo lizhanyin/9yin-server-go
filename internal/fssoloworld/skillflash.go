@@ -413,6 +413,23 @@ func (s *Server) channelVictim(pl *Player, state *channelState, index int) chann
 		}
 	}
 	origin := pl.roleState.Position
+	pool := s.targetsInRange(pl, state.def, origin)
+	if len(pool) == 0 {
+		return channelTarget{}
+	}
+	return pool[channelPick(len(pool))]
+}
+
+// targetsInRange origin 周围 def.CastRange 内可打的目标：可打的 NPC（先按位置筛、命中才建战斗体，
+// monster.go）＋可攻击的玩家（范围技的索敌按「射程为半径的圆、不限人数」跑一遍）。闪击通道与魅影
+// 分身的连锁斩（summon.go）换靶共用；挑哪一个由调用方做。
+func (s *Server) targetsInRange(pl *Player, def skilldata.Definition, origin [4]float64) []channelTarget {
+	pl.npcMu.Lock()
+	scene := pl.npcScene
+	pl.npcMu.Unlock()
+	if scene == "" {
+		return nil
+	}
 	var pool []channelTarget
 	catalog := s.sceneNPCCatalog(scene) // 先按位置筛、命中才建战斗体（monster.go）
 	for _, spawn := range s.skillTargetSpawns(pl, scene) {
@@ -420,21 +437,18 @@ func (s *Server) channelVictim(pl *Player, state *channelState, index int) chann
 			continue
 		}
 		pos, dead := catalog.targetPos(spawn)
-		if dead || math.Hypot(pos[0]-origin[0], pos[2]-origin[2]) > state.def.CastRange {
+		if dead || math.Hypot(pos[0]-origin[0], pos[2]-origin[2]) > def.CastRange {
 			continue
 		}
 		pool = append(pool, channelTarget{npc: s.fighterFor(scene, spawn)})
 	}
 	// 玩家候选：范围技的索敌按「射程为半径的圆、不限人数」跑一遍。
-	area := state.def
-	area.HitShape, area.HitCount = skilldata.Shape{Kind: 1, Para2: state.def.CastRange}, 0
-	for _, other := range s.skillPlayerTargets(pl, area, skillCast{}) {
+	area := def
+	area.HitShape, area.HitCount = skilldata.Shape{Kind: 1, Para2: def.CastRange}, 0
+	for _, other := range s.skillPlayerTargetsAt(pl, area, skillCast{}, origin) {
 		pool = append(pool, channelTarget{pl: other})
 	}
-	if len(pool) == 0 {
-		return channelTarget{}
-	}
-	return pool[channelPick(len(pool))]
+	return pool
 }
 
 // channelTick 第 index 拍（0 基；index == spec.waves 是收尾拍）。通道已被收束、

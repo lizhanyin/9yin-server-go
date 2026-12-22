@@ -1258,9 +1258,11 @@ func mpFrame(ident wireIdent, mp int) [][]byte {
 	return b.frames
 }
 
-// sendFrames 依序下行一批帧。
+// sendFrames 依序下行一批帧（nil 帧跳过：hidden buff 的挂 / 摘没有 m169）。
 func (s *Server) sendFrames(pl *Player, frames [][]byte) {
 	for _, frame := range frames {
-		s.sendToClient(pl, frame)
+		if frame != nil {
+			s.sendToClient(pl, frame)
+		}
 	}
 }

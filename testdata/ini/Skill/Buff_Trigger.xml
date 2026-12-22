@@ -3408,7 +3408,7 @@
 	<Property ID="buf_cclone_tz04_003" Level="3" Event="cast" Enabled="0" Why="带条件：使用怒气招" CDMS="40000" Source="desc" Word="" Clause="使用怒气招式时，清空自身剩余所有怒气，并回复周围20米所有友方单位100点怒气，回气时间40秒"/>
 	<Property ID="buf_cclone_tz05_001" Event="hit" Enabled="0" Chance="0" Why="「腐骨」重名，对不上是哪个状态" Target="victim" Source="desc" Word="腐骨" Clause="攻击时一定概率给目标施加“腐骨”"/>
 	<Property ID="buf_cclone_tz05_002" Event="cast" Enabled="0" Chance="0" Why="带条件：使用虚招招" Target="attacker" Add="buf_cclone_tz05_002a" CDMS="20000" Source="desc" Word="爆脉" Clause="使用虚招招式时，一定概率使周围20米范围内友方目标获得“爆脉”（回气时间20秒）"/>
-	<Property ID="buf_cclone_tz05_003" Event="hit" Enabled="0" Chance="0" Why="几率档配置表里没有这一档（极低概率）" Target="victim" CDMS="60000" Source="desc" Word="" Clause="攻击时极低概率对目标释放“裂心”（回气时间60秒）"/>
+	<Property ID="buf_cclone_tz05_003" Event="hit" Enabled="0" Chance="0" Why="挂哪个状态定不了" Target="victim" CDMS="60000" Source="desc" Word="" Clause="攻击时极低概率对目标释放“裂心”（回气时间60秒）"/>
 	<Property ID="buf_cclone_tz05_003a" Level="1" Event="*" Enabled="0" Source="desc"/>
 	<Property ID="buf_cclone_tz05_003a" Level="1" Event="behit" Enabled="0" Why="要在一段时间里生效（先挂状态）" CDMS="60000" Source="desc" Word="" Clause="受到攻击时，额外附加50%伤害，持续10秒，回气时间60秒。(唯一效果)"/>
 	<Property ID="buf_cclone_tz05_003a" Level="2" Event="*" Enabled="0" Source="desc"/>
@@ -11528,7 +11528,7 @@
 	<Property ID="CS_gb_lhz08" Event="hit" Enabled="0" Why="招式的同名状态：带条件：若/如果（如果自身已习得招式借花献佛）" Add="buf_CS_gb_lhz08" Source="config-name" Word="易伤" Clause="虚空盘吸周边敌人近身，对其造成伤害包，自身暂时提升20%莲花套路威力； 如果自身已习得招式借花献佛，则会额外获得一口“莲花真气”。"/>
 	<Property ID="CS_gb_lsbf03" Event="hit" Enabled="0" Why="招式的同名状态：带条件：背后（身后）" Target="victim" Add="buf_CS_gb_lsbf03" Source="config-name" Word="灵蛇奇毒" Clause="身形虚晃，腾挪闪移至目标身后对目标及其周围5米范围内敌人造成伤害包，丐帮宗门弟子命中未招架敌人时将打断其技能并击飞同时注入“灵蛇奇毒”"/>
 	<Property ID="CS_gb_lsbf03" Event="hit" Enabled="0" Why="招式的同名状态：后续状态与根同名同性质、或与别的成员描述相同——同一个状态的分档 / 分段，不是另一种效果" Target="victim" Add="buf_CS_gb_lsbf03_01" Source="config-name" Word="灵蛇奇毒" Clause=""/>
-	<Property ID="CS_gb_lsbf07" Event="hit" Enabled="0" Why="招式的同名状态：描述写了几率没给数值（极低概率——几率档配置表里没有这一档）" Target="victim" Add="buf_CS_gb_lsbf07" Source="config-name" Word="灵蛇剧毒" Clause="灵蛇秘法，抛洒蛇毒并以内力催化，向周围敌人注入“灵蛇奇毒”并在5秒内禁轻功，亦可直接击落空中未招架目标。丐帮弟子使用时可压制倒地敌人。 “灵蛇奇毒”：减速并持续造成伤害，同时每次进攻造成伤害均有极低概率封招3秒（封招触发后进入调息15秒），蛇毒层数会缓慢衰减。"/>
+	<Property ID="CS_gb_lsbf07" Event="hit" Enabled="0" Why="招式的同名状态：带条件：目标姿态（倒地敌人）" Target="victim" Add="buf_CS_gb_lsbf07" Source="config-name" Word="灵蛇剧毒" Clause="灵蛇秘法，抛洒蛇毒并以内力催化，向周围敌人注入“灵蛇奇毒”并在5秒内禁轻功，亦可直接击落空中未招架目标。丐帮弟子使用时可压制倒地敌人。 “灵蛇奇毒”：减速并持续造成伤害，同时每次进攻造成伤害均有极低概率封招3秒（封招触发后进入调息15秒），蛇毒层数会缓慢衰减。"/>
 	<Property ID="CS_gb_shx01" Event="hit" Enabled="1" Target="victim" Add="buf_CS_gb_shx01" Source="config-name" Word="横扫千山" Clause="横扫千山如卷席，独行万里似乘风。对身前5米范围内的敌人造成伤害包"/>
 	<Property ID="CS_gb_shx06" Event="hit" Enabled="0" Why="招式的同名状态：不用开——落在自己身上那一拍由引擎挂同名 buff（selfland.go，官服帧序），触发表不出出招行" Add="buf_CS_gb_shx06" Source="config-name" Word="气振" Clause=""/>
 	<Property ID="CS_gb_shx07" Event="hit" Enabled="0" Why="招式的同名状态：带条件：若/如果（若目标仍处于第一击所造成的击晕效果时）" Add="buf_CS_gb_shx07" Source="config-name" Word="山河同尘" Clause="万里山河归一瞬，千秋功业付长空。对目标及其周围5米敌人造成伤害包，招式5秒内可出手二次。 首次出手时将击晕未招架目标。 第二次出手时，不再造成击晕效果，若目标仍处于第一击所造成的击晕效果时，则自身瞬闪至敌方身前 招式释放时可直接使用【醉卧长街】，两招之间无需调息。"/>
@@ -11658,8 +11658,10 @@
 	<Property ID="CS_jh_cyjf01" Event="hit" Enabled="1" Cond="unparried" Target="victim" Add="buf_CS_jh_cyjf01" Source="config-name" Word="炎火剑气" Clause="若敌人未能及时招架，必会侵染“炎火剑气”"/>
 	<Property ID="CS_jh_cyjf01" Event="hit" Enabled="0" Why="招式的同名状态：族里的后续状态，描述里没点名、也没写它的效果——是哪一招、哪一拍挂的说不准" Target="victim" Add="buf_CS_jh_cyjf01_01" Source="config-name" Word="痛苦悲鸣" Clause=""/>
 	<Property ID="CS_jh_cyjf01" Event="hit" Enabled="0" Why="招式的同名状态：族里的后续状态，描述里没点名、也没写它的效果——是哪一招、哪一拍挂的说不准" Target="victim" Add="buf_CS_jh_cyjf01_02" Source="config-name" Word="离合剑气" Clause=""/>
+	<Property ID="CS_jh_cyjf02" Event="hit" Enabled="0" Why="招式的同名状态：带条件：对手动作才触发（目标在一段时间内使用轻功会受到伤害且在其后）" Target="victim" Add="buf_CS_jh_cyjf01_02" Source="config-name" Word="离合剑气" Clause="剑合神离，挥剑伤敌造成伤害包； 若敌人妄图招架，则剑神合一，引发其体内“炎火剑气”，破防成功则使目标在一段时间内使用轻功会受到伤害且在其后3秒内无法使用轻功。 韩似锦常用此招破除敌人的招架。"/>
 	<Property ID="CS_jh_cyjf04" Event="hit" Enabled="1" Cond="unparried" Target="victim" Add="buf_CS_jh_cyjf04" Source="config-name" Word="身形受阻" Clause="残阳沁血，剑走偏锋，剑气横扫对前方敌人造成伤害包； 若敌人未能及时招架，则使其一段时间内使用轻功会受到伤害且在其后3秒内无法使用轻功。 此招乃周厉风的绝技之一。"/>
 	<Property ID="CS_jh_cyjf05" Event="hit" Enabled="1" Target="victim" Add="buf_CS_jh_cyjf05" Source="config-name" Word="" Clause="擎剑啸天，真气激荡，对周边敌人造成伤害包，使敌人无法使用招式； 同时引发敌人体内的“炎火剑气”。 乃是赵子亟的狂怒之招。"/>
+	<Property ID="CS_jh_cyjf05" Event="hit" Enabled="0" Why="招式的同名状态：名字是本招的名字、却挂在别的招式号下——描述没点名、也没写它的效果，是哪一拍挂的说不准" Target="victim" Add="buf_CS_jh_cyjf01_01" Source="config-name" Word="痛苦悲鸣" Clause=""/>
 	<Property ID="CS_jh_cyjf06" Event="hit" Enabled="0" Why="招式的同名状态：族里的后续状态，描述里没点名、也没写它的效果——是哪一招、哪一拍挂的说不准" Target="victim" Add="buf_CS_jh_cyjf06_01" Source="config-name" Word="赤龙神弹" Clause=""/>
 	<Property ID="CS_jh_dgjj01" Event="hit" Enabled="1" Target="victim" Add="buf_CS_jh_dgjj01" Source="config-name" Word="无我无相" Clause="-万变无变，无招无剑- 地面施展时，亟急破攻，凌空施展时，空灵飘逸，对目标造成伤害包； 同时使目标进入“破绽”状态：妄图施招必遭反噬伤害，且刷新状态时间，状态持续3秒。 招式狂放不羁：自身被锁定或被添加硬直时，依然可以出招。"/>
 	<Property ID="CS_jh_dgjj01_sky" Event="cast" Enabled="1" Add="buf_CS_jh_dgjj01_sky" Source="config-name" Word="无我无相" Clause="-万变无变，无招无剑- 地面施展时，亟急破攻，凌空施展时，空灵飘逸，对目标造成伤害包； 同时使目标进入“破绽”状态：妄图施招必遭反噬伤害，且刷新状态时间，状态持续3秒。 招式狂放不羁：自身被锁定或被添加硬直时，依然可以出招。"/>
@@ -11724,7 +11726,8 @@
 	<Property ID="CS_jh_fmzf04" Event="hit" Enabled="0" Why="招式的同名状态：族里的后续状态，描述里没点名、也没写它的效果——是哪一招、哪一拍挂的说不准" Target="victim" Add="buf_CS_jh_fmzf04_02" Source="config-name" Word="摔伤" Clause=""/>
 	<Property ID="CS_jh_fmzf06" Event="hit" Enabled="0" Why="招式的同名状态：带条件：招架" Target="victim" Add="buf_CS_jh_fmzf06" Source="config-name" Word="怒魔碎甲" Clause="无常之式，暴怒一击对目标造成伤害包。击破敌人招架时，可使其气息紊乱：一段时间内无法招架、移动迟缓、无法施展轻功。"/>
 	<Property ID="CS_jh_fmzf07" Event="hit" Enabled="0" Why="招式的同名状态：不用开——落在自己身上那一拍由引擎挂同名 buff（selfland.go，官服帧序），触发表不出出招行" Add="buf_CS_jh_fmzf07" Source="config-name" Word="魔尊灭世" Clause=""/>
-	<Property ID="CS_jh_ftbz03" Event="hit" Enabled="0" Cond="broke" Why="招式的同名状态：带条件：招架 / 暴击写的是对目标的效果，自身这一份带不带这个条件没写" Add="buf_CS_jh_ftbz03" Source="config-name" Word="参横易晓" Clause="绰绰下云烟，微收皓腕鲜。对前方目标造成伤害包 ，破防成功则直接将其击退"/>
+	<Property ID="CS_jh_ftbz02" Event="cast" Enabled="1" Add="buf_CS_jh_ftbz03" Source="config-name" Word="参横易晓" Clause="参星已落，夜久将晓。对周围敌人造成伤害包，同时使自身下一招【封天掌】招式伤害提高30%。 出招时为黄霸体状态"/>
+	<Property ID="CS_jh_ftbz03" Event="hit" Enabled="0" Why="招式的同名状态：状态名是别的招式的名字（参横易晓＝cs_jh_ftbz02），本招的名字和描述都没提它——是那一招给的，本招不挂" Add="buf_CS_jh_ftbz03" Source="config-name" Word="参横易晓" Clause="绰绰下云烟，微收皓腕鲜。对前方目标造成伤害包 ，破防成功则直接将其击退"/>
 	<Property ID="CS_jh_fxjf01" Event="hit" Enabled="1" Cond="tdown" Add="buf_CS_jh_fxjf01" Source="config-name" Word="独行之境" Clause="若击中倒地目标则使自己进入独行之境"/>
 	<Property ID="CS_jh_gclhz01" Event="hit" Enabled="1" Target="victim" Add="buf_CS_jh_gclhz01" Source="config-name" Word="春心" Clause="并给其添加“春心”"/>
 	<Property ID="CS_jh_gclhz01" Event="hit" Enabled="0" Why="招式的同名状态：族里的后续状态，描述里没点名、也没写它的效果——是哪一招、哪一拍挂的说不准" Target="victim" Add="buf_CS_jh_gclhz01_1" Source="config-name" Word="减速" Clause=""/>
@@ -11792,6 +11795,7 @@
 	<Property ID="CS_jh_jhdf04" Event="hit" Enabled="1" Target="victim" Add="buf_CS_jh_jhdf04_01" Source="config-name" Word="毒爆" Clause="毒爆连环，摧心夺魄，冲击目标并对其造成伤害包，给目标添加“毒源”并加深“毒爆”；“毒源”效果：持续受到伤害，同时能将“毒爆”"/>
 	<Property ID="CS_jh_jhdf05" Event="hit" Enabled="1" Cond="broke" Target="victim" Add="buf_CS_jh_jhdf05" Source="config-name" Word="追击" Clause="破防成功给目标添加“追击”"/>
 	<Property ID="CS_jh_jhdf08" Event="hit" Enabled="0" Why="招式的同名状态：带条件：消耗/需要（消耗“）" Target="victim" Add="buf_CS_jh_jhdf08" Source="config-name" Word="刀刃风暴" Clause="刀刃变幻，急速回旋，对范围内目标造成伤害包； 刀在身上旋转，对周围目标每秒造成当前气血2%的伤害（仅对玩家有效），并使其减速50%、无法使用轻功。 马吉尔常以此招折磨犯人取乐。 处于心魔，挖宝，禁地玩法时，【刀刃风暴】持续效果对周围敌方造成基于内息加成的柔伤害。 自身【刀刃风暴】效果可获得额外效果： 招式释放时若处于“…"/>
+	<Property ID="CS_jh_jhsyd02" Event="hit" Enabled="1" Cond="unparried" Target="victim" Add="buf_CS_jh_jhsyd04_01" Source="config-name" Word="听竹问心" Clause="竹影拂刃，情寄寒潭。气劲挥斩对目标造成伤害包。招式命中未招架的敌人可使其内功防御降低15%，持续7秒"/>
 	<Property ID="CS_jh_jhsyd04" Event="hit" Enabled="0" Why="招式的同名状态：带条件：招架" Target="victim" Add="buf_CS_jh_jhsyd04" Source="config-name" Word="空潭印月" Clause="月移影动，镜里拈花。千钧重斩对前方敌人造成伤害包； 击破目标招架时，劲道冲击使目标四肢麻痹：不可招架时间延长，且短暂定身。同时将“浮香”暗劲增至满层"/>
 	<Property ID="CS_jh_jhsyd04" Event="hit" Enabled="0" Why="招式的同名状态：族里的后续状态，描述里没点名、也没写它的效果——是哪一招、哪一拍挂的说不准" Target="victim" Add="buf_CS_jh_jhsyd04_01" Source="config-name" Word="听竹问心" Clause=""/>
 	<Property ID="CS_jh_jhsyd06" Event="hit" Enabled="0" Why="招式的同名状态：带条件：时序（最后一击）" Target="victim" Add="buf_CS_jh_jhsyd06" Source="config-name" Word="游丝千转" Clause="千回百折，丝牵因果。幽冥气劲侵嗜目标造成伤害包； 使目标身体摇摇欲坠：发动攻击或使用轻功都有很大几率跌倒，在空中则会直接坠落。且招式最后一击会添加5层“浮香”暗劲"/>
@@ -11893,45 +11897,9 @@
 	<Property ID="CS_jh_mqc08" Event="hit" Enabled="0" Why="招式的同名状态：带条件：若/如果（若敌方身受‘情绕’所扰）" Target="victim" Add="buf_CS_jh_mqc08" Source="config-name" Word="折江山" Clause="盈盈握，迷魅楚腰断江山。旋身对周围敌人造成伤害包并封招2秒。若敌方身受‘情绕’所扰，则额外眩晕2秒。"/>
 	<Property ID="CS_jh_mqc08" Event="hit" Enabled="0" Why="招式的同名状态：族里的后续状态，描述里没点名、也没写它的效果——是哪一招、哪一拍挂的说不准" Target="victim" Add="buf_CS_jh_mqc08_1" Source="config-name" Word="折江山·封招" Clause=""/>
 	<Property ID="CS_jh_myjf01" Event="hit" Enabled="1" Target="victim" Add="buf_CS_jh_myjf01_02" Source="config-name" Word="疏影" Clause="魅影原地疾舞，对周围敌人造成伤害，每次命中敌人都会添加一层“疏影”"/>
-	<Property ID="CS_jh_myjf02" Level="1" Event="*" Enabled="0" Source="desc"/>
-	<Property ID="CS_jh_myjf02" Level="1" Event="hit" Enabled="1" Add="buf_CS_jh_myjf02" Source="config-name" Word="魅影幢幢" Clause="动枝生乱影：横剑压敌，对其造成伤害包； 惊飞四散哀：施招完毕收身跳闪，并在目标身边幻化出『魅影』。 魅影短暂潜伏后，挥剑击飞周围5米范围内敌人，并造成伤害（击飞无视招架）。 （魅影伤害随招式功力增加而提升） （此招式可利用轻功快速接近对手）"/>
-	<Property ID="CS_jh_myjf02" Level="2" Event="*" Enabled="0" Source="desc"/>
-	<Property ID="CS_jh_myjf02" Level="2" Event="hit" Enabled="1" Add="buf_CS_jh_myjf02" Source="config-name" Word="魅影幢幢" Clause="动枝生乱影：横剑压敌，对其造成伤害包； 惊飞四散哀：施招完毕收身跳闪，并在目标身边幻化出『魅影』。 魅影短暂潜伏后，挥剑击飞周围5米范围内敌人，并造成伤害（击飞无视招架）。 （魅影伤害随招式功力增加而提升） （此招式可利用轻功快速接近对手）"/>
-	<Property ID="CS_jh_myjf02" Level="3" Event="*" Enabled="0" Source="desc"/>
-	<Property ID="CS_jh_myjf02" Level="3" Event="hit" Enabled="1" Add="buf_CS_jh_myjf02" Source="config-name" Word="魅影幢幢" Clause="动枝生乱影：横剑压敌，对其造成伤害包； 惊飞四散哀：施招完毕收身跳闪，并在目标身边幻化出『魅影』。 魅影短暂潜伏后，挥剑击飞周围5米范围内敌人，并造成伤害（击飞无视招架）。 （魅影伤害随招式功力增加而提升） （此招式可利用轻功快速接近对手）"/>
-	<Property ID="CS_jh_myjf02" Level="4" Event="*" Enabled="0" Source="desc"/>
-	<Property ID="CS_jh_myjf02" Level="4" Event="hit" Enabled="1" Add="buf_CS_jh_myjf02" Source="config-name" Word="魅影幢幢" Clause="动枝生乱影：横剑压敌，对其造成伤害包； 惊飞四散哀：施招完毕收身跳闪，并在目标身边幻化出『魅影』。 魅影短暂潜伏后，挥剑击飞周围5米范围内敌人，并造成伤害（击飞无视招架）。 （魅影伤害随招式功力增加而提升） （此招式可利用轻功快速接近对手）"/>
-	<Property ID="CS_jh_myjf02" Level="5" Event="*" Enabled="0" Source="desc"/>
-	<Property ID="CS_jh_myjf02" Level="5" Event="hit" Enabled="1" Add="buf_CS_jh_myjf02" Source="config-name" Word="魅影幢幢" Clause="动枝生乱影：横剑压敌，对其造成伤害包； 惊飞四散哀：施招完毕收身跳闪，并在目标身边幻化出『魅影』。 魅影短暂潜伏后，挥剑击飞周围5米范围内敌人，并造成伤害（击飞无视招架）。 （魅影伤害随招式功力增加而提升） （此招式可利用轻功快速接近对手）"/>
-	<Property ID="CS_jh_myjf02" Level="6" Event="*" Enabled="0" Source="desc"/>
-	<Property ID="CS_jh_myjf02" Level="6" Event="hit" Enabled="1" Add="buf_CS_jh_myjf02" Source="config-name" Word="魅影幢幢" Clause="动枝生乱影：横剑压敌，对其造成伤害包； 惊飞四散哀：施招完毕收身跳闪，并在目标身边幻化出『魅影』。 魅影短暂潜伏后，挥剑击飞周围5米范围内敌人，并造成伤害（击飞无视招架）。 （魅影伤害随招式功力增加而提升） （此招式可利用轻功快速接近对手）"/>
-	<Property ID="CS_jh_myjf02" Level="7" Event="*" Enabled="0" Source="desc"/>
-	<Property ID="CS_jh_myjf02" Level="7" Event="hit" Enabled="1" Add="buf_CS_jh_myjf02" Source="config-name" Word="魅影幢幢" Clause="动枝生乱影：横剑压敌，对其造成伤害包； 惊飞四散哀：施招完毕收身跳闪，并在目标身边幻化出『魅影』。 魅影短暂潜伏后，挥剑击飞周围5米范围内敌人，并造成伤害（击飞无视招架）。 （魅影伤害随招式功力增加而提升） （此招式可利用轻功快速接近对手）"/>
-	<Property ID="CS_jh_myjf02" Level="8" Event="*" Enabled="0" Source="desc"/>
-	<Property ID="CS_jh_myjf02" Level="8" Event="hit" Enabled="1" Add="buf_CS_jh_myjf02" Source="config-name" Word="魅影幢幢" Clause="动枝生乱影：横剑压敌，对其造成伤害包； 惊飞四散哀：施招完毕收身跳闪，并在目标身边幻化出『魅影』。 魅影短暂潜伏后，挥剑击飞周围5米范围内敌人，并造成伤害（击飞无视招架）。 （魅影伤害随招式功力增加而提升） （此招式可利用轻功快速接近对手）"/>
-	<Property ID="CS_jh_myjf02" Level="9" Event="*" Enabled="0" Source="desc"/>
-	<Property ID="CS_jh_myjf02" Level="9" Event="hit" Enabled="1" Add="buf_CS_jh_myjf02" Source="config-name" Word="魅影幢幢" Clause="动枝生乱影：横剑压敌，对其造成伤害包； 惊飞四散哀：施招完毕收身跳闪，并在目标身边幻化出『魅影』。 魅影短暂潜伏后，挥剑击飞周围5米范围内敌人，并造成伤害（击飞无视招架）。 （魅影伤害随招式功力增加而提升） （此招式可利用轻功快速接近对手）"/>
-	<Property ID="CS_jh_myjf02" Level="10" Event="*" Enabled="0" Source="desc"/>
-	<Property ID="CS_jh_myjf02" Level="10" Event="hit" Enabled="1" Add="buf_CS_jh_myjf02" Source="config-name" Word="魅影幢幢" Clause="动枝生乱影：横剑压敌，对其造成伤害包； 惊飞四散哀：施招完毕收身跳闪，并在目标身边幻化出『魅影』。 魅影短暂潜伏后，挥剑击飞周围5米范围内敌人，并造成伤害（击飞无视招架）。 （魅影伤害随招式功力增加而提升） （此招式可利用轻功快速接近对手）"/>
-	<Property ID="CS_jh_myjf02" Level="11" Event="*" Enabled="0" Source="desc"/>
-	<Property ID="CS_jh_myjf02" Level="11" Event="hit" Enabled="1" Add="buf_CS_jh_myjf02" Source="config-name" Word="魅影幢幢" Clause="动枝生乱影：横剑压敌，对其造成伤害包； 惊飞四散哀：施招完毕收身跳闪，并在目标身边幻化出『魅影』。 魅影短暂潜伏后，挥剑击飞周围5米范围内敌人，并造成伤害（击飞无视招架）。 （魅影伤害随招式功力增加而提升） （此招式可利用轻功快速接近对手）"/>
-	<Property ID="CS_jh_myjf02" Level="12" Event="*" Enabled="0" Source="desc"/>
-	<Property ID="CS_jh_myjf02" Level="12" Event="hit" Enabled="0" Why="招式的同名状态：带条件：若/如果（若【魅影剑法】所有招式均修炼至最高功力）" Add="buf_CS_jh_myjf02" Source="config-name" Word="魅影幢幢" Clause="动枝生乱影：横剑压敌，对其造成伤害包； 惊飞四散哀：施招完毕收身跳闪，并在目标身边幻化出『魅影』。 魅影短暂潜伏后，挥剑击飞周围5米范围内敌人，并造成伤害（击飞无视招架）。 （魅影伤害随招式功力增加而提升） 若【魅影剑法】所有招式均修炼至最高功力，则命中目标后，将移除目标的一个持续时间少于60秒的【加强招式类】增益（不…"/>
-	<Property ID="CS_jh_myjf02" Level="13" Event="*" Enabled="0" Source="desc"/>
-	<Property ID="CS_jh_myjf02" Level="13" Event="hit" Enabled="1" Add="buf_CS_jh_myjf02" Source="config-name" Word="魅影幢幢" Clause="动枝生乱影：横剑压敌，对其造成伤害包； 惊飞四散哀：施招完毕收身跳闪，并在目标身边幻化出『魅影』。 魅影短暂潜伏后，挥剑击飞周围5米范围内敌人，并造成伤害（击飞无视招架）。 （魅影伤害随招式功力增加而提升） （此招式可利用轻功快速接近对手）"/>
-	<Property ID="CS_jh_myjf02" Level="14" Event="*" Enabled="0" Source="desc"/>
-	<Property ID="CS_jh_myjf02" Level="14" Event="hit" Enabled="1" Add="buf_CS_jh_myjf02" Source="config-name" Word="魅影幢幢" Clause="动枝生乱影：横剑压敌，对其造成伤害包； 惊飞四散哀：施招完毕收身跳闪，并在目标身边幻化出『魅影』。 魅影短暂潜伏后，挥剑击飞周围5米范围内敌人，并造成伤害（击飞无视招架）。 （魅影伤害随招式功力增加而提升） （此招式可利用轻功快速接近对手）"/>
-	<Property ID="CS_jh_myjf02" Level="15" Event="*" Enabled="0" Source="desc"/>
-	<Property ID="CS_jh_myjf02" Level="15" Event="hit" Enabled="1" Add="buf_CS_jh_myjf02" Source="config-name" Word="魅影幢幢" Clause="动枝生乱影：横剑压敌，对其造成伤害包； 惊飞四散哀：施招完毕收身跳闪，并在目标身边幻化出『魅影』。 魅影短暂潜伏后，挥剑击飞周围5米范围内敌人，并造成伤害（击飞无视招架）。 （魅影伤害随招式功力增加而提升） （此招式可利用轻功快速接近对手）"/>
-	<Property ID="CS_jh_myjf02" Level="16" Event="*" Enabled="0" Source="desc"/>
-	<Property ID="CS_jh_myjf02" Level="16" Event="hit" Enabled="1" Add="buf_CS_jh_myjf02" Source="config-name" Word="魅影幢幢" Clause="动枝生乱影：横剑压敌，对其造成伤害包； 惊飞四散哀：施招完毕收身跳闪，并在目标身边幻化出『魅影』。 魅影短暂潜伏后，挥剑击飞周围5米范围内敌人，并造成伤害（击飞无视招架）。 （魅影伤害随招式功力增加而提升） （此招式可利用轻功快速接近对手）"/>
-	<Property ID="CS_jh_myjf02" Level="17" Event="*" Enabled="0" Source="desc"/>
-	<Property ID="CS_jh_myjf02" Level="17" Event="hit" Enabled="1" Add="buf_CS_jh_myjf02" Source="config-name" Word="魅影幢幢" Clause="动枝生乱影：横剑压敌，对其造成伤害包； 惊飞四散哀：施招完毕收身跳闪，并在目标身边幻化出『魅影』。 魅影短暂潜伏后，挥剑击飞周围5米范围内敌人，并造成伤害（击飞无视招架）。 （魅影伤害随招式功力增加而提升） （此招式可利用轻功快速接近对手）"/>
-	<Property ID="CS_jh_myjf02" Level="18" Event="*" Enabled="0" Source="desc"/>
-	<Property ID="CS_jh_myjf02" Level="18" Event="hit" Enabled="1" Add="buf_CS_jh_myjf02" Source="config-name" Word="魅影幢幢" Clause="动枝生乱影：横剑压敌，对其造成伤害包； 惊飞四散哀：施招完毕收身跳闪，并在目标身边幻化出『魅影』。 魅影短暂潜伏后，挥剑击飞周围5米范围内敌人，并造成伤害（击飞无视招架）。 （魅影伤害随招式功力增加而提升） （此招式可利用轻功快速接近对手）"/>
-	<Property ID="CS_jh_myjf02" Level="19" Event="*" Enabled="0" Source="desc"/>
-	<Property ID="CS_jh_myjf02" Level="19" Event="hit" Enabled="1" Add="buf_CS_jh_myjf02" Source="config-name" Word="魅影幢幢" Clause="动枝生乱影：横剑压敌，对其造成伤害包； 惊飞四散哀：施招完毕收身跳闪，并在目标身边幻化出『魅影』。 魅影短暂潜伏后，挥剑击飞周围5米范围内敌人，并造成伤害（击飞无视招架）。 （魅影伤害随招式功力增加而提升） （此招式可利用轻功快速接近对手）"/>
+	<Property ID="CS_jh_myjf02" Event="hit" Enabled="0" Why="招式的同名状态：状态名是别的招式的名字（魅影幢幢＝cs_jh_myjf07），本招的名字和描述都没提它——是那一招给的，本招不挂" Add="buf_CS_jh_myjf02" Source="config-name" Word="魅影幢幢" Clause="动枝生乱影：横剑压敌，对其造成伤害包； 惊飞四散哀：施招完毕收身跳闪，并在目标身边幻化出『魅影』。 魅影短暂潜伏后，挥剑击飞周围5米范围内敌人，并造成伤害（击飞无视招架）。 （魅影伤害随招式功力增加而提升） （此招式可利用轻功快速接近对手）"/>
 	<Property ID="CS_jh_myjf04_npc" Event="hit" Enabled="1" Target="victim" Add="buf_CS_jh_myjf04_npc" Source="config-name" Word="蛇影" Clause="蹑影追风，无影无形，摄魄一击对目标造成伤害包； 并可在目标身边幻化出『魅影』。 魅影破势袭击，挥剑施展招式【惊魂未定】，之后击倒周围敌人，击倒效果持续3秒。 （魅影所施展虚招与自身虚招的功力、冷却无关） （魅影伤害随本招式功力增加而提升）"/>
+	<Property ID="CS_jh_myjf07" Event="hit" Enabled="1" Add="buf_CS_jh_myjf02" Source="config-name" Word="魅影幢幢" Clause="并为自身添加“魅影幢幢”"/>
 	<Property ID="CS_jh_myjf08" Event="hit" Enabled="1" Target="victim" Add="buf_CS_jh_myjf08" Source="config-name" Word="鬼步斩影" Clause="掠影浮光，无痕无迹，对目标造成伤害包，并在目标身边幻化出『魅影』； 魅影突袭，斩影无敌：魅影直接对目标及其范围内敌人进行跳跃式斩击（攻击附带1秒僵直），最多斩击5次。 （魅影伤害随招式功力增加而提升）"/>
 	<Property ID="CS_jh_myjf08" Event="hit" Enabled="0" Why="招式的同名状态：族里的后续状态，描述里没点名、也没写它的效果——是哪一招、哪一拍挂的说不准" Add="buf_CS_jh_myjf08_01" Source="config-name" Word="强霸体（红）" Clause=""/>
 	<Property ID="CS_jh_mzjf04" Event="hit" Enabled="0" Why="招式的同名状态：不用开——落在自己身上那一拍由引擎挂同名 buff（selfland.go，官服帧序），触发表不出出招行" Add="buf_CS_jh_mzjf04" Source="config-name" Word="剑气江湖" Clause=""/>
@@ -12453,7 +12421,7 @@
 	<Property ID="CS_jl_dmssj08" Event="hit" Enabled="0" Why="招式的同名状态：族里的后续状态，描述里没点名、也没写它的效果——是哪一招、哪一拍挂的说不准" Target="victim" Add="buf_CS_jl_dmssj08_1" Source="config-name" Word="定身" Clause=""/>
 	<Property ID="CS_jl_fgz01" Event="hit" Enabled="1" Target="victim" Add="buf_CS_jl_fgz01" Source="config-name" Word="毒引" Clause="掌风携带毒劲，给目标施加“毒引”"/>
 	<Property ID="CS_jl_fgz02" Event="hit" Enabled="1" Target="victim" Add="buf_CS_jl_fgz02" Source="config-name" Word="凝血" Clause="并给其添加“凝血”"/>
-	<Property ID="CS_jl_fgz03" Event="hit" Enabled="0" Why="招式的同名状态：给的是范围内 / 阵法 / 琴影响的敌对目标，不是被这一击打到的——引擎没有按范围挂的通路" Target="victim" Add="buf_CS_jl_fgz03" Source="config-name" Word="血凝七步" Clause="恶寒之掌，透骨碧毒，对前方敌人造成伤害包； 破防成功后，给敌人注入毒素“捣髓”：内力不断流失；使用招式时，根据消耗内力值受到等同伤害，使用招式亦可催动毒素发作，刷新毒素持续时间。  同时激活全部【噬魂】及【森罗】武技则出招时若敌方目标处于【钻心刺骨】所制造的毒瓶范围内，则招式变更为远程单体招式"/>
+	<Property ID="CS_jl_fgz03" Event="hit" Enabled="0" Why="招式的同名状态：状态名是别的招式的名字（血凝七步＝cs_jl_fgz02），本招的名字和描述都没提它——是那一招给的，本招不挂" Target="victim" Add="buf_CS_jl_fgz03" Source="config-name" Word="血凝七步" Clause="恶寒之掌，透骨碧毒，对前方敌人造成伤害包； 破防成功后，给敌人注入毒素“捣髓”：内力不断流失；使用招式时，根据消耗内力值受到等同伤害，使用招式亦可催动毒素发作，刷新毒素持续时间。  同时激活全部【噬魂】及【森罗】武技则出招时若敌方目标处于【钻心刺骨】所制造的毒瓶范围内，则招式变更为远程单体招式"/>
 	<Property ID="CS_jl_fgz05" Event="hit" Enabled="1" Target="victim" Add="buf_CS_jl_fgz05" Source="config-name" Word="毒泷恶雾" Clause="腐骨攻心，掌式诡异，向四周放出三道血腥毒雾，波及到的敌人都会感染中毒。"/>
 	<Property ID="CS_jl_fgz06" Event="hit" Enabled="0" Why="招式的同名状态：给的是范围内 / 阵法 / 琴影响的敌对目标，不是被这一击打到的——引擎没有按范围挂的通路" Target="victim" Add="buf_CS_jl_fgz06" Source="config-name" Word="捣髓" Clause="腐骨秘技，向点选区域投掷毒瓶(所有由【蚀骨摧心掌】生成的毒瓶至多只能存在一个)，爆发奇异毒雾：敌人在毒雾范围内，持续受到伤害；若敌妄图穿越毒雾，则使其头晕目眩（受头晕目眩影响的敌方12秒内不会被再次头晕目眩）。"/>
 	<Property ID="CS_jl_fgz06" Event="hit" Enabled="0" Why="招式的同名状态：给的是范围内 / 阵法 / 琴影响的敌对目标，不是被这一击打到的——引擎没有按范围挂的通路" Target="victim" Add="buf_CS_jl_fgz06_1" Source="config-name" Word="钻心刺骨" Clause="腐骨秘技，向点选区域投掷毒瓶(所有由【蚀骨摧心掌】生成的毒瓶至多只能存在一个)，爆发奇异毒雾：敌人在毒雾范围内，持续受到伤害；若敌妄图穿越毒雾，则使其头晕目眩（受头晕目眩影响的敌方12秒内不会被再次头晕目眩）。"/>
@@ -12488,6 +12456,7 @@
 	<Property ID="CS_jy_jgd03" Event="hit" Enabled="1" Target="victim" Add="buf_CS_jy_jgd03" Source="config-name" Word="" Clause="降低周围敌人的30%的防御力和移动速度，持续6秒，并造成伤害包"/>
 	<Property ID="CS_jy_jgd03" Event="hit" Enabled="0" Why="招式的同名状态：族里的后续状态，描述里没点名、也没写它的效果——是哪一招、哪一拍挂的说不准" Target="victim" Add="buf_CS_jy_jgd03_1" Source="config-name" Word="" Clause=""/>
 	<Property ID="CS_jy_jgd04" Event="hit" Enabled="0" Why="招式的同名状态：带条件：若/如果（如果目标处于招架状态）" Target="victim" Add="buf_CS_jy_jgd04" Source="config-name" Word="" Clause="造成伤害包,如果目标处于招架状态，则击破目标招架，使其无法移动，持续3秒"/>
+	<Property ID="CS_jy_jgd04" Event="hit" Enabled="0" Why="招式的同名状态：名字是本招的名字、却挂在别的招式号下——描述没点名、也没写它的效果，是哪一拍挂的说不准" Target="victim" Add="buf_wx_jy_jgd05" Source="config-name" Word="蛇盘鬼附" Clause=""/>
 	<Property ID="CS_jy_jgd06" Event="hit" Enabled="0" Why="招式的同名状态：不用开——落在自己身上那一拍由引擎挂同名 buff（selfland.go，官服帧序），触发表不出出招行" Add="buf_CS_jy_jgd06" Source="config-name" Word="牵鬼上刀" Clause=""/>
 	<Property ID="CS_jy_shd01" Event="hit" Enabled="0" Why="招式的同名状态：带条件：若/如果（如果目标身上存在失魂刀法刀伤）" Target="victim" Add="buf_CS_jy_shd01" Source="config-name" Word="魂兮何去" Clause="凝内力于刀锋，潇洒一击，气劲击中的敌人受到伤害包； 如果目标身上存在失魂刀法刀伤，则伤口会被撕裂，流血不止。"/>
 	<Property ID="CS_jy_shd03" Event="hit" Enabled="1" Target="victim" Add="buf_CS_jy_shd03" Source="config-name" Word="魂归涅磐" Clause="冲锋招式，猛砍目标数刀造成伤害包；生猛力道使目标受到失魂刀法刀伤，在一段时间内持续受到伤害。 （此招式可利用轻功快速接近对手）"/>
@@ -12504,8 +12473,9 @@
 	<Property ID="CS_jy_xyl02" Event="hit" Enabled="0" Why="招式的同名状态：带条件：目标带着别的状态（存在“血衣追命”状态的未招架空中目标）" Add="buf_CS_jy_xyl02" Source="config-name" Word="绣春出鞘" Clause="对目标造成伤害包，命中存在“血衣追命”状态的未招架空中目标时，可获得“绣春出鞘”"/>
 	<Property ID="CS_jy_xyl03" Event="hit" Enabled="0" Why="招式的同名状态：带条件：若/如果（若自身存在“血衣”状态）" Target="victim" Add="buf_CS_jy_xyl03" Source="config-name" Word="血衣追命" Clause="提骑四出夜如墨，铁蹄踏碎万家灯。对自身周围5米范围内的敌人造成伤害包，若敌人未招架，则将被击倒。 若自身存在“血衣”状态，则出招过程为黄霸体状态。"/>
 	<Property ID="CS_jy_xyl05" Event="hit" Enabled="0" Why="招式的同名状态：带条件：若/如果（若自身存在“血衣”状态）" Add="buf_CS_jy_xyl05" Source="config-name" Word="北镇绝命" Clause="北镇抚司门似海，进去容易出来难。对目标造成伤害包，若自身存在“血衣”状态，则伤害额外提升25%。 在空中施展此招式后，可直接施展【提骑四出】，招式之间无需调息。"/>
-	<Property ID="CS_jy_yzq02" Event="hit" Enabled="1" Target="victim" Add="buf_CS_jy_yzq02" Source="config-name" Word="大鹏展翼" Clause="屈指若爪，直击敌面，对目标造成伤害包；爪可抓破肌肤吸取对方气血。 （此招式可利用轻功快速接近对手）"/>
+	<Property ID="CS_jy_yzq02" Event="hit" Enabled="0" Why="招式的同名状态：状态名是别的招式的名字（大鹏展翼＝cs_jy_yzq04），本招的名字和描述都没提它——是那一招给的，本招不挂" Target="victim" Add="buf_CS_jy_yzq02" Source="config-name" Word="大鹏展翼" Clause="屈指若爪，直击敌面，对目标造成伤害包；爪可抓破肌肤吸取对方气血。 （此招式可利用轻功快速接近对手）"/>
 	<Property ID="CS_jy_yzq03" Event="hit" Enabled="1" Target="victim" Add="buf_CS_jy_yzq03" Source="config-name" Word="啄目争珠" Clause="鹰爪凶残心法，使贪婪之心附加于攻击，产生“啄目争珠”"/>
+	<Property ID="CS_jy_yzq04" Event="hit" Enabled="0" Why="招式的同名状态：名字是本招的名字、却挂在别的招式号下——描述没点名、也没写它的效果，是哪一拍挂的说不准" Target="victim" Add="buf_CS_jy_yzq02" Source="config-name" Word="大鹏展翼" Clause=""/>
 	<Property ID="CS_jyqj_yzq06" Event="hit" Enabled="0" Cond="buff:xcc_zhangqi_001" Why="招式的同名状态：带条件：要带着的状态本服没有开着的行挂它——条件永远不成立（壤秽-气涌 xcc_zhangqi_001）" Add="buf_CS_jyqj_yzq06" Source="config-name" Word="减伤" Clause="神鹰降世，万爪挠心，血肉横飞，对周围敌人造成伤害包。 自身存在“壤秽-气涌”状态时，释放时为红霸体状态并且受到的伤害减少20%。"/>
 	<Property ID="CS_jz_lyfh01" Event="hit" Enabled="0" Why="招式的同名状态：带条件：时序（结束后）" Target="victim" Add="buf_CS_jz_lyfh01" Source="config-name" Word="英雄泪" Clause="攻击结束后凝聚“英雄泪”"/>
 	<Property ID="CS_jz_lyfh01" Event="hit" Enabled="0" Why="招式的同名状态：后续状态与根同名同性质、或与别的成员描述相同——同一个状态的分档 / 分段，不是另一种效果" Target="victim" Add="buf_CS_jz_lyfh01_01" Source="config-name" Word="英雄泪" Clause=""/>
@@ -12543,8 +12513,8 @@
 	<Property ID="CS_kl_hyjf02" Event="hit" Enabled="0" Why="招式的同名状态：带条件：计次/叠层（连击）" Target="victim" Add="buf_CS_kl_hyjf02" Source="config-name" Word="致盲" Clause="侠情一往，云可赠人。持剑连击目标造成伤害包，若目标未及招架且身中濯缨，则技能最后一击可为自身恢复微量内力，目标濯缨层数越多，恢复效果越好 （此招式可利用轻功快速接近对手）"/>
 	<Property ID="CS_kl_hyjf04_hide" Event="hit" Enabled="0" Why="招式的同名状态：带条件：目标带着别的状态（处于招架状态被敌人）" Add="buf_CS_kl_hyjf04_hide" Source="config-name" Word="意溢于海" Clause="隔岸观海，意溢于海。使自身进入“反守为攻”状态：处于招架状态被敌人攻击时，可拆解敌招，短暂致盲并僵直周围未招架的敌人2秒，状态可持续5秒。 （防反招式，有效范围6米，对霸体无效，可被虚招克制。提升招式层数，可增加反击伤害） 致盲:丢失目标并被剥夺视野"/>
 	<Property ID="CS_kl_syl01" Event="hit" Enabled="0" Cond="unparried" Why="招式的同名状态：带条件：招架 / 暴击写的是对目标的效果，自身这一份带不带这个条件没写" Add="buf_CS_kl_syl01" Source="config-name" Word="白日昭昭" Clause="白日昭只，春气奋发。对周围敌人造成伤害包，每击可短暂僵直未招架敌人 浓墨焕彩状态下，成功施展招式后将会自动释放一次【白日昭昭·焕彩】：获得黄霸体并击飞周围未招架敌人。 稚元:技能使用时自身4秒内加速15%"/>
-	<Property ID="CS_kl_syl02" Event="hit" Enabled="1" Target="victim" Add="buf_CS_kl_syl02" Source="config-name" Word="朝云暮雨" Clause="面上俗尘，扑去三寸。对目标造成成伤害包 （此招式可利用轻功快速接近对手） 浓墨焕彩状态下，招式变为远程冲锋招式，可将15米范围内的单个敌人拉至身边后进行攻击。"/>
-	<Property ID="CS_kl_syl03" Event="hit" Enabled="1" Cond="unparried" Target="victim" Add="buf_CS_kl_syl03" Source="config-name" Word="朝云暮雨" Clause="鱼戏冷泉，凌波跳掷。对目标造成伤害包，若目标未招架，则将其击倒 浓墨焕彩状态下，招式变为远程单体招式"/>
+	<Property ID="CS_kl_syl02" Event="hit" Enabled="0" Why="招式的同名状态：状态名是别的招式的名字（朝云暮雨＝cs_em_yxc07 / wx_em_yxc02），本招的名字和描述都没提它——是那一招给的，本招不挂" Target="victim" Add="buf_CS_kl_syl02" Source="config-name" Word="朝云暮雨" Clause="面上俗尘，扑去三寸。对目标造成成伤害包 （此招式可利用轻功快速接近对手） 浓墨焕彩状态下，招式变为远程冲锋招式，可将15米范围内的单个敌人拉至身边后进行攻击。"/>
+	<Property ID="CS_kl_syl03" Event="hit" Enabled="0" Why="招式的同名状态：状态名是别的招式的名字（朝云暮雨＝cs_em_yxc07 / wx_em_yxc02），本招的名字和描述都没提它——是那一招给的，本招不挂" Target="victim" Add="buf_CS_kl_syl03" Source="config-name" Word="朝云暮雨" Clause="鱼戏冷泉，凌波跳掷。对目标造成伤害包，若目标未招架，则将其击倒 浓墨焕彩状态下，招式变为远程单体招式"/>
 	<Property ID="CS_kl_syl06" Event="hit" Enabled="0" Why="招式的同名状态：后续状态与根同名同性质、或与别的成员描述相同——同一个状态的分档 / 分段，不是另一种效果" Target="victim" Add="buf_CS_kl_syl06_01" Source="config-name" Word="乱红飘砌" Clause=""/>
 	<Property ID="CS_kl_syl07" Event="hit" Enabled="0" Why="招式的同名状态：不用开——落在自己身上那一拍由引擎挂同名 buff（selfland.go，官服帧序），触发表不出出招行" Add="buf_CS_kl_syl07" Source="config-name" Word="竹里登楼" Clause=""/>
 	<Property ID="CS_kl_syl08" Event="cast" Enabled="1" Add="buf_CS_kl_syl08" Source="config-name" Word="浓墨焕彩" Clause="同时在脚下画下一条苍龙印记并使自身进入浓墨焕彩状态"/>
@@ -12751,6 +12721,7 @@
 	<Property ID="CS_tm_ywt06" Event="hit" Enabled="0" Why="招式的同名状态：给的是范围内 / 阵法 / 琴影响的敌对目标，不是被这一击打到的——引擎没有按范围挂的通路" Target="victim" Add="buf_CS_tm_ywt06_01" Source="config-name" Word="" Clause="阎王秘技，投掷火油陷阱，影响半径5米圆内范围，产生特殊效果： 对第一个进入陷阱的目标定身2秒，并附加伤害； 陷阱内敌人持续减速20%并限制轻功（持续效果不叠加）； 陷阱内敌人会被添加“冤魂”状态，每秒叠加一层，最高叠加20层。 （布置陷阱后存在30秒，陷阱触发后效果持续30秒）"/>
 	<Property ID="CS_tm_ywt06" Event="hit" Enabled="0" Why="招式的同名状态：给的是范围内 / 阵法 / 琴影响的敌对目标，不是被这一击打到的——引擎没有按范围挂的通路" Target="victim" Add="buf_CS_tm_ywt06_02" Source="config-name" Word="" Clause="阎王秘技，投掷火油陷阱，影响半径5米圆内范围，产生特殊效果： 对第一个进入陷阱的目标定身2秒，并附加伤害； 陷阱内敌人持续减速20%并限制轻功（持续效果不叠加）； 陷阱内敌人会被添加“冤魂”状态，每秒叠加一层，最高叠加20层。 （布置陷阱后存在30秒，陷阱触发后效果持续30秒）"/>
 	<Property ID="CS_tm_ywt06" Event="hit" Enabled="0" Why="招式的同名状态：给的是范围内 / 阵法 / 琴影响的敌对目标，不是被这一击打到的——引擎没有按范围挂的通路" Target="victim" Add="buf_CS_tm_ywt06_03" Source="config-name" Word="冤魂" Clause="陷阱内敌人会被添加“冤魂”"/>
+	<Property ID="CS_tm_ywt06" Event="hit" Enabled="0" Why="招式的同名状态：给的是范围内 / 阵法 / 琴影响的敌对目标，不是被这一击打到的——引擎没有按范围挂的通路" Target="victim" Add="buf_CS_tm_ywt08" Source="config-name" Word="冤魂缠足" Clause="阎王秘技，投掷火油陷阱，影响半径5米圆内范围，产生特殊效果： 对第一个进入陷阱的目标定身2秒，并附加伤害； 陷阱内敌人持续减速20%并限制轻功（持续效果不叠加）； 陷阱内敌人会被添加“冤魂”状态，每秒叠加一层，最高叠加20层。 （布置陷阱后存在30秒，陷阱触发后效果持续30秒）"/>
 	<Property ID="CS_tm_ywt08" Event="hit" Enabled="0" Why="招式的同名状态：不对号——同名 buff 不是招式直接给的那一个（标记 / 给敌人的 / 有条件的），引擎的自身落点也不挂它；要开得换成描述里的那一个状态" Target="victim" Add="buf_CS_tm_ywt08" Source="config-name" Word="冤魂缠足" Clause=""/>
 	<Property ID="CS_tmqj_mhb06" Event="hit" Enabled="0" Why="招式的同名状态：不用开——落在自己身上那一拍由引擎挂同名 buff（selfland.go，官服帧序），触发表不出出招行" Add="buf_CS_tmqj_mhb06" Source="config-name" Word="追魂夺魄" Clause=""/>
 	<Property ID="CS_ts_tsjf01" Event="hit" Enabled="1" Cond="unparried" Target="victim" Add="buf_CS_ts_tsjf01" Source="config-name" Word="太阳真气" Clause="横剑飘雪，剑气长鸣，挥出剑气对目标造成伤害包，给未招架目标添加“太阳真气”"/>
@@ -12769,7 +12740,7 @@
 	<Property ID="CS_tyhg_mwybj01" Event="hit" Enabled="1" Cond="unparried" Target="victim" Add="buf_CS_tyhg_mwybj01" Source="config-name" Word="采薇" Clause="若目标未格挡则添加“采薇”；“采薇”"/>
 	<Property ID="CS_tyhg_mwybj02" Event="hit" Enabled="0" Cond="broke" Why="招式的同名状态：带条件：招架 / 暴击写的是对目标的效果，自身这一份带不带这个条件没写" Add="buf_CS_tyhg_mwybj02" Source="config-name" Word="扶摇" Clause="东风且伴蔷薇住，到蔷薇，春已堪怜。对前方5*5的矩形区域内的所有目标造成伤害包， 若破防成功，则给目标添加“采薇”状态； “采薇”：移动速度降低"/>
 	<Property ID="CS_tyhg_mwybj05" Event="hit" Enabled="0" Why="招式的同名状态：带条件：目标带着别的状态（自身存在）" Add="buf_CS_tyhg_mwybj05" Source="config-name" Word="乘舟" Clause="若自身存在“乘舟”"/>
-	<Property ID="CS_tyhg_mwybj06" Event="hit" Enabled="0" Why="招式的同名状态：带条件：若/如果（若目标存在“采薇”状态且未招架时）" Add="buf_CS_tyhg_mwybj06" Source="config-name" Word="酒浓春入梦" Clause="昨夜闲潭梦落花，可怜春半不还家。铁画银钩，对目标造成伤害包，若目标存在“采薇”状态且未招架时，该招式额外造成0.3倍伤害。 （此招式可利用轻功快速接近对手）"/>
+	<Property ID="CS_tyhg_mwybj06" Event="hit" Enabled="0" Why="招式的同名状态：状态名是别的招式的名字（酒浓春入梦＝cs_tyhg_mwybj08），本招的名字和描述都没提它——是那一招给的，本招不挂" Add="buf_CS_tyhg_mwybj06" Source="config-name" Word="酒浓春入梦" Clause="昨夜闲潭梦落花，可怜春半不还家。铁画银钩，对目标造成伤害包，若目标存在“采薇”状态且未招架时，该招式额外造成0.3倍伤害。 （此招式可利用轻功快速接近对手）"/>
 	<Property ID="CS_tyhg_yszyq01" Event="hit" Enabled="1" Target="victim" Add="buf_CS_tyhg_yszyq01" Source="config-name" Word="浮天" Clause="对前方20米敌人造成伤害包，并给目标添加1层浮天"/>
 	<Property ID="CS_tyhg_yszyq01" Event="hit" Enabled="1" Cond="unparried" Target="victim" Add="buf_CS_tyhg_yszyq01_1" Source="config-name" Word="沧海" Clause="命中未招架目标时，给目标添加1层沧海效果"/>
 	<Property ID="CS_tyhg_yszyq02" Event="hit" Enabled="0" Why="招式的同名状态：带条件：时序（最后一击）" Target="victim" Add="buf_CS_tyhg_yszyq02" Source="config-name" Word="禁轻功" Clause="长空云破山推月，四海波平水接天。对目标造成伤害包，若目标未招架，则最后一击使目标禁轻功3秒。 （此招式可利用轻功快速接近对手）"/>
@@ -12831,6 +12802,7 @@
 	<Property ID="CS_xmg_pyj01" Event="hit" Enabled="1" Cond="unparried" Target="victim" Add="buf_CS_xmg_pyj01" Source="config-name" Word="奢春" Clause="朝颜生花藤，百转千回绕钓瓶。剑击前方10米范围内的敌人造成伤害包。命中未招架敌人使其5秒内减速20%。"/>
 	<Property ID="CS_xmg_pyj06" Event="hit" Enabled="1" Cond="broke" Target="victim" Add="buf_CS_xmg_pyj06" Source="config-name" Word="御破" Clause="千般恩怨，含情泣血袖衫红。双剑虚点，对前方5米范围内敌人造成伤害包，击破敌人招架时使其定身3秒。"/>
 	<Property ID="CS_xmg_pyj07" Event="hit" Enabled="1" Cond="unparried" Target="victim" Add="buf_CS_xmg_pyj07" Source="config-name" Word="鬼缚" Clause="泣眼相看不曾厌，徒然夺魂。吸收周围剑气，对自身5米范围敌人造成伤害包，首次命中时，呼啸的剑气将震晕未招架敌人0.5秒。技能释放完成时剑气倾泻，将仍处于自身周围的未招架敌人远远震开。 此招式只能在地面使用且出招时无法移动"/>
+	<Property ID="CS_xmg_xtxjf06" Event="hit" Enabled="1" Cond="unparried" Target="victim" Add="buf_CS_xmg_xtxjf07_01" Source="config-name" Word="饮风宿醉" Clause="同时可引燃未招架目标身上的星力，给其添加“饮风宿醉”"/>
 	<Property ID="CS_xt_gqml01" Event="hit" Enabled="1" Cond="unparried" Target="victim" Add="buf_CS_xt_gqml01" Source="config-name" Word="复山河" Clause="命中未招架的敌人，为其添加一层“复山河”"/>
 	<Property ID="CS_xt_gqml02" Event="hit" Enabled="1" Cond="lasthit,tbuff:buf_CS_xt_gqml05" Target="victim" Add="buf_CS_xt_gqml02" Source="config-name" Word="重伤加剧" Clause="最后一击命中目标时，若目标存在“重击撕裂”状态，则为其添加“重伤加剧”"/>
 	<Property ID="CS_xt_gqml03" Event="hit" Enabled="0" Why="招式的同名状态：全文只写了给对方，状态又是自身、自己又没写效果——给谁两可" Add="buf_CS_xt_gqml03" Source="config-name" Word="不可打断" Clause=""/>
@@ -12886,7 +12858,7 @@
 	<Property ID="CS_xy_nrjbd05" Event="hit" Enabled="1" Cond="broke" Target="victim" Add="buf_CS_xy_nrjbd05" Source="config-name" Word="定身" Clause="花魂鸟魂总难留，双掌排云，对前方敌人造成伤害包； 击破敌人招架时，将其击倒。"/>
 	<Property ID="CS_xy_shl01" Event="hit" Enabled="0" Why="招式的同名状态：带条件：限定对象/场合（仅对）" Target="victim" Add="buf_CS_xy_shl01" Source="config-name" Word="昏迷" Clause="-光明普遍皆清净，常乐寂灭无动诅- 石火电光，已经尘劫，对前方敌人造成伤害包； 招式命中敌人后，给其添加“观火”状态：降低10%招式伤害，持续20秒，添加2层，伴随招式的使用逐渐恢复。 （“观火”状态仅对玩家有效）"/>
 	<Property ID="CS_xy_shl01" Event="hit" Enabled="0" Why="招式的同名状态：族里的后续状态，描述里没点名、也没写它的效果——是哪一招、哪一拍挂的说不准" Add="buf_CS_xy_shl01_1" Source="config-name" Word="刀山火海" Clause=""/>
-	<Property ID="CS_xy_shl01_1" Event="cast" Enabled="1" Add="buf_CS_xy_shl01_1" Source="config-name" Word="刀山火海" Clause="-光明普遍皆清净，常乐寂灭无动诅- 石火电光，已经尘劫，对前方敌人造成伤害包； 施展招式时将掷出一团火焰，火焰飞行中碰触的敌人将被击晕2秒。 （装备令牌发挥100%招式威力，装备匕首、尺只能发挥70%招式威力）"/>
+	<Property ID="CS_xy_shl01_1" Event="hit" Enabled="0" Why="招式的同名状态：状态名是别的招式的名字（刀山火海＝cs_xy_shl07），本招的名字和描述都没提它——是那一招给的，本招不挂" Add="buf_CS_xy_shl01_1" Source="config-name" Word="刀山火海" Clause="-光明普遍皆清净，常乐寂灭无动诅- 石火电光，已经尘劫，对前方敌人造成伤害包； 施展招式时将掷出一团火焰，火焰飞行中碰触的敌人将被击晕2秒。 （装备令牌发挥100%招式威力，装备匕首、尺只能发挥70%招式威力）"/>
 	<Property ID="CS_xy_shl04" Event="hit" Enabled="1" Cond="broke,player" Target="victim" Add="buf_CS_xy_shl04" Source="config-name" Word="观火" Clause="击破敌人招架时，给其添加“观火”；（“观火”"/>
 	<Property ID="CS_xy_shl07" Event="hit" Enabled="0" Why="招式的同名状态：带条件：时序（再次施展）" Target="victim" Add="buf_CS_xy_shl07_2" Source="config-name" Word="刀山火海·灼伤" Clause="-为善除恶，惟光明故。喜乐悲愁，皆归尘土- 或登刀山，或堕火海，灼击周围15米范围内敌人，造成伤害包； 出招时自身周围泛起火海：持续灼伤范围内敌人，并将其定身2秒。 （灼伤伤害会随被灼烧次数的增加而递增） （再次施展招式时将掷出一团火焰，火焰飞行中碰触的敌人将被伤害并击飞。）"/>
 	<Property ID="CS_yh_hsqs01" Level="1" Event="*" Enabled="0" Source="desc"/>
@@ -13647,11 +13619,23 @@
 	<Property ID="wx_jh_bmsg06" Event="hit" Enabled="0" Why="招式的同名状态：后续状态与根同名同性质、或与别的成员描述相同——同一个状态的分档 / 分段，不是另一种效果" Target="victim" Add="buf_wx_jh_bmsg06_07" Source="config-name" Word="阳关三叠（减速）" Clause=""/>
 	<Property ID="wx_jh_bmsg06" Event="hit" Enabled="0" Why="招式的同名状态：后续状态与根同名同性质、或与别的成员描述相同——同一个状态的分档 / 分段，不是另一种效果" Target="victim" Add="buf_wx_jh_bmsg06_08" Source="config-name" Word="阳关三叠（减速）" Clause=""/>
 	<Property ID="wx_jh_bmsg06" Event="hit" Enabled="0" Why="招式的同名状态：后续状态与根同名同性质、或与别的成员描述相同——同一个状态的分档 / 分段，不是另一种效果" Target="victim" Add="buf_wx_jh_bmsg06_09" Source="config-name" Word="阳关三叠（减速）" Clause=""/>
+	<Property ID="wx_jh_dsq02" Event="hit" Enabled="0" Why="招式的同名状态：名字是本招的名字、却挂在别的招式号下——描述没点名、也没写它的效果，是哪一拍挂的说不准" Target="victim" Add="buf_wx_jy_tmzh02" Source="config-name" Word="猛虎跳槽" Clause=""/>
 	<Property ID="wx_jh_dsq03" Event="hit" Enabled="0" Why="招式的同名状态：不用开——落在自己身上那一拍由引擎挂同名 buff（selfland.go，官服帧序），触发表不出出招行" Add="buf_wx_jh_dsq03" Source="config-name" Word="绝地困龙" Clause=""/>
 	<Property ID="wx_jh_dsq04" Event="hit" Enabled="1" Target="victim" Add="buf_wx_jh_dsq04" Source="config-name" Word="毒蛇拦路" Clause="利用绳索对周围的所有敌人攻击,对所有人造成285点伤害,并且附带毒药,减速20%"/>
+	<Property ID="wx_jh_dsq04" Event="hit" Enabled="0" Why="招式的同名状态：名字是本招的名字、却挂在别的招式号下——描述没点名、也没写它的效果，是哪一拍挂的说不准" Target="victim" Add="buf_wx_jy_tmzh03" Source="config-name" Word="毒蛇拦路" Clause=""/>
 	<Property ID="wx_jh_dsq05" Event="hit" Enabled="0" Why="招式的同名状态：不用开——落在自己身上那一拍由引擎挂同名 buff（selfland.go，官服帧序），触发表不出出招行" Add="buf_wx_jh_dsq05" Source="config-name" Word="煞戮千秋" Clause=""/>
 	<Property ID="wx_jh_dsq07" Event="hit" Enabled="1" Add="buf_wx_jh_dsq07" Source="config-name" Word="" Clause="对周围5米最多5个人分出虚影,并对其进行攻击(每一下都是自身伤害,自身消失),持续3秒"/>
 	<Property ID="wx_jh_hjdf05" Event="hit" Enabled="1" Target="victim" Add="buf_wx_jh_hjdf05" Source="config-name" Word="穿手藏刀式" Clause="单下强力攻击造成79点伤害,并对3米扇形范围内的目标,造成6秒流血每2秒40点"/>
+	<Property ID="wx_jh_hy02" Event="hit" Enabled="0" Why="招式的同名状态：名字是本招的名字、却挂在别的招式号下——描述没点名、也没写它的效果，是哪一拍挂的说不准" Target="victim" Add="buf_wx_jy_hy02" Source="config-name" Word="烽火连城" Clause=""/>
+	<Property ID="wx_jh_hy02" Event="hit" Enabled="0" Why="招式的同名状态：后续状态与根同名同性质、或与别的成员描述相同——同一个状态的分档 / 分段，不是另一种效果" Target="victim" Add="buf_wx_jy_hy02_2" Source="config-name" Word="烽火连城" Clause=""/>
+	<Property ID="wx_jh_hy02" Event="hit" Enabled="0" Why="招式的同名状态：后续状态与根同名同性质、或与别的成员描述相同——同一个状态的分档 / 分段，不是另一种效果" Target="victim" Add="buf_wx_jy_hy02_3" Source="config-name" Word="烽火连城" Clause=""/>
+	<Property ID="wx_jh_hy02" Event="hit" Enabled="0" Why="招式的同名状态：后续状态与根同名同性质、或与别的成员描述相同——同一个状态的分档 / 分段，不是另一种效果" Target="victim" Add="buf_wx_jy_hy02_4" Source="config-name" Word="烽火连城" Clause=""/>
+	<Property ID="wx_jh_hy02" Event="hit" Enabled="0" Why="招式的同名状态：后续状态与根同名同性质、或与别的成员描述相同——同一个状态的分档 / 分段，不是另一种效果" Target="victim" Add="buf_wx_jy_hy02_5" Source="config-name" Word="烽火连城" Clause=""/>
+	<Property ID="wx_jh_hy03" Event="hit" Enabled="0" Why="招式的同名状态：名字是本招的名字、却挂在别的招式号下——描述没点名、也没写它的效果，是哪一拍挂的说不准" Target="victim" Add="buf_wx_jy_hy03" Source="config-name" Word="烈焰焚心" Clause=""/>
+	<Property ID="wx_jh_hy03" Event="hit" Enabled="0" Why="招式的同名状态：后续状态与根同名同性质、或与别的成员描述相同——同一个状态的分档 / 分段，不是另一种效果" Target="victim" Add="buf_wx_jy_hy03_2" Source="config-name" Word="烈焰焚心" Clause=""/>
+	<Property ID="wx_jh_hy03" Event="hit" Enabled="0" Why="招式的同名状态：后续状态与根同名同性质、或与别的成员描述相同——同一个状态的分档 / 分段，不是另一种效果" Target="victim" Add="buf_wx_jy_hy03_3" Source="config-name" Word="烈焰焚心" Clause=""/>
+	<Property ID="wx_jh_hy03" Event="hit" Enabled="0" Why="招式的同名状态：后续状态与根同名同性质、或与别的成员描述相同——同一个状态的分档 / 分段，不是另一种效果" Target="victim" Add="buf_wx_jy_hy03_4" Source="config-name" Word="烈焰焚心" Clause=""/>
+	<Property ID="wx_jh_hy03" Event="hit" Enabled="0" Why="招式的同名状态：后续状态与根同名同性质、或与别的成员描述相同——同一个状态的分档 / 分段，不是另一种效果" Target="victim" Add="buf_wx_jy_hy03_5" Source="config-name" Word="烈焰焚心" Clause=""/>
 	<Property ID="wx_jh_jlsz01" Event="hit" Enabled="1" Target="victim" Add="buf_wx_jh_jlsz01" Source="config-name" Word="日薄西山" Clause="对目标造成 111+目标损失血量百分比 * 250的伤害"/>
 	<Property ID="wx_jh_jwdf01" Event="hit" Enabled="1" Add="buf_wx_jh_jwdf01" Source="config-name" Word="耀日熔金" Clause="对目标造成388点伤害"/>
 	<Property ID="wx_jh_jwdf02" Event="hit" Enabled="1" Target="victim" Add="buf_wx_jh_jwdf02" Source="config-name" Word="化雪消霜" Clause="对目标造成433点伤害，并对目标造成流血，每2秒12点，持续10秒"/>
@@ -13738,8 +13722,9 @@
 	<Property ID="wx_jh_xl07" Event="hit" Enabled="0" Why="招式的同名状态：不用开——落在自己身上那一拍由引擎挂同名 buff（selfland.go，官服帧序），触发表不出出招行" Add="buf_wx_jh_xl07" Source="config-name" Word="炮龙烹凤" Clause=""/>
 	<Property ID="wx_jh_xl08" Event="hit" Enabled="0" Why="招式的同名状态：不用开——落在自己身上那一拍由引擎挂同名 buff（selfland.go，官服帧序），触发表不出出招行" Add="buf_wx_jh_xl08" Source="config-name" Word="损则有孚" Clause=""/>
 	<Property ID="wx_jh_ynjf02" Event="hit" Enabled="0" Cond="buff:buf_CS_em_ynjf01" Why="招式的同名状态：带条件：要带着的状态本服没有开着的行挂它——条件永远不成立（宛转蛾眉 buf_CS_em_ynjf01）" Add="buf_wx_jh_ynjf02" Source="config-name" Word="身轻如燕" Clause="造成446点伤害,当拥有&#34;宛转蛾眉&#34;30%触发免疫流血8秒"/>
-	<Property ID="wx_jh_ynjf03" Event="hit" Enabled="0" Why="招式的同名状态：非伤害技，没有命中事件可挂（出招即挂自身只开了无条件的增益；这一行是负面状态或带条件的，给谁没逐行读）" Target="victim" Add="buf_wx_jh_ynjf03" Source="config-name" Word="鸾姿凤态" Clause="丢出一根飞针可以5米范围内最多可以解除目标身上一个,中毒效果"/>
+	<Property ID="wx_jh_ynjf03" Event="hit" Enabled="0" Why="招式的同名状态：状态名是别的招式的名字（鸾姿凤态＝wx_jh_ynjf06），本招的名字和描述都没提它——是那一招给的，本招不挂" Target="victim" Add="buf_wx_jh_ynjf03" Source="config-name" Word="鸾姿凤态" Clause="丢出一根飞针可以5米范围内最多可以解除目标身上一个,中毒效果"/>
 	<Property ID="wx_jh_ynjf05" Event="cast" Enabled="1" Target="allies:5" Add="buf_wx_jh_ynjf05" Source="config-name" Word="矫若惊龙" Clause="提升周围队友的血上限20%,持续10秒"/>
+	<Property ID="wx_jh_ynjf06" Event="hit" Enabled="0" Why="招式的同名状态：名字是本招的名字、却挂在别的招式号下——描述没点名、也没写它的效果，是哪一拍挂的说不准" Target="victim" Add="buf_wx_jh_ynjf03" Source="config-name" Word="鸾姿凤态" Clause=""/>
 	<Property ID="wx_jh_ynjf08" Event="hit" Enabled="0" Why="招式的同名状态：不用开——落在自己身上那一拍由引擎挂同名 buff（selfland.go，官服帧序），触发表不出出招行" Add="buf_wx_jh_ynjf08" Source="config-name" Word="羽衣蹁跹" Clause=""/>
 	<Property ID="wx_jh_ynsx01" Event="hit" Enabled="0" Why="招式的同名状态：带条件：气血阈值（低于）" Target="victim" Add="buf_wx_jh_ynsx01" Source="config-name" Word="柳下花间" Clause="对目标造成306点伤害,使内息低于自身的目标无法移动,持续3秒"/>
 	<Property ID="wx_jh_ynsx02" Event="hit" Enabled="1" Target="victim" Add="buf_wx_jh_ynsx02" Source="config-name" Word="驯鹤调琴" Clause="对目标造成247点伤害,减少对方5点内息,可以叠加3层,持续5秒"/>
@@ -13973,7 +13958,11 @@
 	<Property ID="wx_wd_tljf04" Event="hit" Enabled="0" Why="招式的同名状态：带条件：计次/叠层（连击）" Target="victim" Add="buf_wx_wd_tljf04" Source="config-name" Word="灭绝天雷" Clause="消耗3点连击点，攻击距离8，对目标造成50点伤害,每连击点昏迷1秒"/>
 	<Property ID="wx_wd_tljf05" Event="hit" Enabled="1" Target="victim" Add="buf_wx_wd_tljf05" Source="config-name" Word="万雷破空" Clause="对周围5米范围内的所有目标造成485点伤害,并造成&#34;万雷破空&#34;"/>
 	<Property ID="wx_wd_tymz02" Event="hit" Enabled="0" Why="招式的同名状态：带条件：限定对象/场合（无效）" Add="buf_wx_wd_tymz02" Source="config-name" Word="移花接木" Clause="移除自身一个内伤状态，6秒内下三次受击无效"/>
-	<Property ID="wx_wd_tymz03" Event="hit" Enabled="0" Cond="buff:buf_wx_wd_tymz01_04" Why="招式的同名状态：带条件：要带着的状态本服没有开着的行挂它——条件永远不成立（怒海奔潮 buf_wx_wd_tymz01_04）" Target="victim" Add="buf_wx_wd_tymz03" Source="config-name" Word="天王托塔(减速)" Clause="当存在&#34;怒海奔潮&#34;时，添加&#34;天王托塔&#34;"/>
+	<Property ID="wx_wd_tymz03" Event="hit" Enabled="1" Cond="buff:buf_wx_wd_tymz01_04" Target="victim" Add="buf_wx_wd_tymz03" Source="config-name" Word="天王托塔(减速)" Clause="当存在&#34;怒海奔潮&#34;时，添加&#34;天王托塔&#34;"/>
+	<Property ID="wx_wd_tymz03" Event="hit" Enabled="1" Cond="buff:buf_wx_wd_tymz01_04" Add="buf_wx_wd_tymz01_05" Source="config-name" Word="天王托塔" Clause="当存在&#34;怒海奔潮&#34;时，添加&#34;天王托塔&#34;"/>
+	<Property ID="wx_wd_tymz04" Event="hit" Enabled="1" Cond="buff:buf_wx_wd_tymz01_03" Add="buf_wx_wd_tymz01_04" Source="config-name" Word="怒海奔潮" Clause="当存在&#34;花鹿采芝&#34;时，添加&#34;怒海奔潮&#34;"/>
+	<Property ID="wx_wd_tymz05" Event="hit" Enabled="1" Add="buf_wx_wd_tymz01_03" Source="config-name" Word="花鹿采芝" Clause="添加&#34;花鹿采芝&#34;"/>
+	<Property ID="wx_wd_tymz06" Event="hit" Enabled="0" Cond="buff:buf_wx_wd_tymz01_01" Why="招式的同名状态：带条件：要带着的状态本服没有开着的行挂它——条件永远不成立（饿虎扑食 buf_wx_wd_tymz01_01）" Add="buf_wx_wd_tymz01_02" Source="config-name" Word="黑熊反掌" Clause="当存在&#34;饿虎扑食&#34;时，添加&#34;黑熊反掌&#34;"/>
 	<Property ID="yaodan2" Event="hit" Enabled="0" Why="招式的同名状态：不是玩家武学（CS_ / wx_ / wuji_ 以外的技能族），给谁没核" Add="buf_yaodan2" Source="config-name" Word="药丹进阶效果" Clause=""/>
 	<Property ID="yaopinhp1" Event="hit" Enabled="0" Why="招式的同名状态：不是玩家武学（CS_ / wx_ / wuji_ 以外的技能族），给谁没核" Add="buf_yaopinhp1" Source="config-name" Word="药品效果" Clause=""/>
 	<Property ID="yaopinhp10" Event="hit" Enabled="0" Why="招式的同名状态：不是玩家武学（CS_ / wx_ / wuji_ 以外的技能族），给谁没核" Add="buf_yaopinhp10" Source="config-name" Word="" Clause=""/>

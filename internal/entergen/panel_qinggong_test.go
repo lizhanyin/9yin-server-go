@@ -91,8 +91,8 @@ func TestPanelQingGongPacks(t *testing.T) {
 
 // TestPanelQingGongPacksRealRoot 部署根核对：逐技能、逐层、逐行——该层属性包里的每条
 // 直加行，面板对应位恰好等于行的值（只有这一个技能在学时）；五个可修炼心法满层与
-// 秘策的高阶池上限对数据表。真实树里解析不了的属性名只有 DropHeightAdd（官服属性
-// 表没有，客户端本地量），多出别的名字要过目。
+// 秘策的高阶池上限对数据表。真实树里官服属性表没有的名字只有 DropHeightAdd（服务端内部
+// 位，折进 DropHeightPub 下发），多出别的名字要过目。
 func TestPanelQingGongPacksRealRoot(t *testing.T) {
 	root := os.Getenv("NINEYIN_QINGGONG_ROOT")
 	if root == "" {
@@ -138,9 +138,7 @@ func TestPanelQingGongPacksRealRoot(t *testing.T) {
 					continue // 非直加行另有通路（百分比 / 公式 / 条件），这里只对直加
 				}
 				if _, ok := attrdef.Resolve(row.Prop); !ok {
-					if row.Prop != "DropHeightAdd" {
-						t.Errorf("%s L%d 包行 %s：属性表里没有这个名字，要过目", skill.ID, level.Level, row.Prop)
-					}
+					t.Errorf("%s L%d 包行 %s：属性表里没有这个名字，要过目", skill.ID, level.Level, row.Prop)
 					continue
 				}
 				learned(skill.ID, level.Level)

@@ -447,6 +447,9 @@ func (s *Server) npcTaskAcceptFrames(pl *Player, out *taskFrames, taskID int) bo
 		// 没有步骤数据的任务没有可达成的目标：接取即可提交。
 		out.add(entergen.TaskAcceptedGridFrame(id.ObjectID, id.OwnerID, rowA, entergen.GridInt(entergen.TaskColStatus, entergen.TaskStatusCanSubmit)))
 	}
+	// 剧情摘掉的 NPC（npcgone.go）接任务时加回来：官服接 1597 / 1345 后约 1.5 秒把五份同位拷贝
+	// 整批重发建档帧（#10633–10641 / #10811–10819）；本服只重发还摘着的，先删后加。
+	out.extend(s.npcGoneRespawnFrames(pl, nil))
 	s.npcTaskMarkFrames(pl, out)
 	s.condChanged(pl, condSrcRec("Task_Accepted")) // 身份线里看「任务 X 在做」的条件
 	out.addAll(entergen.TaskAcceptNoticeFrames(id, taskID))
@@ -648,7 +651,7 @@ func (s *Server) npcTaskProgressTo(pl *Player, taskID uint32, tail npcTaskStepTa
 		entergen.GridInt(entergen.RecordColFlags, entergen.TaskRecordFlagSettled|hunter)))
 	// 脚本步记满的提示（1343 的 523 灭火）在下一行 flags 之前（官服 #6505–#6507；taskhint.go）。
 	// 记满后紧跟的场景剧本（1344 的 565：赵子亟轻功指导）在下一行 flags 之前（官服 #7660；guidestep.go）。
-	out.addAll(s.taskStepScenarioFrames(step), nil)
+	out.addAll(s.taskStepScenarioFrames(pl, step), nil)
 	doneHinted := s.npcTaskStepDoneHint(pl, out, task, step)
 	if !last && task.Steps[k+1].Subtype == taskdata.StepHunter {
 		out.add(entergen.TaskRecordGridFrame(id.ObjectID, id.OwnerID, start+uint16(k+1),

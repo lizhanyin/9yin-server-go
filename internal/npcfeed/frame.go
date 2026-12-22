@@ -19,16 +19,62 @@ import (
 	"encoding/binary"
 	"fmt"
 	"math"
+	"os"
 	"strconv"
 	"strings"
+	"sync"
 	"unicode/utf16"
 
 	"github.com/lizhanyin/9yin-server-go/internal/clientdata"
 )
 
-// npc0x28BaseScale 变换块 scale 槽基线（npc.pcapng 实测非常量：NPC 1.25/
-// 玩家形 1.28/Boss 5.0——客户端模型底缩放的服务端回显，保持 NPC 基线）。
+// npc0x28BaseScale 变换块速度槽的旧基线（2026-11-11 的 npc.pcapng 三例：NPC 1.25 / 玩家形
+// 1.28 / Boss 5.0——是建档那一刻的移动速度，不是缩放；官服静止建档的 NPC 这一槽是 0）。
+// 官服开关关着时沿用。
 const npc0x28BaseScale = float32(1.25)
+
+// npcOfficialFrameOn 建档帧的官服形态开关（env NINEYIN_NPC_OFFICIAL_FRAME，缺省开）：开着＝RotatePara
+// 取摆放行三元组、朝向归一到 [0, 2π)、静止建档速度槽 0 / 标志 0；关着（=off）＝旧固定值
+// "0.0,1.000,0.0"、朝向原值、速度槽 1.25 / 标志 1。
+var npcOfficialFrameOn = sync.OnceValue(func() bool {
+	return !strings.EqualFold(strings.TrimSpace(os.Getenv("NINEYIN_NPC_OFFICIAL_FRAME")), "off")
+})
+
+// OfficialFrameOn 建档帧的官服形态开着没（npcOfficialFrameOn）：玩法侧据此决定还要不要自己
+// 补缩放帧（引导标记）。
+func OfficialFrameOn() bool { return npcOfficialFrameOn() }
+
+// headerTransform 变换块的朝向、速度槽与标志（官服形态，见 npcOfficialFrameOn）。
+func (s Spawn) headerTransform() (yaw, speed float32, flags uint32) {
+	if !npcOfficialFrameOn() {
+		return s.Orient, npc0x28BaseScale, 1
+	}
+	yaw = float32(math.Mod(math.Mod(float64(s.Orient), 2*math.Pi)+2*math.Pi, 2*math.Pi))
+	if s.materialState() == "walk" {
+		// 走着建档（巡逻采样在走）：速度槽＝步速，标志位 0 置 1（官服跑动进场的 3.5 / 1）。
+		speed = 1.25
+		if v, err := strconv.ParseFloat(strings.TrimSpace(s.Template["WalkSpeed"]), 32); err == nil && v > 0 && v < 100 {
+			speed = float32(v)
+		}
+		return yaw, speed, 1
+	}
+	return yaw, 0, 0
+}
+
+// rotatePara 官服建档帧的 RotatePara：摆放行 ax,ay,az 三段原文（缺省 "0.0"）；官服开关关着＝
+// 旧固定值 "0.0,1.000,0.0"。
+func (s Spawn) rotatePara() string {
+	if !npcOfficialFrameOn() {
+		return "0.0,1.000,0.0"
+	}
+	parts := [...]string{"0.0", "0.0", "0.0"}
+	for i, v := range s.Rotate {
+		if v != "" {
+			parts[i] = v
+		}
+	}
+	return strings.Join(parts[:], ",")
+}
 
 // Form 物化帧形态。
 type Form int
@@ -89,33 +135,44 @@ func (s Spawn) Frame0D() ([]byte, error) {
 }
 
 // Frame0x28 单条 0x28 mode=0x46 明文物化帧——2433 线 npc_detail_v3.go
-// 分形态方言（npc.pcapng #0/#1 官方样本逐字节定版，2026-11-11）：
+// 分形态方言（官服建档帧逐属性定版：npc.pcapng #0/#1（2026-11-11）＋完整引导-女 /
+// 入门等五份官服抓取 2,000 余帧（2026-12-21，tmp/guide9/off_*_births.txt））：
 //
 //	帧 = [0x28][0x46][u32 帧长-1][u32 体长][体]
-//	体 = [obj u32][own u32][12×f32 变换块 posA/posB 同值+scale 1.25]
-//	     [u32 1][u16 字段数][值对]
+//	体 = [obj u32][own u32][12×f32 变换块 posA/posB 同值＋朝向（归一到 [0,2π)）
+//	     ＋速度槽][u32 标志][u16 字段数][值对]
 //
-//	#0 普通 NPC（WeaponName 空，~26 字段）：CollideRadius/State/Type/
-//	  Resource/RotatePara/ConfigID/Photo/NpcType/CursorShape/ActionSpeed/
-//	  [AIEffect]/Level/BossLevel/IDCard/BornAction/WeaponMode/HPRatio/
-//	  MPRatio/ParryRatio/HitHPRatio/HasKarma/Character/KarmaLevel/
-//	  OriginPara1-3（业报/性格/出身常量族——对象建档字段，缺行疑致
-//	  客户端建档不完整渲染裁剪）。
-//	#1 带武器 NPC（WeaponName 非空，~23 字段）：CollideRadius 后 Fixed
-//	  （schema>0 才发）/无 Photo/CursorShape/MPRatio/karma 族/WeaponMode
-//	  前 WeaponName、后 FixedBeHitAct/SelfForceID。
+//	值对序（三种形共用一条，方括号＝有值才发）：
+//	  CollideRadius [Fixed] State Type=4 [Resource [Scale] RotatePara ConfigID [Photo]]
+//	  NpcType [CursorShape] [Camp] [NeedRotate] ActionSpeed=1 [AIEffect] [Master
+//	  MasterObj] [NotPositive] [Level] BossLevel IDCard BornAction [WeaponName]
+//	  WeaponMode [WeaponType] [TaskSubId TaskSubType] [SummonPlayer] [FixedBeHitAct]
+//	  [SelfForceID] HPRatio [MPRatio] ParryRatio HitHPRatio [Character] [业报族]
 //
-//	串值=[u32 含NUL][GBK+NUL]（身份串全 ASCII，GBK==原文）；整数值按
-//	0x09 表条目线型定宽（byte/word/int32 分派）。
+//	带武器（WeaponName 非空）：CursorShape / MPRatio / 业报族不发，Character 在三比例
+//	  之后（迟谷 Character=2）；TaskSubId 两行只给杀怪步刷出来的怪；FixedBeHitAct 照发。
+//	未持武器：CursorShape 照发（特效对象 202 与 164 除外——官服不发）/ MPRatio 照发；
+//	  业报族只对模板带业报列的 NPC 发（Character / KarmaLevel 有值），三比例之后；Character
+//	  在族内。
+//	摆放缩放（sx/sy/sz）不是 1 的：Resource 之后带 Scale，CollideRadius＝底数×缩放（官服
+//	  引导箭头 40 余帧：2.45 倍 → CollideRadius 1.225）；官服开关关着＝不带。
+//	Photo / BossLevel / WeaponType 来自 share 模板列（图片 / 怪物强度 / 武器类型，
+//	  load_share.go 绑定），ini 模板没有；RotatePara 是摆放行 ax,ay,az 原文。
+//	变换块速度槽与标志：官服静止建档 0 / 0，走着建档（巡逻）步速 / 1。
+//
+// 串值=[u32 含NUL][GBK+NUL]（身份串全 ASCII，GBK==原文）；整数值按
+// 0x09 表条目线型定宽（byte/word/int32 分派）。
 func (s Spawn) Frame0x28() []byte {
 	tpl := s.Template
 	body := make([]byte, 0, 360)
 	body = binary.LittleEndian.AppendUint32(body, s.ObjectID)
 	body = binary.LittleEndian.AppendUint32(body, s.OwnerID)
-	for _, f := range []float32{s.X, s.Y, s.Z, s.Orient, s.X, s.Y, s.Z, s.Orient, npc0x28BaseScale, 0, 0, 0} {
+	yaw, speed, moving := s.headerTransform()
+	walking := s.materialState() == "walk"
+	for _, f := range []float32{s.X, s.Y, s.Z, yaw, s.X, s.Y, s.Z, yaw, speed, 0, 0, 0} {
 		body = binary.LittleEndian.AppendUint32(body, math.Float32bits(f))
 	}
-	body = binary.LittleEndian.AppendUint32(body, 1)
+	body = binary.LittleEndian.AppendUint32(body, moving)
 	countAt := len(body)
 	body = binary.LittleEndian.AppendUint16(body, 0) // count 占位
 
@@ -210,22 +267,27 @@ func (s Spawn) Frame0x28() []byte {
 	if v := tplInt("NpcType"); v > 0 {
 		npcType = int32(v)
 	}
+	// 等级：模板「级别」列优先，战斗行兜底（官服迟谷 Level=9、护院 1、杀手 20 都是模板值；
+	// 战斗行里是另一套等级）。
 	level := int32(0)
-	if s.Combat != nil {
+	if lv := tplInt("Level"); lv > 0 && lv < 256 {
+		level = int32(lv)
+	}
+	if level == 0 && s.Combat != nil {
 		if lv := s.Combat.Int("Level"); lv > 0 && lv < 256 {
 			level = int32(lv)
 		}
 	}
-	if level == 0 {
-		if lv := tplInt("Level"); lv > 0 && lv < 256 {
-			level = int32(lv)
-		}
-	}
+	// 怪物强度（share 模板列「怪物强度」＝官服 BossLevel：迟谷 4、赵子亟 5、护院 1；ini 模板
+	// 没有这一列，缺省 1）。
 	bossLevel := int32(1)
 	if b := tplInt("BossLevel"); b > 0 && b < 256 {
 		bossLevel = int32(b)
 	}
 	collide := float32(0.905) // 2433 v3 兼容层基线；schema 真值界内透传
+	if npcOfficialFrameOn() {
+		collide = 0.5 // 官服：模板没有模型半径列的 NPC 一律 0.5（赵子亟 / 引导标记 / 城里 NPC 同值）
+	}
 	if c, err := strconv.ParseFloat(strings.TrimSpace(tpl["CollideRadius"]), 32); err == nil && c > 0.1 && c < 16 {
 		collide = float32(c)
 	}
@@ -234,51 +296,86 @@ func (s Spawn) Frame0x28() []byte {
 		//（带着基线 0.905 等于把目标套进一个碰撞圆柱）。
 		collide = 0
 	}
-	resource, configID, photo := s.resourceTrio()
-
-	// ---- #0/#1 分形态字段序（官方样本序，位置敏感） ----
-	putFloat("CollideRadius", collide)
-	if armed {
-		// #1：Fixed 紧随 CollideRadius（固定不动标记，0=可动不发）。
-		if fixed := tplInt("Fixed"); fixed > 0 {
-			tryInt("Fixed", int32(fixed))
+	// 摆放缩放不是 1 的：官服在 Resource 之后带 Scale，碰撞体跟着放大（引导箭头 2.45 倍 →
+	// CollideRadius 1.225）。官服开关关着＝不带（玩法侧自己补缩放帧）。
+	scaled := npcOfficialFrameOn() && s.Scale != [3]float32{1, 1, 1} && s.Scale != [3]float32{}
+	if scaled {
+		extent := s.Scale[0]
+		for _, v := range s.Scale[1:] {
+			if v > extent {
+				extent = v
+			}
 		}
+		collide *= extent
+	}
+	resource, configID, photo := s.resourceTrio()
+	// 官服「有值才发」的几列（模板列；怪物的 NotPositive 已叠上摆放层的值，monster.go）。
+	positive := func(name string) int32 {
+		if v := tplInt(name); v > 0 {
+			return int32(v)
+		}
+		return 0
+	}
+	fixed, camp, needRotate := positive("Fixed"), positive("Camp"), positive("NeedRotate")
+	notPositive, weaponType, force := positive("NotPositive"), positive("WeaponType"), positive("Force")
+	character, karmaLevel := positive("Character"), positive("KarmaLevel")
+	script := strings.ToLower(strings.TrimSpace(tpl["script"]))
+	isBoss, isAttack := script == "bossnpc", script == "attacknpc"
+
+	// ---- 值对序（官服建档帧逐属性定版；静态 NPC / 会跑的 AI NPC / 带武器怪三种形） ----
+	putFloat("CollideRadius", collide)
+	if fixed > 0 {
+		tryInt("Fixed", fixed) // 固定不动标记（三种形都可能有：迟谷、赵子亟 Fixed=1）
 	}
 	putStr("State", s.materialState())
 	putInt("Type", 4)
 	if resource != "" {
 		putStr("Resource", resource)
-		// RotatePara 固定缺省 "0.0,1.000,0.0"（2433 v3 样本形）。曾按
-		// npc.pcapng 改动态 "0.0,%.3f,"（第二轴=yaw）——真机 NPC 全不
-		// 显示，已回滚（2026-11-22 晚；动态格式与客户端姿态解析的相容
-		// 性待重验，勿直接复用）。
-		putStr("RotatePara", "0.0,1.000,0.0")
+		if scaled {
+			putStr("Scale", fmt.Sprintf("%.3f,%.3f,%.3f", s.Scale[0], s.Scale[1], s.Scale[2]))
+		}
+		// RotatePara＝摆放行 ax,ay,az 三段原文（官服 "0.0,0.953,0.0" / "0.071,0.092,-0.253"；
+		// 缺省 "0.0"）。官服开关关着＝旧固定值 "0.0,1.000,0.0"（2026-11-22 那次真机 NPC 全不
+		// 显示的是少了第三段的 "0.0,%.3f,"，同格式的三段串官服帧里比比皆是）。
+		putStr("RotatePara", s.rotatePara())
 		putStr("ConfigID", configID)
-		if !armed || s.Summon != nil {
-			// Photo：仅 #0 形（官方 #1 带武器样本无 Photo 行）；召唤物例外——官服魅影分身
-			// 带武器也有 Photo 行。
+		// Photo：模板「图片」列有值才发（官服迟谷 icon\monster\monster065.png、杀手 …\monster555.png，
+		// 赵子亟这列空 → 不发）；召唤物例外——官服魅影分身带武器也有 Photo 行。
+		if photo != "" || s.Summon != nil {
 			putStr("Photo", photo)
 		}
 	}
 	putInt("NpcType", npcType)
-	if !armed {
-		// #0：CursorShape=2 紧随 NpcType（鼠标形态，schema 真值优先）。
+	if !armed && npcType != 202 && npcType != 164 {
+		// #0：CursorShape=2 紧随 NpcType（鼠标形态，schema 真值优先）。特效对象（202，官服 58 帧）
+		// 与 164（官服 6 帧）官服不发。
 		cursor := int32(2)
 		if v := tplInt("CursorShape"); v > 0 {
 			cursor = int32(v)
 		}
 		tryInt("CursorShape", cursor)
 	}
+	if camp > 0 {
+		tryInt("Camp", camp)
+	}
+	if needRotate > 0 {
+		tryInt("NeedRotate", needRotate)
+	}
 	putFloat("ActionSpeed", 1.0)
-	// AIEffect 可选行（官方表在场才发；fork 表玩家域缺席——真机教训
+	// AIEffect 可选行：官服只给「走着建档」的 NPC 发（巡逻中的 003006：State=run、AIEffect="nil"、
+	// MPRatio 同批），静止建档的一行都没有；表里没这个名就不发（fork 表玩家域缺席——真机教训
 	// 2026-11-11：Must 在缺席方言 panic 致会话静默关闭）。
-	if _, ok := clientdata.PlayerProperty("AIEffect"); ok {
+	if _, ok := clientdata.PlayerProperty("AIEffect"); ok && walking {
 		putStr("AIEffect", "nil")
 	}
 	if sum := s.Summon; sum != nil {
 		// 召唤物的主人两行：官服魅影分身建档帧 ActionSpeed → Master → MasterObj → Level。
 		putSceneWStr("Master", sum.Master)
 		putObj("MasterObj", sum.MasterObjectID, sum.MasterOwnerID)
+	}
+	if notPositive > 0 {
+		// 被动怪（护院 NotPositive=1 → 客户端黄名）；官服 0 不发。
+		tryInt("NotPositive", notPositive)
 	}
 	if level > 0 {
 		putInt("Level", level)
@@ -298,17 +395,25 @@ func (s Spawn) Frame0x28() []byte {
 		weaponMode = "hand1_1"
 	}
 	putStr("WeaponMode", weaponMode)
+	if armed && weaponType > 0 {
+		tryInt("WeaponType", weaponType) // 普通怪有（护院 / 杀手 =1）；迟谷这列空、不发
+	}
+	if isAttack && s.TaskStep > 0 && s.TaskStepType == TaskSubTypeHunter {
+		// 官服杀怪步刷出来的普通怪带这两行（护院 TaskSubId=519 / 杀手 521）；迟谷 / 韩枫这类
+		// BossNpc 与引导标记不带。
+		tryInt("TaskSubId", int32(s.TaskStep))
+		tryInt("TaskSubType", int32(s.TaskStepType))
+	}
 	if sum := s.Summon; sum != nil {
 		putObj("SummonPlayer", sum.MasterObjectID, sum.MasterOwnerID) // 官服序：WeaponMode → SummonPlayer → SelfForceID
 	}
-	if armed {
-		// #1：WeaponMode 后 FixedBeHitAct=1（固定受击动作）+ SelfForceID
-		//（阵营；模板 Force>0 优先，缺省外服私服样本 999）。
+	if isBoss {
+		// BossNpc：WeaponMode 后 FixedBeHitAct=1（迟谷 / 韩枫）；普通怪（护院 / 杀手）官服没有这一行。
 		tryInt("FixedBeHitAct", 1)
-		force := int32(999)
-		if v := tplInt("Force"); v > 0 {
-			force = int32(v)
-		}
+	}
+	if force > 0 {
+		// 势力归属：模板「势力归属」列有值才发（迟谷 1、官服城里也有 999 / 1039 这种值）；此前带武器的
+		// 怪一律写 999，官服护院 / 杀手这一行是没有的。
 		tryInt("SelfForceID", force)
 	}
 	// 出生比值：召唤物带了自己的就发它的（魅影分身随主招层数），没带（0）与其余 NPC 发 100。
@@ -325,8 +430,8 @@ func (s Spawn) Frame0x28() []byte {
 		}
 	}
 	putInt("HPRatio", hpRatio)
-	if !armed {
-		// #0：MPRatio 紧随 HPRatio（样本值 11）。
+	if !armed && walking {
+		// MPRatio：官服跟着 AIEffect 一起，只给走着建档的 NPC 发（样本值 11）。
 		mpRatio := int32(11)
 		if v := tplInt("MPRatio"); v > 0 {
 			mpRatio = int32(v)
@@ -335,8 +440,13 @@ func (s Spawn) Frame0x28() []byte {
 	}
 	putInt("ParryRatio", parryRatio)
 	putInt("HitHPRatio", hitHPRatio)
-	if !armed {
-		// #0 尾部常量族：业报/性格/出身三参数（样本 1/1/3 与 7/1/5）。
+	if armed && character > 0 {
+		tryInt("Character", character) // 官服迟谷 / 韩枫三比例之后 Character=2
+	}
+	if !armed && (character > 0 || karmaLevel > 0) {
+		// #0 尾部业报族：官服只对模板带业报列（善恶参数 / 地位评分有值）的 NPC 发（城里
+		// WorldNpc09624 = 1 / 1 / 5，赵子亟这种没有列的一行都不发）。OriginPara 三段与
+		// HasKarma 的数据列不在客户端树里，沿用常量；Character / KarmaLevel 取模板。
 		for _, row := range []struct {
 			name     string
 			fallback int32
@@ -388,8 +498,9 @@ func (s Spawn) Frame0x28() []byte {
 }
 
 // resourceTrio Resource/ConfigID/Photo 三件套：模板 Resource 直用 /
-// Material 列拼 npc\world 前缀族两分支（2433 官方形）；Photo 优先模板
-// 真值，缺席按外服规则派生；ConfigID 模板列 > 摆放 id 兜底。
+// Material 列拼 npc\world 前缀族两分支（2433 官方形）；Photo 只取模板「图片」
+// 列（官服口径：列空就不发，不按资源名派生——赵子亟 worldnpc999 官服没有
+// Photo，杀手的图片 monster555.png 也推不出来）；ConfigID 模板列 > 摆放 id 兜底。
 func (s Spawn) resourceTrio() (resource, configID, photo string) {
 	tpl := s.Template
 	configID = tpl["ConfigID"]
@@ -399,16 +510,10 @@ func (s Spawn) resourceTrio() (resource, configID, photo string) {
 			configID = s.ConfigID
 		}
 		photo = tpl["Photo"]
-		if photo == "" {
-			photo = `icon\func` + r + ".png"
-		}
 	} else if m := tpl["Material"]; m != "" {
 		resource = `npc\world` + m
 		configID = m
 		photo = tpl["Photo"]
-		if photo == "" {
-			photo = `icon\func` + resource + ".png"
-		}
 	}
 	if configID == "" {
 		configID = s.ConfigID // 兜底摆放 id

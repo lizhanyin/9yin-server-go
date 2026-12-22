@@ -76,6 +76,39 @@ func TestOfflineGuideSceneLogoutNotCounted(t *testing.T) {
 	if pl2.roleState.LiveGrooves[5] != 100000 {
 		t.Fatalf("引导场景下线不累计，历练不该转化：%d", pl2.roleState.LiveGrooves[5])
 	}
+
+	// 闸之前（旧版本）在副本里落过时刻的号：重登不作结算——时刻作废并落档、零帧、
+	// 历练不转化（2026-12-21 真机：昨晚旧 exe 落的时刻在副本里重登又弹了一次）。
+	s3, pl3, sink3 := newOfflineTestPlayer(t, 283, "born04")
+	pl3.roleState.Resource = guideScene
+	pl3.roleState.Offline = &rolestate.OfflineState{DownUnix: time.Now().Add(-30 * time.Hour).Unix()}
+	pl3.roleState.LiveGrooves[5] = 100000
+	saved3 := make(chan []byte, 4)
+	roleSaveObserver = func(payload []byte) { saved3 <- payload }
+	sink3.reset()
+	s3.offlineLoginPush(pl3, time.Now())
+	if off := pl3.roleState.Offline; off.DownUnix != 0 || len(off.Prizes) != 0 {
+		t.Fatalf("副本里重登不该结算：down=%d prizes=%v", off.DownUnix, off.Prizes)
+	}
+	if pl3.roleState.LiveGrooves[5] != 100000 {
+		t.Fatalf("副本里重登历练不该转化：%d", pl3.roleState.LiveGrooves[5])
+	}
+	if tags := offlineFrameTags(t, pl3, sink3); len(tags) != 0 {
+		t.Fatalf("副本里重登不应有离线帧：%v", tags)
+	}
+	select {
+	case <-saved3:
+	case <-time.After(time.Second):
+		t.Fatal("作废下线时刻应落档")
+	}
+
+	// GM 传送进副本的老号（出生地还是原籍、人在副本场景里）：下线同样不记。
+	s4, pl4, _ := newOfflineTestPlayer(t, 284, "born03")
+	pl4.roleState.Scene = rolestate.GuideScenePath
+	s4.offlineStampDown(pl4)
+	if pl4.roleState.Offline != nil {
+		t.Fatalf("人在副本场景里下线不应建离线档：%+v", pl4.roleState.Offline)
+	}
 }
 
 // TestOfflineLoginSettleOfficialCluster 官服就绪簇：离线 17138 秒 → 171 步 × 槽基速

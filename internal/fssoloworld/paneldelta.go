@@ -39,7 +39,8 @@ func currentPanelSnapshot(pl *Player) *entergen.PanelSnapshot {
 func (s *Server) panelDeltaFrames(pl *Player, derivedFirst bool) [][]byte {
 	pl.panel = nil
 	cur := currentPanelSnapshot(pl)
-	adds, derived, skipped := entergen.PanelDeltaDetail(pl.panelSynced, cur)
+	prev := pl.panelSynced
+	adds, derived, skipped := entergen.PanelDeltaDetail(prev, cur)
 	s.tracePanelSkipped(skipped)
 	pl.panelSynced = cur
 	encode := func(values []entergen.PanelChange) [][]byte {
@@ -75,7 +76,17 @@ func (s *Server) panelDeltaFrames(pl *Player, derivedFirst bool) [][]byte {
 		first, second = second, first
 	}
 	if first == nil {
-		return second
+		first = second
+	} else {
+		first = append(first, second...)
 	}
-	return append(first, second...)
+	// DropHeightAdd 是服务端内部位（官服属性表没有这个名）：它变了就推折算后的 DropHeightPub
+	//（官服簇尾：学凌空踏虚同一拍 10→14）。骑乘中下落高度是坐骑的（mount.go 覆盖层），不推。
+	if prev.Slot("DropHeightAdd") != cur.Slot("DropHeightAdd") && !s.playerRiding(pl) {
+		if frame, err := playerPropertyFrame(pl,
+			entergen.NamedProperty("DropHeightPub", entergen.Float32Value(entergen.DropHeightPubOf(cur)))); err == nil {
+			first = append(first, frame)
+		}
+	}
+	return first
 }

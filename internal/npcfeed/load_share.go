@@ -125,6 +125,13 @@ var npcColumnBindings = map[string]npcBinding{
 	// 输出名 BornActionRec / BornAction）----
 	"BornAction": {Server: "BornAction"},
 
+	// ---- direct：建档帧列（官服建档帧逐属性定版，2026-12-21）——头像图片 / 怪物强度
+	// （＝官服 BossLevel：迟谷 4、赵子亟 5、护院 1；ini 模板没有这一列，4 / 5 的来源就是
+	// 它）/ 武器类型。只进 0x28，不进 0x0D 头行块（resolve.go）----
+	"Photo":      {Server: "Photo"},
+	"BossLevel":  {Server: "BossLevel"},
+	"WeaponType": {Server: "WeaponType"},
+
 	// ---- direct：NPC 属性修改实力包（proppack_fornpcinit 节名）----
 	"PropModifyPack": {Server: "PropModifyPack"},
 

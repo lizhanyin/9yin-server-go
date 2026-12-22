@@ -6,6 +6,7 @@ package entergen
 // 判非 -1 弹刺探技能栏）与 IsRun=0。
 
 import (
+	"github.com/lizhanyin/9yin-server-go/internal/attrspace"
 	"github.com/lizhanyin/9yin-server-go/internal/clientdata"
 )
 
@@ -69,6 +70,46 @@ func PhysicsLoginStreamFrames(objectID, ownerID uint32) ([][]byte, error) {
 		frame, err := ObjectPropertyFrame(objectID, ownerID, 0, []IndexedProperty{
 			{Index: entry.Index, Name: spec.name, Value: value},
 		})
+		if err != nil {
+			return nil, err
+		}
+		frames = append(frames, frame)
+	}
+	return frames, nil
+}
+
+// DropHeightPubOf 安全下落高度＝基值＋DropHeightAdd。官服属性表没有 DropHeightAdd 这个名（协议
+// 里只有 DropHeightPub）：心法的「安全下落高度 +N」、基础动作 ExistBuff 的下落高度修正都由
+// 服务端加起来折进 DropHeightPub 下发（官服学凌空踏虚的同一拍 10→14；大号 24）。
+func DropHeightPubOf(sn *attrspace.Snapshot) float32 {
+	return float32(dropHeightPub + sn.Slot("DropHeightAdd"))
+}
+
+// motionAddProps 轻功心法落到的加成位（尾簇里的推送序）。
+var motionAddProps = []string{"RunSpeedAdd", "JumpSpeedAdd", "DriftSpeedAdd", "DriftJumpSpeedAdd", "SndJumpSpeedAdd",
+	"ThdJumpSpeedAdd", "AirRushSpeedAdd", "AirRushDistAdd", "LandRushSpeedAdd", "LandRushDistAdd", "ClimbSpeedAdd"}
+
+// MotionTailFrames 速度族收尾（官服 A-登陆 #1847..#1853：MoveSpeed → 非零的轻功加成位 →
+// DropHeightPub）：登录 / 切图的物理流排在 0x0D 之后，会把 0x0D 带的合速度盖回常量 3.9——这一组
+// 跟在战斗属性簇之后发，客户端最后认到的才是面板值。官服只推非零的加成位；骑乘中速度位归坐骑。
+func MotionTailFrames(ctx Context) ([][]byte, error) {
+	sn := PanelOf(ctx.State, RunningBook(ctx.State)).Snapshot()
+	props := []IndexedProperty{}
+	if sn.Slot("RunSpeedAdd") != 0 {
+		props = append(props, NamedProperty("MoveSpeed", rideProp(ctx, "MoveSpeed",
+			Float32Value(float32(sn.X("RunSpeed")+sn.Slot("RunSpeedAdd"))))))
+	}
+	for _, name := range motionAddProps {
+		if v := sn.Slot(name); v != 0 {
+			props = append(props, NamedProperty(name, ChangeProperty(name, v)))
+		}
+	}
+	if sn.Slot("DropHeightAdd") != 0 {
+		props = append(props, NamedProperty("DropHeightPub", rideProp(ctx, "DropHeightPub", Float32Value(DropHeightPubOf(sn)))))
+	}
+	frames := make([][]byte, 0, len(props))
+	for _, prop := range props {
+		frame, err := ObjectPropertyFrame(ctx.Identity.ObjectID, ctx.Identity.OwnerID, 0, []IndexedProperty{prop})
 		if err != nil {
 			return nil, err
 		}

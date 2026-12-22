@@ -14,6 +14,7 @@ import (
 	"math"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/lizhanyin/9yin-server-go/internal/entergen"
@@ -67,13 +68,21 @@ var offlinePointStep = rule.Duration("Offline", "PointStep", "MS", 5*time.Minute
 
 // ---- 下线登记（playerLeave 尾调用；事件循环） ----
 
+// offlineInGuide 身在新手副本：出生地是副本 resource（guideSceneOf），或人就在
+// 副本场景里（GM「新手引导」传送进来的老号出生地还是原籍）。离线收益出了
+// 引导场景才开始算（用户 2026-12-20）：下线不记时刻、重登不结算。
+func offlineInGuide(pl *Player) bool {
+	return guideSceneOf(pl) ||
+		strings.EqualFold(strings.TrimSpace(pl.roleState.Scene), rolestate.GuideScenePath)
+}
+
 // offlineStampDown 下线时刻落档（leaveWorld 存档前调）：重登按它结算离线历练
 // 转化与离线收益（offlineprize.go offlineSettle）。原先打在 playerLeave 里——
 // 那时存档已经发出去了，离线时刻从没落过库，重登的结算一次都没触发过。
 // 化身在不在场、中途重不重启都一样算。AI 玩家不记（永不存档）。新手副本里下线
-// 也不记——离线收益出了引导场景才开始算（用户 2026-12-20）。
+// 也不记（offlineInGuide）。
 func (s *Server) offlineStampDown(pl *Player) {
-	if !offlineEnabled() || pl.bot != nil || guideSceneOf(pl) {
+	if !offlineEnabled() || pl.bot != nil || offlineInGuide(pl) {
 		return
 	}
 	if pl.roleState.Offline == nil {

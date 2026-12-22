@@ -331,7 +331,7 @@ func appearanceProps(ctx Context) []IndexedProperty {
 		ap("BufferListStr", StringValue(bufferListString(ctx))),
 		ap("Gravity", Float32Value(float32(gravity))),
 		ap("GravityAdd", panelSlot("GravityAdd")),
-		ap("DropHeightPub", rideProp(ctx, "DropHeightPub", Float32Value(100000))),
+		ap("DropHeightPub", rideProp(ctx, "DropHeightPub", Float32Value(DropHeightPubOf(panel.Snapshot())))),
 		ap("RunSpeedAdd", panelSlot("RunSpeedAdd")),
 		ap("JumpSpeedAdd", panelSlot("JumpSpeedAdd")),
 		ap("DriftSpeed", Float32Value(float32(driftSpeed))),

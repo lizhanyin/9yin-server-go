@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"encoding/binary"
 	"math"
+	"strconv"
 	"strings"
 	"testing"
 	"unicode/utf16"
@@ -398,59 +399,169 @@ func decode0x28Fields(t *testing.T, frame []byte) map[string][]byte {
 	return fields
 }
 
-func TestFrame0x28V3Dialect(t *testing.T) {
-	// #0 普通形（WeaponName 空）：CursorShape/MPRatio/karma/origin 族在场。
-	civilian := Spawn{
-		ObjectID: ObjectIDAt(0), OwnerID: OwnerIDOf(ObjectIDAt(0)),
-		ConfigID: "FuncNpc00051",
-		Template: map[string]string{
-			"ID": "FuncNpc00051", "Resource": `npc\funcnpc001`, "NpcType": "62",
-			"Level": "2", "CollideRadius": "0.905", "CursorShape": "2",
-			"Name": "胡大勇", "SelectState": "2",
-		},
-		Combat: &CombatRow{ID: "1", Attrs: map[string]string{"ID": "1", "Level": "1", "MaxLife": "51"}},
+// TestFrame0x28OfficialDialect 建档帧值对序按官服逐属性定版（2026-12-21；官服帧见
+// tmp/guide9/off_girl_births.txt）：迟谷（BossNpc 带武器）、护院（AttackNpc 杀怪步）、
+// 赵子亟（静态、未持武器）、引导标记（CommonNpc 202；缩放的那只带 Scale）。头行追加块
+// （本仓扩展）跟在后面。
+func TestFrame0x28OfficialDialect(t *testing.T) {
+	ext := map[string]bool{"Name": true, "NPCCanSelect": true, "SelectState": true, "CantShowHeadInfo": true, "NpcNickName": true}
+	cases := []struct {
+		name  string
+		spawn Spawn
+		want  []string
+	}{
+		{name: "迟谷", spawn: Spawn{ObjectID: ObjectIDAt(0), OwnerID: OwnerIDOf(ObjectIDAt(0)), ConfigID: "bossborn003001",
+			Rotate: [3]string{"", "2.147", ""}, TaskStep: 518, TaskStepType: TaskSubTypeHunter,
+			Template: map[string]string{
+				"script": "BossNpc", "ID": "bossborn003001", "Resource": `npc\monster065`, "NpcType": "4",
+				"Level": "9", "CollideRadius": "1.030654", "Fixed": "1", "WeaponName": "dk_rl_npcitem479",
+				"WeaponMode": "dknife1_1", "Force": "1", "Character": "2", "BossLevel": "4",
+				"Photo": `icon\monster\monster065.png`,
+			},
+			Combat: &CombatRow{ID: "280", Attrs: map[string]string{"ID": "280", "Level": "61"}}},
+			want: []string{"CollideRadius", "Fixed", "State", "Type", "Resource", "RotatePara", "ConfigID", "Photo",
+				"NpcType", "ActionSpeed", "Level", "BossLevel", "IDCard", "BornAction", "WeaponName", "WeaponMode",
+				"FixedBeHitAct", "SelfForceID", "HPRatio", "ParryRatio", "HitHPRatio", "Character"}},
+		{name: "护院", spawn: Spawn{ObjectID: ObjectIDAt(1), OwnerID: OwnerIDOf(ObjectIDAt(1)), ConfigID: "Npcborn003005",
+			Rotate: [3]string{"", "0.630", ""}, TaskStep: 519, TaskStepType: TaskSubTypeHunter,
+			Template: map[string]string{
+				"script": "AttackNpc", "ID": "Npcborn003005", "Resource": `npc\monster036`, "NpcType": "2",
+				"Level": "1", "CollideRadius": "0.909767", "Fixed": "0", "WeaponName": "b_r_npcitem167",
+				"WeaponMode": "blade1_1", "WeaponType": "1", "NotPositive": "1", "BossLevel": "1",
+				"Photo": `icon\monster\monster036.png`,
+			}},
+			want: []string{"CollideRadius", "State", "Type", "Resource", "RotatePara", "ConfigID", "Photo",
+				"NpcType", "ActionSpeed", "NotPositive", "Level", "BossLevel", "IDCard", "BornAction",
+				"WeaponName", "WeaponMode", "WeaponType", "TaskSubId", "TaskSubType",
+				"HPRatio", "ParryRatio", "HitHPRatio"}},
+		{name: "赵子亟", spawn: Spawn{ObjectID: ObjectIDAt(2), OwnerID: OwnerIDOf(ObjectIDAt(2)), ConfigID: "funnpcborn003033",
+			Rotate: [3]string{"", "0.953", ""},
+			Template: map[string]string{
+				"script": "CommonNpc", "ID": "funnpcborn003033", "Resource": `npc\worldnpc999`, "NpcType": "166",
+				"Level": "10", "Fixed": "1", "Camp": "1", "NeedRotate": "1", "WeaponMode": "hand1_1",
+				"BossLevel": "5", "Name": "赵子亟",
+			}},
+			want: []string{"CollideRadius", "Fixed", "State", "Type", "Resource", "RotatePara", "ConfigID",
+				"NpcType", "CursorShape", "Camp", "NeedRotate", "ActionSpeed", "Level", "BossLevel", "IDCard",
+				"BornAction", "WeaponMode", "HPRatio", "ParryRatio", "HitHPRatio"}},
+		{name: "引导标记", spawn: Spawn{ObjectID: ObjectIDAt(3), OwnerID: OwnerIDOf(ObjectIDAt(3)), ConfigID: "museborn_ydtx_2a",
+			TaskStep: 522, TaskStepType: TaskSubTypeHunter,
+			Template: map[string]string{
+				"script": "CommonNpc", "ID": "museborn_ydtx_2a", "Resource": `npc\itemnpc057_tg2`, "NpcType": "202",
+				"Level": "1", "WeaponMode": "hand_0", "BossLevel": "1", "Photo": `icon\monster\fbboss00169.png`,
+			}},
+			want: []string{"CollideRadius", "State", "Type", "Resource", "RotatePara", "ConfigID", "Photo",
+				"NpcType", "ActionSpeed", "Level", "BossLevel", "IDCard", "BornAction",
+				"WeaponMode", "HPRatio", "ParryRatio", "HitHPRatio"}},
+		{name: "缩放箭头", spawn: Spawn{ObjectID: ObjectIDAt(4), OwnerID: OwnerIDOf(ObjectIDAt(4)), ConfigID: "museborn_ydtx_10",
+			TaskStep: 522, TaskStepType: TaskSubTypeHunter, Scale: [3]float32{2.45, 2.45, 2.45},
+			Template: map[string]string{
+				"script": "CommonNpc", "ID": "museborn_ydtx_10", "Resource": `npc\itemnpc057djyd`, "NpcType": "202",
+				"Level": "1", "WeaponMode": "hand_0", "BossLevel": "1", "Photo": `icon\monster\fbboss00169.png`,
+			}},
+			want: []string{"CollideRadius", "State", "Type", "Resource", "Scale", "RotatePara", "ConfigID", "Photo",
+				"NpcType", "ActionSpeed", "Level", "BossLevel", "IDCard", "BornAction",
+				"WeaponMode", "HPRatio", "ParryRatio", "HitHPRatio"}},
 	}
-	fields := decode0x28Fields(t, civilian.Frame0x28())
-	for _, name := range []string{
-		"CollideRadius", "State", "Type", "Resource", "RotatePara", "ConfigID", "Photo",
-		"NpcType", "CursorShape", "ActionSpeed", "AIEffect", "Level", "BossLevel",
-		"IDCard", "BornAction", "WeaponMode", "HPRatio", "MPRatio",
-		"ParryRatio", "HitHPRatio", "HasKarma", "Character", "KarmaLevel",
-		"OriginPara1", "OriginPara2", "OriginPara3",
-		// 头行追加块（本仓扩展：选中/头顶名）。
-		"Name", "NPCCanSelect", "SelectState", "CantShowHeadInfo", "NpcNickName",
-	} {
-		if _, ok := fields[name]; !ok {
-			t.Errorf("#0 普通形缺字段 %s（v3 样本定版行/头行追加块）", name)
+	text := func(fields map[string][]byte, name string) string {
+		return strings.TrimRight(string(fields[name]), "\x00")
+	}
+	for _, tc := range cases {
+		frame := tc.spawn.Frame0x28()
+		names := names0x28(t, frame)
+		if len(names) < len(tc.want) || strings.Join(names[:len(tc.want)], ",") != strings.Join(tc.want, ",") {
+			t.Errorf("%s：值对序 %v，want 前缀 %v", tc.name, names, tc.want)
+			continue
 		}
-	}
-	if _, ok := fields["NotPositive"]; ok {
-		t.Error("#0 形不应有 NotPositive（op28_addobject 实验形残留）")
-	}
-	if got := strings.TrimRight(string(fields["RotatePara"]), "\x00"); got != "0.0,1.000,0.0" {
-		t.Errorf("RotatePara = %q, want 0.0,1.000,0.0（固定缺省）", got)
+		for _, n := range names[len(tc.want):] {
+			if !ext[n] {
+				t.Errorf("%s：官服值对之后只该跟头行追加块，多出 %s：%v", tc.name, n, names)
+			}
+		}
+		fields := decode0x28Fields(t, frame)
+		gotRotate := text(fields, "RotatePara")
+		wantRotate := strings.Join([]string{orDefault(tc.spawn.Rotate[0]), orDefault(tc.spawn.Rotate[1]), orDefault(tc.spawn.Rotate[2])}, ",")
+		if gotRotate != wantRotate {
+			t.Errorf("%s：RotatePara = %q, want %q（摆放行三元组原文）", tc.name, gotRotate, wantRotate)
+		}
+		// 模板等级优先于战斗行（迟谷 9 不是战斗行的 61）。
+		wantLevel, _ := strconv.Atoi(tc.spawn.Template["Level"])
+		if got := fields["Level"]; len(got) != 1 || int(got[0]) != wantLevel {
+			t.Errorf("%s：Level = %x, want %d", tc.name, got, wantLevel)
+		}
+		wantCollide := map[string]float32{"迟谷": 1.030654, "护院": 0.909767, "赵子亟": 0.5, "引导标记": 0.5, "缩放箭头": 1.225}[tc.name]
+		if got := math.Float32frombits(binary.LittleEndian.Uint32(fields["CollideRadius"])); got != wantCollide {
+			t.Errorf("%s：CollideRadius = %v, want %v", tc.name, got, wantCollide)
+		}
+		wantBoss := map[string]byte{"迟谷": 4, "护院": 1, "赵子亟": 5, "引导标记": 1, "缩放箭头": 1}[tc.name]
+		if got := fields["BossLevel"]; len(got) < 1 || got[0] != wantBoss {
+			t.Errorf("%s：BossLevel = %x, want %d（怪物强度列）", tc.name, got, wantBoss)
+		}
+		// 摆放缩放：官服在 Resource 之后带 Scale（三段三位小数）；没缩放的不带。
+		wantScale := map[string]string{"缩放箭头": "2.450,2.450,2.450"}[tc.name]
+		if got := text(fields, "Scale"); got != wantScale {
+			t.Errorf("%s：Scale = %q, want %q", tc.name, got, wantScale)
+		}
+		// CursorShape：功能 NPC 才有（赵子亟 166）；特效对象 202 官服不发。
+		if _, ok := fields["CursorShape"]; ok != (tc.name == "赵子亟") {
+			t.Errorf("%s：CursorShape 在场 = %v，want %v", tc.name, ok, tc.name == "赵子亟")
+		}
+		if tc.name == "赵子亟" { // 图片列空 → 不发；头行追加块照发（Name 在最前）
+			if _, ok := fields["Photo"]; ok {
+				t.Error("赵子亟：图片列空不应有 Photo（官服不发）")
+			}
+			if names[len(tc.want)] != "Name" {
+				t.Errorf("赵子亟：头行追加块应以 Name 开头：%v", names)
+			}
+		}
+		if _, ok := fields["NotPositive"]; ok != (tc.name == "护院") {
+			t.Errorf("%s：NotPositive 在场 = %v，want %v（被动怪才发）", tc.name, ok, tc.name == "护院")
+		}
+		if _, ok := fields["MPRatio"]; ok {
+			t.Errorf("%s：静止建档不应有 MPRatio（官服只给走着建档的发）", tc.name)
+		}
+		// 变换块：静止建档速度槽 0 / 标志 0；朝向归一到 [0, 2π)。
+		body := frame[10:]
+		if got := math.Float32frombits(binary.LittleEndian.Uint32(body[40:])); got != 0 {
+			t.Errorf("%s：速度槽 = %v, want 0", tc.name, got)
+		}
+		if got := binary.LittleEndian.Uint32(body[56:]); got != 0 {
+			t.Errorf("%s：标志 = %d, want 0", tc.name, got)
+		}
 	}
 
-	// #1 带武器形：WeaponName/FixedBeHitAct/SelfForceID 在场，
-	// Photo/CursorShape/MPRatio/karma 族缺席。
-	armed := Spawn{
-		ObjectID: ObjectIDAt(1), OwnerID: OwnerIDOf(ObjectIDAt(1)),
-		ConfigID: "monv010200",
-		Template: map[string]string{
-			"ID": "monv010200", "Resource": `npc\monster500`, "NpcType": "14",
-			"Level": "1", "WeaponName": `npc\w_qiang01`, "WeaponMode": "hand1_1",
-		},
+	// 走着建档（巡逻采样在走）：速度槽＝步速、标志 1，AIEffect / MPRatio 跟着发；朝向 -1 归一成 5.2831855。
+	walker := Spawn{ObjectID: ObjectIDAt(5), OwnerID: OwnerIDOf(ObjectIDAt(5)), Orient: -1, State: "walk",
+		Template: map[string]string{"ID": "cd469", "Resource": `npc\worldnpc009`, "NpcType": "98", "WalkSpeed": "1.5",
+			"Camp": "1", "NeedRotate": "1", "Character": "1", "KarmaLevel": "0"}}
+	frame := walker.Frame0x28()
+	body := frame[10:]
+	if got := math.Float32frombits(binary.LittleEndian.Uint32(body[40:])); got != 1.5 {
+		t.Errorf("走着建档：速度槽 = %v, want 1.5", got)
 	}
-	fields = decode0x28Fields(t, armed.Frame0x28())
-	for _, name := range []string{"WeaponName", "FixedBeHitAct", "SelfForceID"} {
+	if got := binary.LittleEndian.Uint32(body[56:]); got != 1 {
+		t.Errorf("走着建档：标志 = %d, want 1", got)
+	}
+	if yaw := math.Float32frombits(binary.LittleEndian.Uint32(body[20:])); math.Abs(float64(yaw)-5.2831855) > 1e-5 {
+		t.Errorf("朝向 -1 应归一成 5.2831855，得 %v", yaw)
+	}
+	fields := decode0x28Fields(t, frame)
+	for _, name := range []string{"AIEffect", "MPRatio", "Camp", "NeedRotate"} {
 		if _, ok := fields[name]; !ok {
-			t.Errorf("#1 带武器形缺字段 %s", name)
+			t.Errorf("走着建档缺 %s", name)
 		}
 	}
-	for _, name := range []string{"Photo", "CursorShape", "MPRatio", "HasKarma", "Character", "KarmaLevel", "OriginPara1"} {
-		if _, ok := fields[name]; ok {
-			t.Errorf("#1 带武器形不应有 %s（官方 #1 样本无此行）", name)
+	// 模板带业报列（Character 有值、KarmaLevel 0）：三比例之后 Character 与常量段都在（官服 cd469）。
+	names := names0x28(t, frame)
+	at := -1
+	for i, n := range names {
+		if n == "HPRatio" {
+			at = i
 		}
+	}
+	wantTail := "HPRatio,MPRatio,ParryRatio,HitHPRatio,HasKarma,Character,KarmaLevel,OriginPara1,OriginPara2,OriginPara3"
+	if at < 0 || at+10 > len(names) || strings.Join(names[at:at+10], ",") != wantTail {
+		t.Errorf("业报族应在三比例之后：%v", names)
 	}
 }
 
@@ -567,7 +678,16 @@ func TestFrame0x28SummonBlock(t *testing.T) {
 			t.Errorf("普通对象 %s = %d, want 100", name, got)
 		}
 	}
-	if got := math.Float32frombits(binary.LittleEndian.Uint32(fields["CollideRadius"])); got != 0.905 {
-		t.Errorf("普通对象 CollideRadius = %v, want 0.905（召唤物才不带碰撞体）", got)
+	// 普通对象：模板没有模型半径列 → 官服缺省 0.5（召唤物才不带碰撞体）。
+	if got := math.Float32frombits(binary.LittleEndian.Uint32(fields["CollideRadius"])); got != 0.5 {
+		t.Errorf("普通对象 CollideRadius = %v, want 0.5（召唤物才不带碰撞体）", got)
 	}
+}
+
+// orDefault 旋转三元组一段的缺省（"0.0"）。
+func orDefault(part string) string {
+	if part == "" {
+		return "0.0"
+	}
+	return part
 }

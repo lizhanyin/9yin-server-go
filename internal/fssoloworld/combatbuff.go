@@ -305,6 +305,9 @@ const (
 // buffFrameFlag 带标志的 m169 帧。持久 buff（没有到期时刻）到期位发 0（官服架招
 // 主 buff：初始账号登陆-任务-入门 1037.686）。
 func (s *Server) buffFrameFlag(flag int32, target script.Handle, buff combatBuff) []byte {
+	if buff.hidden { // 只在服务端算属性的 buff：客户端不知道它，挂 / 摘都不发 m169
+		return nil
+	}
 	targetIdent, targetName, _ := s.identOf(target)
 	casterIdent, casterName, _ := s.identOf(buff.caster)
 	expiry := int64(0)

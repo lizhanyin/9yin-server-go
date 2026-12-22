@@ -197,6 +197,7 @@ func Run(opt Options) error {
 	// 招式描述：同名状态行按它核条件。读不到时同名状态行全关着（条件没法核，宁可少一个效果）。
 	if skillRaw, err := res.ReadFile(filepath.Join(opt.Client, filepath.FromSlash(SkillDescFile))); err == nil {
 		g.skillDescs = parseSkillText(skillRaw)
+		g.skillNames = parseSkillNames(skillRaw) // 招式的名字：状态名是别的招式的名字时用（giver.go）
 	}
 
 	outDir := filepath.Join(opt.Out, "ini", "Skill")
@@ -409,6 +410,9 @@ type gen struct {
 	audit    []auditLine
 	// 同名状态行（sameNameRow）：招式描述（键小写；nil = 文案表没读到）与数字尾缀状态的族。
 	skillDescs map[string]map[int]string
+	// skillNames 招式的名字（键小写；nil = 文案表没读到）与名字 → 招式号：状态名是别的招式的名字时用（giver.go）。
+	skillNames  map[string]string
+	bySkillName map[string][]string
 	// unresolved 条件句里对不上状态号的名字（「若目标存在“泽”」的泽）→ 出现次数；报告里列出来看是哪些对不上。
 	unresolved map[string]int
 	numeric    map[string][]string // 去掉数字尾缀的 ID → 带尾缀的 ID（尾缀的数升序）；首次用时建
@@ -1163,16 +1167,30 @@ func configRows(skills *skilldata.Catalog, g *gen, skill string, level int) []co
 		}
 	}
 	// 同名状态：架招 / 被动技的不算；族员可见、有时长的才是挂在身上的状态。
-	if def.EffectType == 3 || def.LaunchType != 0 || !g.known["buf_"+skill] {
+	if def.EffectType == 3 || def.LaunchType != 0 {
 		return out
 	}
-	ids := g.sameNameIDs(skill)
+	ids, root := g.sameNameIDs(skill), "buf_"+skill
+	// 本招的名字命名的状态挂在别的招式的号下的（魅影幢幢的 buf_CS_jh_myjf02）：补进族里（giver.go）。本招按号没有根的
+	// 只看补进来的——号下的数字尾缀是别的状态（野球拳·壹号下的「石化 / 突击」），族照旧不铺。
+	extra := g.displacedStates(skill, ids)
+	if !g.known[root] {
+		if len(extra) == 0 {
+			return out
+		}
+		ids, root = extra, extra[0]
+	} else {
+		ids = append(ids, extra...)
+	}
+	extraOf := map[string]bool{}
+	for _, id := range extra {
+		extraOf[id] = true
+	}
 	if def.IsDamage != 1 { // 非伤害技没有命中事件：只留根那一行关着写明原因，不铺族
 		ids = ids[:1]
 	}
 	// 分档 / 分段：后续状态与根同名又同性质（负面 / 增益），或自己的描述去掉数字后与别的成员一样
 	// （wx_ 一族的「化解内力毒瓶 _02…_04」「阳关三叠（减速） _01…_09」）——同一个状态的好几档，不是另一种效果。
-	root := "buf_" + skill
 	rootNegative := g.harmfulState(root)
 	if rb, err := skills.Buff(root, max(level, 1)); err == nil {
 		rootNegative = rb.IsDamage || rootNegative
@@ -1189,7 +1207,9 @@ func configRows(skills *skilldata.Catalog, g *gen, skill string, level int) []co
 			continue
 		}
 		negative := buff.IsDamage || g.harmfulState(id)
-		staged := id != root && (g.names[id] != "" && g.names[id] == g.names[root] && negative == rootNegative || keys[g.descKey(id)] >= 2)
+		// 补进来的名字就是本招的名字，与根同名说明不了什么：只按说明判是不是同一个状态的几档。
+		staged := id != root && (g.names[id] != "" && g.names[id] == g.names[root] && negative == rootNegative && !extraOf[id] ||
+			keys[g.descKey(id)] >= 2 && extraOf[id] == extraOf[root])
 		add(g.sameNameRow(skill, level, def, id, buff, staged))
 	}
 	return out
@@ -1220,6 +1240,8 @@ const (
 	whySameCondFar      = "招式的同名状态：没点名，招架 / 几率写的是对%s那一份的——这一份带不带没写"
 	whySameSide         = "招式的同名状态：全文只写了给%s，状态又是%s、自己又没写效果——给谁两可"
 	whySameHarmSelf     = "招式的同名状态：状态的名字就是控制 / 负面（定身、眩晕…），点名的几句却把它写给自己——给谁两可"
+	whySameOtherSkill   = "招式的同名状态：状态名是别的招式的名字（%s＝%s），本招的名字和描述都没提它——是那一招给的，本招不挂"
+	whySameDisplaced    = "招式的同名状态：名字是本招的名字、却挂在别的招式号下——描述没点名、也没写它的效果，是哪一拍挂的说不准"
 	// 整句进报告的 why 统计；行上写的是整句加括号里的状态（closeDeadConds）。
 	whySameCondState = "招式的同名状态：带条件：要带着的状态本服没有开着的行挂它——条件永远不成立"
 	// 给谁的三种引擎还没有的挂法（2026-12-18 用户补的口径：己方＝队伍 / 同阵营多人；敌方在阵法 / 琴里是影响范围内的
@@ -1465,6 +1487,18 @@ func (g *gen) sameNameRow(skill string, level int, def skilldata.Definition, buf
 		return row
 	}
 	plain := skilldesc.Normalize(text)
+	// 状态名是别的招式的名字、本招的名字和描述都没提它（buf_CS_jh_myjf02「魅影幢幢」之于敛影逃形）：那一招给的，本招不挂。
+	// 描述写了它的效果的照旧（sharedNumber：状态说明里带单位的数招式描述里也有，giver.go）。只看根那一行：族里的后续
+	// 状态本来就关着，换个原因只会把各等级拆开。
+	if root {
+		if owner, owners := g.otherOwners(skill, buffID, plain); len(owners) > 0 && !sharedNumber(g.stateDescAll(buffID), plain) {
+			if owner == "" {
+				owner = strings.Join(owners, " / ") // 同名的招式有好几套，认不出是哪一招的：都列上
+			}
+			row.clause, row.why = clipRunes(plain, sameClauseMax), fmt.Sprintf(whySameOtherSkill, g.names[buffID], owner)
+			return row
+		}
+	}
 	scan, side, named := stateScan(text, g.names[buffID])
 	harmful := row.target == skilldesc.TargetVictim
 	// 给己方 / 范围内的敌对目标 / 单个目标：引擎只有「自身」与「这一击的对方」两种挂法，这三种关着写明。
@@ -1488,6 +1522,9 @@ func (g *gen) sameNameRow(skill string, level int, def skilldata.Definition, buf
 	switch {
 	case !root && !named && !g.twinEvidence(text, buffID):
 		row.why = whySameTwin
+		if g.names[buffID] != "" && g.names[buffID] == g.skillLabel(skill) && !g.inFamily(skill, buffID) {
+			row.why = whySameDisplaced
+		}
 		return row
 	case harmful && kwSide(plain) == skilldesc.TargetSelf:
 		row.target = skilldesc.TargetSelf // 全文一个对方词都没有、只写了自身：负面也在自己身上
@@ -2513,6 +2550,27 @@ func parseSkillText(raw []byte) map[string]map[int]string {
 			out[skill] = map[int]string{}
 		}
 		out[skill][level] = text
+	}
+	return out
+}
+
+// parseSkillNames 招式的名字：同一张文案表里 CS_xxx=名 的行（键小写；只认玩家武学的族，CS_ / wx_ / wuji_）。
+// desc_ 开头的是描述、值还是键名的（指到别处的）不是名字。
+func parseSkillNames(raw []byte) map[string]string {
+	out := map[string]string{}
+	sc := bufio.NewScanner(bytes.NewReader(toUTF8(raw)))
+	sc.Buffer(make([]byte, 1<<20), 1<<20)
+	for sc.Scan() {
+		key, text, ok := strings.Cut(sc.Text(), "=")
+		if !ok {
+			continue
+		}
+		key, text = strings.ToLower(strings.TrimSpace(key)), strings.TrimSpace(text)
+		if text == "" || strings.HasPrefix(text, "desc_") ||
+			!strings.HasPrefix(key, "cs_") && !strings.HasPrefix(key, "wx_") && !strings.HasPrefix(key, "wuji_") {
+			continue
+		}
+		out[key] = text
 	}
 	return out
 }

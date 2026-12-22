@@ -17,7 +17,8 @@ package fssoloworld
 //	          「有村民从村口大门逃出来了，快去保护」→ 194.1 秒打手出现）：出怪前
 //	          taskSpawnCueLead 发一次 on_task_wait、出怪后发 on_task_spawn，演出
 //	          （村民逃、打手去追打）由任务脚本在这两个钩子里排（npcduellua.go；
-//	          lua/task/task1341.lua）。中途挪开就作废重计。
+//	          lua/task/task1341.lua）。中途挪开就作废重计。触发器那一行本身就是
+//	          特效对象（圈 / 箭头）：成为当前步就物化给玩家看（taskmarks.go）。
 //	步骤怪	这一步在场景里摆了猎杀行要的那只怪（模板是战斗类）：1341 的 518＝迟谷
 //	          摆在湖滩 (155,5.7,-101)、1343 的 519 护院×3 与 520 韩枫、1346 的 521
 //	          崔仁兴、1349 的 534 木桩。这一步成为当前步就刷在摆点上；怪带着自己的
@@ -166,6 +167,7 @@ type taskSpawnSynth struct {
 type taskSpawnPlan struct {
 	monsters []npcfeed.Spawn    // 步骤怪：猎杀目标在前、护驾在后；对象号未定
 	triggers []taskSpawnTrigger // 区域触发器；有它的步骤要玩家走到点上停下才刷
+	marks    []npcfeed.Spawn    // 引导标记：触发器那一行本身要物化成的特效对象（箭头 / 圈；taskmarks.go）
 	synth    *taskSpawnSynth    // 没有步骤怪：按猎杀行现合成，围着触发器刷
 	prop     *taskSpawnProp     // 脚本步（taskprop.go）：只用来认这一步；物件本身挂在玩家身上、不随会话刷
 }
@@ -178,6 +180,7 @@ type taskSpawnSession struct {
 	// spawned 这一轮已经刷出来了；failed 刷失败——这一步回到占位推进。
 	spawned, failed bool
 	objects         []uint32  // 已生成的对象号
+	marks           []uint32  // 已进场的引导标记（不算怪；taskmarks.go）
 	respawnAt       time.Time // 怪都没了且步未满时，这之后可以再刷一轮
 	// restAt / restX / restZ 玩家上一次「换位置」的时刻与位置（到点刷怪判「停下」用；
 	// 零值＝还没看过）。
@@ -222,6 +225,7 @@ func (s *Server) taskSpawnPlanOf(scene string, task taskdata.Task, step taskdata
 					radius = taskSpawnTriggerRadius
 				}
 				plan.triggers = append(plan.triggers, taskSpawnTrigger{x: float64(ts.X), y: float64(ts.Y), z: float64(ts.Z), radius: radius})
+				plan.marks = append(plan.marks, ts.Spawn) // 这一行本身官服也建出来（1341 接任务那一拍的圈与箭头）
 			}
 			continue
 		}
@@ -364,10 +368,14 @@ func (s *Server) taskSpawnSync(pl *Player) {
 			if pl.taskMovie != nil {
 				continue // 任务影像在播：官服的怪是影像结束后才刷的；影像收尾会对账
 			}
-			if ss.spawned || (ss.plan.synth != nil && !fresh) {
-				continue // 在场上 / 等玩家到点停下：都由 taskSpawnPoll 放行
+			if !ss.spawned && !(ss.plan.synth != nil && !fresh) { // 在场上 / 等玩家到点停下的由 taskSpawnPoll 放行
+				s.taskSpawnFire(pl, id, ss, pl.roleState.Position)
 			}
-			s.taskSpawnFire(pl, id, ss, pl.roleState.Position)
+			if len(ss.marks) == 0 && len(ss.plan.marks) > 0 {
+				// 引导标记（圈 / 箭头）跟着这一步进场（taskmarks.go）；排在怪之后——官服 518 / 520
+				// 迟谷 / 韩枫与指着它们的箭头同一批建档、怪在前。
+				ss.marks = s.taskSpawnMarks(pl, ss)
+			}
 		}
 	}
 	for id, ss := range pl.taskSpawns {
@@ -376,6 +384,7 @@ func (s *Server) taskSpawnSync(pl *Player) {
 			delete(pl.taskSpawns, id)
 		}
 	}
+	s.taskStepMarksSync(pl, scene) // 没有会话的步骤的引导标记（576 跳房的三个圈；taskmarks.go）
 }
 
 // taskSpawnOnMove 玩家位移之后（position.go absorbPlayerPosition）。位移上报很密，
@@ -645,6 +654,12 @@ func taskSpawnProactive(template map[string]string) bool {
 // taskSpawnOne 把一只任务怪放进玩家的场景：对象号现取、登记成它的运行时对象
 // （只有它看得到、离场随清）、物化帧即时下发（GM 木桩 / 踢馆怪同一条路）。
 func (s *Server) taskSpawnOne(pl *Player, spawn npcfeed.Spawn) (uint32, error) {
+	return s.taskSpawnObject(pl, spawn, true)
+}
+
+// taskSpawnObject 同 taskSpawnOne；task＝标不标「任务刷怪生成的」（主动索敌与「这一步的怪」都按这个标
+// 找，gmdummy.go taskSpawnsOf）。引导标记（taskmarks.go）不标：它们不打人，也不算这一步的怪。
+func (s *Server) taskSpawnObject(pl *Player, spawn npcfeed.Spawn, task bool) (uint32, error) {
 	pl.npcMu.Lock()
 	scene, entered := pl.npcScene, pl.npcVisible != nil
 	pl.npcMu.Unlock()
@@ -665,7 +680,7 @@ func (s *Server) taskSpawnOne(pl *Player, spawn npcfeed.Spawn) (uint32, error) {
 		pl.npcMu.Unlock()
 		return 0, errTaskSpawnNotEntered
 	}
-	s.dynamic.add(&dynamicObject{spawn: spawn, owner: persistKey(pl.Conn1, pl.Conn2), scene: scene, task: true})
+	s.dynamic.add(&dynamicObject{spawn: spawn, owner: persistKey(pl.Conn1, pl.Conn2), scene: scene, task: task})
 	pl.npcVisible[spawn.ObjectID] = true
 	pl.npcMu.Unlock()
 	for _, frame := range frames {
@@ -690,6 +705,10 @@ func (s *Server) taskSpawnAnyAlive(ss *taskSpawnSession) bool {
 // 的清尸流程（提前注销会让那次清尸回调作废，尸体永远留在客户端上），刚被打死的那只
 // 更是还在 afterNpcDeath 的栈里。它们随后自己注销（一次性对象）。调用方持 taskMu。
 func (s *Server) taskSpawnDespawn(pl *Player, ss *taskSpawnSession) {
+	for _, id := range ss.marks { // 引导标记不是怪：一律发 0x0E 注销（官服 #3942）
+		s.releaseDynamic(id, true)
+	}
+	ss.marks = nil
 	for _, id := range ss.objects {
 		if f := s.existingFighter(ss.scene, id); f != nil && f.isDead() {
 			continue
@@ -713,6 +732,13 @@ func (s *Server) taskSpawnAbort(pl *Player) {
 		s.releaseDynamic(id, true) // 脚本步的物件（taskprop.go）同样发移除帧清掉
 	}
 	pl.taskProps = nil
+	for step := range pl.taskStepMarks {
+		s.taskStepMarkRelease(pl, step) // 没有会话的步骤的引导标记（taskmarks.go）
+	}
+	for index := range pl.taskPropMarks {
+		s.taskPropMarkRelease(pl, index) // 灭火圈随房子清掉（taskmarks.go）
+	}
+	pl.taskStepMarks = nil
 }
 
 // taskSpawnDrop 进新场景 / 下线：会话态直接清，不发帧——怪随 releasePlayerDummies
@@ -720,6 +746,7 @@ func (s *Server) taskSpawnAbort(pl *Player) {
 func (s *Server) taskSpawnDrop(pl *Player) {
 	pl.taskMu.Lock()
 	pl.taskSpawns = nil
-	pl.taskProps = nil // 脚本步的物件登记同清（物件随下一行 releasePlayerDummies 注销）
+	pl.taskProps = nil                            // 脚本步的物件登记同清（物件随下一行 releasePlayerDummies 注销）
+	pl.taskStepMarks, pl.taskPropMarks = nil, nil // 引导标记的登记同清（taskmarks.go）
 	pl.taskMu.Unlock()
 }

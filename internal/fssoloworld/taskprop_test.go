@@ -23,8 +23,9 @@ import (
 )
 
 const (
-	taskPropHouseID = "Npcborn003101"  // 燃烧的房子（摆放表 523 行）
-	taskPropBossID  = "bossborn003002" // 520 的猎杀目标（韩枫）
+	taskPropHouseID = "Npcborn003101"    // 燃烧的房子（摆放表 523 行）
+	taskPropRingID  = "museborn_ydtx_8a" // 523 的灭火圈（触发器那一行本身，随房子进场 / 撤）
+	taskPropBossID  = "bossborn003002"   // 520 的猎杀目标（韩枫）
 	taskPropBucket  = "useitem_museborn_2"
 	// 523 的触发器 museborn_ydtx_8a：圆心 (103.211, 16.068, -121.870)，摆放行 radius=10。
 	taskPropFireX, taskPropFireZ = 103.211, -121.870
@@ -101,6 +102,20 @@ func taskPropHouseOf(t *testing.T, s *Server, pl *Player) npcfeed.Spawn {
 	return npcfeed.Spawn{}
 }
 
+// taskPropRingOf 场上的灭火圈（523 摆放里的引导标记行，随房子进场；taskmarks.go）。
+func taskPropRingOf(t *testing.T, s *Server, pl *Player) npcfeed.Spawn {
+	t.Helper()
+	ids := pl.taskPropMarks[523]
+	if len(ids) != 1 {
+		t.Fatalf("场上应有一个灭火圈: %v", ids)
+	}
+	spawn, ok := s.dynamic.spawnOf(taskSpawnScene, ids[0])
+	if !ok {
+		t.Fatalf("灭火圈 %X 不在场", ids[0])
+	}
+	return spawn
+}
+
 // taskPropBucketRow 背包里的水桶行。
 func taskPropBucketRow(t *testing.T, pl *Player) rolestate.BagItem {
 	t.Helper()
@@ -149,10 +164,31 @@ func taskPropLines(t *testing.T, s *Server, pl *Player, frames [][]byte, extra m
 	for _, spawn := range taskSpawnMonsters(s, pl) {
 		names[spawn.ObjectID] = spawn.ConfigID
 	}
+	for _, ss := range pl.taskSpawns { // 引导标记（taskmarks.go）不标任务刷怪，上面的循环里没有
+		for _, id := range ss.marks {
+			if spawn, ok := s.dynamic.spawnOf(taskSpawnScene, id); ok {
+				names[id] = spawn.ConfigID
+			}
+		}
+	}
 	for index, id := range pl.taskProps {
 		names[id] = taskPropSteps[index].prop
 		if spawn, ok := s.dynamic.spawnOf(taskSpawnScene, id); ok {
 			names[id] = spawn.ConfigID
+		}
+	}
+	for _, ids := range pl.taskPropMarks { // 脚本步的引导标记（灭火圈；taskmarks.go）
+		for _, id := range ids {
+			if spawn, ok := s.dynamic.spawnOf(taskSpawnScene, id); ok {
+				names[id] = spawn.ConfigID
+			}
+		}
+	}
+	for _, m := range pl.taskStepMarks { // 没有会话的步骤的引导标记（taskmarks.go）
+		for _, id := range m.ids {
+			if spawn, ok := s.dynamic.spawnOf(taskSpawnScene, id); ok {
+				names[id] = spawn.ConfigID
+			}
 		}
 	}
 	label := func(id uint32) string {
@@ -252,8 +288,8 @@ func taskPropReadBar(row rolestate.BagItem) []string {
 }
 
 // 任务轮得到它房子就在场上：接取 1343 的对账里燃烧的房子进场（建档 → 碰撞体 / 不可攻击 /
-// 火焰 buff / 缩放，官服 #6407 那几项），排在护院之前；领完水桶翻到 523 不另刷。523 刷得出，
-// 不占位推进。
+// 火焰 buff / 缩放，官服 #6407 那几项），灭火圈跟在房子后头（同一批、房子在前），都排在护院
+// 之前；领完水桶翻到 523 不另刷。523 刷得出，不占位推进。
 func TestTaskPropHouseSpawnsBurning(t *testing.T) {
 	s, pl, frames := newTaskSpawnFixture(t, 53)
 	taskPropAccept1343(t, s, pl)
@@ -268,6 +304,7 @@ func TestTaskPropHouseSpawnsBurning(t *testing.T) {
 		"28 " + taskPropHouseID,
 		fmt.Sprintf("2D %s{CollideRadius=0.375,CantBeAttack=1,BufferInfo1=2B3,%X,%X,0,0,0,Level=1,Scale=0.750,0.750,0.750}",
 			taskPropHouseID, house.ObjectID, house.OwnerID),
+		"28 " + taskPropRingID,
 	}
 	if len(created) < len(want) {
 		t.Fatalf("接取后燃烧的房子应进场:\n%s", strings.Join(created, "\n"))
@@ -279,6 +316,30 @@ func TestTaskPropHouseSpawnsBurning(t *testing.T) {
 	}
 	if len(rest) == 0 || rest[0] != "28 "+taskResetGuardID {
 		t.Fatalf("房子之后应是护院建档: %v", created)
+	}
+	// 灭火圈刷在触发器圆心（官服 #6405 那一条的摆点），建档值对与官服同形；不是战斗体、不算任务怪。
+	ring := taskPropRingOf(t, s, pl)
+	if math.Abs(float64(ring.X)-103.211) > 1e-3 || math.Abs(float64(ring.Y)-16.068) > 1e-3 ||
+		math.Abs(float64(ring.Z)+121.87) > 1e-3 {
+		t.Fatalf("灭火圈应刷在摆点 (103.211, 16.068, -121.870): %+v", ring)
+	}
+	at := taskSpawnFrameIndex(*frames, ring, 0x28)
+	if at < 0 {
+		t.Fatalf("灭火圈应物化一条: ops=% x", opOf(*frames))
+	}
+	assertLines(t, mark0x28Props(t, (*frames)[at]), []string{
+		"CollideRadius=0.5", "State=stand", "Type=4", `Resource=npc\itemnpc057_tg2`, "RotatePara=0.0,0.0,0.0",
+		"ConfigID=museborn_ydtx_8a", `Photo=icon\monster\fbboss00169.png`, "NpcType=202", "ActionSpeed=1",
+		"Level=1", "BossLevel=1", "IDCard=null,null,null,null,null", "BornAction=stand", "WeaponMode=hand_0",
+		"HPRatio=100", "ParryRatio=100", "HitHPRatio=100",
+	}, "灭火圈的建档帧")
+	if s.existingFighter(taskSpawnScene, ring.ObjectID) != nil {
+		t.Fatal("灭火圈不是战斗体，不该建战斗体")
+	}
+	for _, spawn := range s.dynamic.taskSpawnsOf(persistKey(pl.Conn1, pl.Conn2), taskSpawnScene) {
+		if strings.EqualFold(spawn.ConfigID, taskPropRingID) {
+			t.Fatal("灭火圈不该标成任务刷怪生成的")
+		}
 	}
 
 	// 房子只对本人物化、是一次性对象；不是战斗体、不带怪物档的警戒 / 追击。
@@ -327,6 +388,7 @@ func TestTaskPropHouseSpawnsBurning(t *testing.T) {
 func TestTaskPropUseBucketPutsOutFire(t *testing.T) {
 	s, pl, frames := newTaskSpawnFixture(t, 54)
 	house := taskPropToFire(t, s, pl, frames)
+	ring := taskPropRingOf(t, s, pl)
 	row := taskPropBucketRow(t, pl)
 	pl.roleState.Position = taskPropFireSpot
 	*frames = nil
@@ -357,9 +419,13 @@ func TestTaskPropUseBucketPutsOutFire(t *testing.T) {
 		`m24 obj(350000f3/102a) 40 "task_ok"`,
 		"m18 " + taskTestIdent(taskResetSpawn(t, s, taskPropGiveNPC)) + ` ""`,
 		"0E " + taskPropHouseID,
+		"0E " + taskPropRingID, // 灭火圈与房子同批撤（官服 #6525 / #6526）
 		"28 " + taskPropBossID,
+		// 指着韩枫的箭头跟着韩枫进场（官服 S#6551 同批、怪在前；taskmarks.go）：缩放在建档帧里。
+		"28 museborn_ydtx_9",
 	}
-	assertLines(t, taskPropLines(t, s, pl, *frames, map[uint32]string{house.ObjectID: house.ConfigID}), want, "读完")
+	assertLines(t, taskPropLines(t, s, pl, *frames, map[uint32]string{house.ObjectID: house.ConfigID, ring.ObjectID: ring.ConfigID}),
+		want, "读完")
 	if step, cur := taskPropTrack(t, pl); step != 4 || cur[2] != 1 {
 		t.Fatalf("灭火后应翻到 520: step=%d cur=%v", step, cur)
 	}
@@ -386,7 +452,8 @@ func TestTaskPropUseBucketPutsOutFire(t *testing.T) {
 	s.taskSpawnAbort(pl)
 	*frames = nil
 	s.npcTaskLocked(pl, func() { s.taskSpawnReconcile(pl) })
-	assertLines(t, taskPropLines(t, s, pl, *frames, nil), []string{"28 " + taskPropBossID}, "火灭后切图回来")
+	assertLines(t, taskPropLines(t, s, pl, *frames, nil), []string{"28 " + taskPropBossID,
+		"28 museborn_ydtx_9"}, "火灭后切图回来")
 	// 杀了韩枫、1343 自动提交（末步；进度行清掉、进已交表）：之后也不再出——进度行没了，
 	// 只剩「任务交了」这一条拦着（taskPropWanted）。
 	boss := taskSpawnLiveMonsters(s, pl)
@@ -572,15 +639,16 @@ func TestTaskPropReadEndsAfterStepChanged(t *testing.T) {
 func TestTaskPropHouseLeavesAndReturns(t *testing.T) {
 	s, pl, frames := newTaskSpawnFixture(t, 53)
 	house := taskPropToFire(t, s, pl, frames)
+	ring := taskPropRingOf(t, s, pl)
 	*frames = nil
 	s.taskSpawnAbort(pl)
-	assertLines(t, taskPropLines(t, s, pl, *frames, map[uint32]string{house.ObjectID: house.ConfigID}),
-		[]string{"0E " + taskPropHouseID}, "切图前作废")
+	assertLines(t, taskPropLines(t, s, pl, *frames, map[uint32]string{house.ObjectID: house.ConfigID, ring.ObjectID: ring.ConfigID}),
+		[]string{"0E " + taskPropHouseID, "0E " + taskPropRingID}, "切图前作废")
 	assertTaskMonsterGone(t, s, pl, house, "作废后")
 	if step, _ := taskPropTrack(t, pl); step != 3 {
 		t.Fatalf("作废会话不动任务进度: %d", step)
 	}
-	// 重登 / 切回来：对账把房子再刷出来。
+	// 重登 / 切回来：对账把房子与灭火圈再刷出来。
 	*frames = nil
 	s.npcTaskLocked(pl, func() { s.taskSpawnReconcile(pl) })
 	house2 := taskPropHouseOf(t, s, pl)
@@ -589,6 +657,7 @@ func TestTaskPropHouseLeavesAndReturns(t *testing.T) {
 		"28 " + taskPropHouseID,
 		fmt.Sprintf("2D %s{CollideRadius=0.375,CantBeAttack=1,BufferInfo1=2B3,%X,%X,0,0,0,Level=1,Scale=0.750,0.750,0.750}",
 			taskPropHouseID, house2.ObjectID, house2.OwnerID),
+		"28 " + taskPropRingID,
 	}
 	assertLines(t, got, want, "重登对账")
 	// 灭火这一步在做时下线：这一场按失败收掉，房子不动——任务没交、火没灭。
@@ -612,6 +681,7 @@ func TestTaskPropHouseLeavesAndReturns(t *testing.T) {
 		"28 " + taskPropHouseID,
 		fmt.Sprintf("2D %s{CollideRadius=0.375,CantBeAttack=1,BufferInfo1=2B3,%X,%X,0,0,0,Level=1,Scale=0.750,0.750,0.750}",
 			taskPropHouseID, house3.ObjectID, house3.OwnerID),
+		"28 " + taskPropRingID,
 	}, "作废待重置重登")
 }
 
@@ -632,6 +702,7 @@ func TestTaskPropHouseOnceReachable(t *testing.T) {
 		"28 " + taskPropHouseID,
 		fmt.Sprintf("2D %s{CollideRadius=0.375,CantBeAttack=1,BufferInfo1=2B3,%X,%X,0,0,0,Level=1,Scale=0.750,0.750,0.750}",
 			taskPropHouseID, house.ObjectID, house.OwnerID),
+		"28 " + taskPropRingID,
 	}, "前置交了、任务还没接：房子出场")
 }
 
@@ -732,6 +803,7 @@ func TestTaskPropUseBucketInstant(t *testing.T) {
 		t.Fatalf("微型产物的功能包应不读条: %+v", pack)
 	}
 	house := taskPropToFire(t, s, pl, frames)
+	ring := taskPropRingOf(t, s, pl)
 	row := taskPropBucketRow(t, pl)
 	pl.roleState.Position = taskPropFireSpot
 	*frames = nil
@@ -743,9 +815,12 @@ func TestTaskPropUseBucketInstant(t *testing.T) {
 		`m24 obj(350000f3/102a) 40 "task_ok"`,
 		"m18 " + taskTestIdent(taskResetSpawn(t, s, taskPropGiveNPC)) + ` ""`,
 		"0E " + taskPropHouseID,
+		"0E " + taskPropRingID,
 		"28 " + taskPropBossID,
+		// 指着韩枫的箭头跟着韩枫进场（官服 S#6551 同批、怪在前；taskmarks.go）：缩放在建档帧里。
+		"28 museborn_ydtx_9",
 	}
-	assertLines(t, taskPropLines(t, s, pl, *frames, map[uint32]string{house.ObjectID: house.ConfigID}), want, "瞬时")
+	assertLines(t, taskPropLines(t, s, pl, *frames, map[uint32]string{house.ObjectID: house.ConfigID, ring.ObjectID: ring.ConfigID}), want, "瞬时")
 	if step, cur := taskPropTrack(t, pl); step != 4 || cur[2] != 1 || taskBagCount(pl, taskPropBucket) != 1 {
 		t.Fatalf("瞬时使用应办成且不扣件: step=%d cur=%v 水桶=%d", step, cur, taskBagCount(pl, taskPropBucket))
 	}

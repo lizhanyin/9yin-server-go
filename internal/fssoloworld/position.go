@@ -187,6 +187,7 @@ func (s *Server) handleMovementUpload(pl *Player, message entergen.CustomInbound
 	case echoed && (state == moveStateTakeoff || state == moveStateAir || airLayout):
 		s.presenceAir(pl, entry, pos, airLayout)
 	}
+	s.qgAirJumpCost(pl, state, values) // 瞬时轻功的扣点：官服在本条上报的回显之后回点数帧
 }
 
 // handleTaskMsg C2S 327 任务消息：sub 0=放弃任务 [0, 任务号] → 放弃簇

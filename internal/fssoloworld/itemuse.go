@@ -1055,9 +1055,16 @@ func (s *Server) applyQingGongLearn(pl *Player, id string, b *frameBuilder) {
 	if id == qinggong.HighCategoryID {
 		targets = qinggong.HighRecordIDs
 	}
+	passive := false
 	for _, category := range targets {
 		if qingGongCategoryKnown(st, category) {
 			continue
+		}
+		// 基础动作自带的被动（qgdefine ExistBufID：下落高度修正）随类别学会生效。
+		if set := s.qingGongCatalogOf(); set != nil {
+			if def, ok := set.Actions.Lookup(category); ok && def.ExistBufID != "" {
+				passive = true
+			}
 		}
 		// 高阶六行已经以「本体带来的记录行」在客户端表里（先学了实例、再学页书）：
 		// 只落状态不发帧，否则六行在客户端翻倍。序与登录整块 QingGongCategoryIDs
@@ -1071,6 +1078,11 @@ func (s *Server) applyQingGongLearn(pl *Player, id string, b *frameBuilder) {
 		b.add(entergen.RecordAddRowFrame(b.ident.objectID, b.ident.ownerID, record,
 			uint16(len(st.QingGongCategories)), []entergen.RecordCell{entergen.RecordString(category)}))
 		st.QingGongCategories = append(st.QingGongCategories, category)
+	}
+	// 带被动的类别学会了：重推折算后的 DropHeightPub（官服：QingGongRec 行之后同一拍 10→14，
+	// 完整引导-女 S#5909 / #5910）。
+	if passive {
+		b.frames = append(b.frames, s.panelDeltaFrames(pl, false)...)
 	}
 	s.trace("item use: 轻功习得 %s（类别 %d 项）client=%d", id, len(st.QingGongCategories), pl.Conn1)
 	s.qingGongLearnNotify(pl, id, b)

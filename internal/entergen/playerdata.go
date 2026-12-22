@@ -166,11 +166,11 @@ func playerVitalBatchProps(ctx Context) []IndexedProperty {
 		props = append(props, ap(fmt.Sprintf("BufferInfo%d", slot), StringValue(bufferInfos[slot])))
 	}
 
-	// ---- motion 三件（物理流随后覆盖同名——官方同构）----
+	// ---- motion 三件（物理流随后覆盖同名——官方同构；DropHeightPub 带合值）----
 	props = append(props,
 		ap("Gravity", Float32Value(float32(gravity))),
 		ap("GravityAdd", panelSlot("GravityAdd")),
-		ap("DropHeightPub", Float32Value(100000)),
+		ap("DropHeightPub", Float32Value(DropHeightPubOf(panel.Snapshot()))),
 	)
 
 	// ---- 轻功/冲刺参数 28 条（qinggongMotionProperties 同值）----

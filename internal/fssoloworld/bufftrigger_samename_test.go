@@ -197,8 +197,8 @@ func TestTriggerProductSameNameRows(t *testing.T) {
 	}
 
 	// 条件系不到这一行的、给谁两可的、条件里的状态没人挂的：照旧关着写明。
-	closedWith("CS_jh_ftbz03", "buf_CS_jh_ftbz03", "招式的同名状态：带条件：招架 / 暴击写的是对目标的效果") // 封天掌：没点名、自身那一份，破防是对目标的效果
-	closedWith("CS_xt_gqml09", "buf_CS_xt_gqml09", "招式的同名状态：带条件：目标姿态")             // 倒地管的是额外伤害，不管定太平
+	closedWith("CS_jh_ftbz03", "buf_CS_jh_ftbz03", "招式的同名状态：状态名是别的招式的名字") // 千寻云岭：参横易晓是 CS_jh_ftbz02 的（2026-12-22 按名归位；原先关在「招架 / 暴击写的是对目标的效果」）
+	closedWith("CS_xt_gqml09", "buf_CS_xt_gqml09", "招式的同名状态：带条件：目标姿态")    // 倒地管的是额外伤害，不管定太平
 	closedWith("CS_jh_xfsyt04", "buf_CS_jh_xfsyt04", "招式的同名状态：状态的名字就是控制")
 	closedWith("CS_single_yfs", "buf_CS_single_yfs", "招式的同名状态：带条件：限定对象/场合")      // 仅对玩家管的是鼻青脸肿
 	closedWith("CS_jh_ncd04", "buf_CS_jh_ncd04", "招式的同名状态：带条件：招架 / 暴击写的是对目标的效果") // 棹青罗是自身那一份
@@ -422,5 +422,63 @@ func TestTriggerAddBuffClampsLevel(t *testing.T) {
 	f.strike()
 	if got := buffLevelOf(f, f.a, one); got != 1 {
 		t.Fatalf("载体 3 档、状态只有 1 档：应按 1 档挂，实得 %d", got)
+	}
+}
+
+// 状态名是别的招式的名字（2026-12-22，生成器 giver.go 的 otherOwners / displacedStates）：状态按号挂在敛影逃形
+// （buf_CS_jh_myjf02）名下却叫「魅影幢幢」——敛影逃形不挂它，魅影幢幢（CS_jh_myjf07）命中给自身挂；同类的几招都关着、
+// 原因写着是哪一招的；名字是本招的名字、挂在别的招式号下的，描述点名或写了效果的补进来开着。
+func TestTriggerProductStateNamedAfterOtherSkill(t *testing.T) {
+	cat := fullTriggers(t)
+	if _, _, missing := cat.Count(); missing {
+		t.Skip("仓内还没有 Buff_Trigger.xml（go run ./tools/datagen bufftrigger）")
+	}
+	otherSkill := "状态名是别的招式的名字"
+	for _, tc := range []struct{ skill, add string }{
+		{"CS_jh_myjf02", "buf_CS_jh_myjf02"},   // 敛影逃形 ← 魅影幢幢
+		{"CS_jy_yzq02", "buf_CS_jy_yzq02"},     // 鹰扬万里 ← 大鹏展翼
+		{"CS_kl_syl02", "buf_CS_kl_syl02"},     // 洒洒灵空 ← 朝云暮雨
+		{"CS_kl_syl03", "buf_CS_kl_syl03"},     // 鱼戏冷泉 ← 朝云暮雨
+		{"CS_xy_shl01_1", "buf_CS_xy_shl01_1"}, // 石火电光 ← 刀山火海
+	} {
+		for level := 1; level <= 12; level++ {
+			for _, row := range cat.All(tc.skill, level) {
+				if row.Event == "*" || row.Add != tc.add {
+					continue
+				}
+				if row.Enabled || !strings.Contains(row.Why, otherSkill) {
+					t.Errorf("%s 的 %s 应关着、原因写明是别的招式的: %+v", tc.skill, tc.add, row)
+				}
+			}
+		}
+	}
+	for _, tc := range []struct{ skill, add, event, target string }{
+		{"CS_jh_myjf07", "buf_CS_jh_myjf02", "hit", "self"},        // 魅影幢幢：并为自身添加“魅影幢幢”
+		{"CS_jh_ftbz02", "buf_CS_jh_ftbz03", "cast", "self"},       // 参横易晓：写了效果（【封天掌】招式伤害提高30%）
+		{"CS_jh_jhsyd02", "buf_CS_jh_jhsyd04_01", "hit", "victim"}, // 听竹问心：命中未招架的敌人内功防御降低15%
+		{"wx_wd_tymz03", "buf_wx_wd_tymz01_05", "hit", "self"},     // 天王托塔：自身增益挂在饿虎扑食的号下
+	} {
+		found := false
+		for level := 1; level <= 12 && !found; level++ {
+			for _, row := range cat.All(tc.skill, level) {
+				if row.Event == tc.event && row.Add == tc.add && row.Enabled && row.Target == tc.target && row.Why == "" {
+					found = true
+					break
+				}
+			}
+		}
+		if !found {
+			t.Errorf("%s 应有 %s → %s 挂 %s 的开着行", tc.skill, tc.event, tc.target, tc.add)
+		}
+	}
+	// 天王托塔的减速：生成器那一行带着「存在怒海奔潮」的条件，订正表顶成无条件的。
+	var slow *bufftrigger.Trigger
+	for _, row := range cat.All("wx_wd_tymz03", 1) {
+		if row.Event == "hit" && row.Add == "buf_wx_wd_tymz03" {
+			slow = &row
+		}
+	}
+	if slow == nil || !slow.Enabled || slow.Cond != "" || slow.Target != "victim" || !slow.FromOverride() {
+		t.Fatalf("天王托塔的减速应由订正表顶成无条件的: %+v", slow)
 	}
 }

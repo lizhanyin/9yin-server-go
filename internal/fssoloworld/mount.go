@@ -747,10 +747,11 @@ func (s *Server) rideDismountFrames(pl *Player) [][]byte {
 }
 
 // rideBaseSpeeds 不骑乘时的三个基值（本仓 0x0D 口径；设计书 §8.4——既有
-// JumpSpeed 8.0 / DropHeightPub 100000 不动，MoveSpeed＝面板合速度）。
+// JumpSpeed 8.0 不动，MoveSpeed＝面板合速度，DropHeightPub＝基值＋下落高度加成）。
 func (s *Server) rideBaseSpeeds(pl *Player) rideBaseSpeeds {
 	snap := currentPanelSnapshot(pl)
-	return rideBaseSpeeds{move: snap.X("RunSpeed") + snap.Slot("RunSpeedAdd"), jump: 8.0, drop: 100000}
+	return rideBaseSpeeds{move: snap.X("RunSpeed") + snap.Slot("RunSpeedAdd"), jump: 8.0,
+		drop: float64(entergen.DropHeightPubOf(snap))}
 }
 
 type rideBaseSpeeds struct{ move, jump, drop float64 }

@@ -4,11 +4,14 @@ package fssoloworld
 // 「激活经脉」特殊步、打木桩、最后的战斗（到点 → 影像 478 → 爆发 → 杀手与崔仁兴）。
 
 import (
+	"encoding/binary"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/lizhanyin/9yin-server-go/internal/clientdata"
 	"github.com/lizhanyin/9yin-server-go/internal/rolestate"
 )
 
@@ -417,7 +420,40 @@ func assertGuidePowerBurst(t *testing.T, s *Server, pl *Player, frames [][]byte)
 		if got := guideStepLinesWith(guideStepLines(t, frames), `m141 "skill_musejuben_`); len(got) != 7 {
 			t.Fatalf("每个剧本技能一条学会通知: %v", got)
 		}
+		// 每个技能先一行 BufferSkillRec [技能 | 变身 buff | 0]、再学会簇（官服 #11671 起每个技能
+		// 都是 S#8805 那一行在前）：技能栏靠这一行切成剧本技能。
+		want := make([]string, 0, 2*len(guidePowerBurstSkills))
+		for k, skill := range guidePowerBurstSkills {
+			want = append(want, fmt.Sprintf("row=%d %q %q 0", k, skill, "buf_musejuben_bianshen"), "m141:"+skill)
+		}
+		if got := guideBurstSkillOrder(t, frames); !slices.Equal(got, want) {
+			t.Fatalf("BufferSkillRec 行与学会通知的帧序 =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+		}
 	}
+}
+
+// guideBurstSkillOrder 爆发帧里与剧本技能有关的帧，按帧序：BufferSkillRec 的行加帧记成
+// 「row=<行> "<技能>" "<buff>" <末列>」，学会通知记成 m141:<技能>。
+func guideBurstSkillOrder(t *testing.T, frames [][]byte) []string {
+	t.Helper()
+	rec := clientdata.MustRecordIndexByName("BufferSkillRec")
+	var out []string
+	for _, f := range frames {
+		switch {
+		case f[0] == 0x11 && len(f) >= 17 && binary.LittleEndian.Uint16(f[10:]) == rec:
+			b := f[16:]
+			skill, n := taskTestCell(b, 7)
+			buff, n2 := taskTestCell(b[n:], 7)
+			flag, _ := taskTestCell(b[n+n2:], 1)
+			out = append(out, fmt.Sprintf("row=%d %s %s %s", binary.LittleEndian.Uint16(f[12:]), skill, buff, flag))
+		case f[0] == 0x1E:
+			line := taskMessageLine(t, f)
+			if id := strings.TrimPrefix(line, `m141 "`); id != line && strings.HasPrefix(id, "skill_musejuben_") {
+				out = append(out, "m141:"+id[:strings.Index(id, `"`)])
+			}
+		}
+	}
+	return out
 }
 
 // assertFinalBattleOnField 521 的崔仁兴一只＋杀手八只在场上。

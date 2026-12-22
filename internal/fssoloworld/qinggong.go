@@ -159,6 +159,9 @@ func (s *Server) qingGongCatalogOf() *qinggong.Set {
 		// 心法逐层效果（属性包）进面板：与 View46 行、QingGongRec 同一次登记——
 		// 进场 0x0D 的速度族加成位按快照取，晚登记的话进程重启后第一个登录的号吃不到。
 		entergen.SetQingGongPacks(qingGongPacksOf)
+		// 基础动作自带的被动（qgdefine ExistBufID）走 buff 目录的定义层包；取面在帧层里调、
+		// 不能冷装载——这里先把它装好。
+		s.buffCatalogOf()
 		// 心法的 buff 参数包（@BuffModifyPackRec → modifypack/buffpack.ini，按住型轻功
 		// 的每拍轻功值消耗走它）；缺表＝空集（扣点只按 buff 逐级行的 CCQGP）。
 		if packs, err := modifypack.Load(qingGongCatalogSet.Source(), modifypack.Buff); err == nil {
@@ -168,17 +171,23 @@ func (s *Server) qingGongCatalogOf() *qinggong.Set {
 	return qingGongCatalogSet
 }
 
-// qingGongPacksOf 已学轻功的属性包取面（entergen 登记面）：每个已学实例按存档层取
+// qingGongPacksOf 已学轻功的属性包取面（entergen 登记面）：生效的心法（qgActiveSkills）按存档层取
 // qgskillprop 该层行的 @PropModifyPackRec——踏波行 DriftSpeedAdd、八步登空
 // SndJumpSpeedAdd、追云赶月 AirRushDistAdd…都是速度族的加成位。目录里没有的实例、
-// 该层没有属性包的（大轻功本体）不给。
+// 该层没有属性包的（大轻功本体）不给。基础动作自带的被动（qgdefine ExistBufID：凌空踏虚 /
+// 扶摇步法 / 轻身术 / 高阶的下落高度修正——官服学凌空踏虚的同一拍推 DropHeightPub 10→14，
+// 完整引导-女 S#5909 / #5910）走 buff 目录的定义层包，同一张 buff 只算一次。
 func qingGongPacksOf(state rolestate.RoleState) []entergen.QingGongPackSource {
 	set := qingGongCatalogSet
 	if set == nil {
 		return nil
 	}
+	active := qgActiveSkills(&state)
 	var out []entergen.QingGongPackSource
 	for _, id := range state.QingGongSkills {
+		if !active[id] {
+			continue
+		}
 		skill, ok := set.Skill(id)
 		if !ok {
 			continue
@@ -188,6 +197,87 @@ func qingGongPacksOf(state rolestate.RoleState) []entergen.QingGongPackSource {
 			continue
 		}
 		out = append(out, entergen.QingGongPackSource{ID: id, Packs: packs})
+	}
+	catalog, seen := loadedBuffCatalog(), map[string]bool{}
+	for _, category := range state.QingGongCategories {
+		def, ok := set.Actions.Lookup(category)
+		if !ok || def.ExistBufID == "" || seen[def.ExistBufID] {
+			continue
+		}
+		seen[def.ExistBufID] = true
+		definition, levels, ok := catalog.Packs(def.ExistBufID, 1)
+		if !ok || len(definition)+len(levels) == 0 {
+			continue
+		}
+		out = append(out, entergen.QingGongPackSource{ID: "exist:" + def.ExistBufID,
+			Packs: append(append([]string(nil), definition...), levels...)})
+	}
+	return out
+}
+
+// qgActiveSkills 按运行内功选出的已学心法（用户 2026-12-21 / 12-22 裁决：按运行的内功选——门派心法
+// 只在本门内功运行时生效、不同门派之间不叠加；不限内功的江湖心法学了就生效，与门派心法**叠加**；
+// 都没有＝只用基础）。属性包 / 减消耗 / buff 参数包 / EndBuff 都从这一份取。高阶类不参与（学会即
+// 生效）；规则表缺席（qgactiverule.ini 不在）＝全部生效。
+func qgActiveSkills(state *rolestate.RoleState) map[string]bool {
+	set := qingGongCatalogSet
+	out := map[string]bool{}
+	if set == nil {
+		return out
+	}
+	rule, all := set.Rule, !set.Rule.Loaded()
+	for _, id := range state.QingGongSkills {
+		skill, ok := set.Skill(id)
+		if !ok {
+			continue
+		}
+		if skill.QingGongName == qinggong.HighCategoryID || all || rule.Unrestricted(id) || rule.Supports(state.CurNeiGong, id) {
+			out[id] = true
+		}
+	}
+	return out
+}
+
+// qgConsumeDec 基础动作的减消耗：该动作生效心法当前层的 Consumedec 相加（门派心法与江湖心法
+// 叠加；用户 2026-12-22）。
+func qgConsumeDec(state *rolestate.RoleState, category string) int32 {
+	set := qingGongCatalogSet
+	if set == nil {
+		return 0
+	}
+	active, dec := qgActiveSkills(state), int32(0)
+	for _, id := range state.QingGongSkills {
+		skill, ok := set.Skill(id)
+		if !ok || !active[id] || skill.QingGongName != category {
+			continue
+		}
+		dec += skill.ModifyPacksAt(skill.LevelOf(state.QingGongLevel[id])).ConsumeDec
+	}
+	return dec
+}
+
+// qgEndBuff 基础动作生效心法的 EndBuff（buff 名＋心法层）。
+type qgEndBuff struct {
+	id    string
+	level int32
+}
+
+// qgEndBuffsOf 基础动作生效心法的 EndBuff 与心法层，按已学顺序（门派心法与江湖心法的都挂、
+// 叠加；同一张 buff 只算一次；没有＝空）。
+func qgEndBuffsOf(state *rolestate.RoleState, category string) []qgEndBuff {
+	set := qingGongCatalogSet
+	if set == nil {
+		return nil
+	}
+	active, seen := qgActiveSkills(state), map[string]bool{}
+	var out []qgEndBuff
+	for _, id := range state.QingGongSkills {
+		skill, ok := set.Skill(id)
+		if !ok || !active[id] || skill.QingGongName != category || skill.EndBuff == "" || seen[skill.EndBuff] {
+			continue
+		}
+		seen[skill.EndBuff] = true
+		out = append(out, qgEndBuff{id: skill.EndBuff, level: skill.LevelOf(state.QingGongLevel[id])})
 	}
 	return out
 }
@@ -504,8 +594,8 @@ func (s *Server) qgGJMax(state *rolestate.RoleState) int32 {
 
 // qgPackProps 心法属性包落到、又不在可推面的速度位（部署根实测就这四位：跳跃 / 踏波 /
 // 冲刺速度 / 冲刺距离）。其余落点都在可推面，panelDeltaFrames 自己会推；
-// MaxGJQingGongPointAdd 另走 pushQingGongVitals；DropHeightAdd 不在官服属性表里（只有
-// DropHeightPub），容器解析不了、照旧跳过——它是客户端本地量。真数据根对拍钉住这个面
+// MaxGJQingGongPointAdd 另走 pushQingGongVitals；DropHeightAdd 是服务端内部位，折进
+// DropHeightPub 下发（entergen.DropHeightPubOf；paneldelta.go 的簇尾）。真数据根对拍钉住这个面
 // （TestQingGongPackPropsRealRoot）：包里多出别的位要过目。
 var qgPackProps = []string{"JumpSpeedAdd", "DriftSpeedAdd", "AirRushSpeedAdd", "LandRushDistAdd"}
 
@@ -520,8 +610,18 @@ func (s *Server) pushQingGongPanel(pl *Player) {
 		return
 	}
 	frames := s.panelDeltaFrames(pl, false)
+	s.sendFrames(pl, append(frames, s.pushQingGongPropsSince(pl, synced)...))
+}
+
+// pushQingGongPropsSince qgPackProps 这几位在 prev → 当前面板之间变了就补推的变化帧（不发）。
+// 换运行内功也会换掉生效的心法（qgActiveSkills）：neigonguse.go 的 215 流程在面板增量之后调它。
+func (s *Server) pushQingGongPropsSince(pl *Player, prev *entergen.PanelSnapshot) [][]byte {
+	if prev == nil {
+		return nil
+	}
+	var frames [][]byte
 	for _, name := range qgPackProps {
-		if synced.Slot(name) == pl.panelSynced.Slot(name) {
+		if prev.Slot(name) == pl.panelSynced.Slot(name) {
 			continue
 		}
 		value := pl.panelSynced.Slot(name)
@@ -529,7 +629,7 @@ func (s *Server) pushQingGongPanel(pl *Player) {
 			frames = append(frames, frame)
 		}
 	}
-	s.sendFrames(pl, frames)
+	return frames
 }
 
 // ---- C2S 217：激活 / 关闭 / 遗忘 ----

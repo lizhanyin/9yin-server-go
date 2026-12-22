@@ -169,9 +169,17 @@ func (s *Server) offlineSettleFrames(pl *Player, grooves [6]int32, faculty, logo
 
 // offlineLoginPush 登录就绪簇尾（官服大号登陆2 #1741–#1749 的序）：没结算的离线
 // 时段先结算（只改档——下面的 332 行要带上这一步折出来的当日奖励 / 奇遇）→ 三张
-// 记录表整推 → 离线转化簇 → 113 领奖窗 → OffLineTime 清零。没离线档零帧。
+// 记录表整推 → 离线转化簇 → 113 领奖窗 → OffLineTime 清零。没离线档零帧；新手
+// 副本里不下发（offlineInGuide——旧版本落的下线时刻在这里作废，不转化不弹窗）。
 func (s *Server) offlineLoginPush(pl *Player, now time.Time) int {
 	off := pl.roleState.Offline
+	if offlineInGuide(pl) {
+		if off != nil && off.DownUnix != 0 {
+			off.DownUnix = 0
+			s.sendRoleSave(pl)
+		}
+		return 0
+	}
 	id := pl.wireIdent()
 	sent := 0
 	settled := off != nil && off.DownUnix != 0

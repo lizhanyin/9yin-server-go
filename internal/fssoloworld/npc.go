@@ -177,6 +177,7 @@ func (s *Server) sceneNPCEnter(pl *Player, scene string, origin [4]float64) [][]
 	pl.placeFixAt = time.Now().Add(placeFixDelay) // 风水宝地：旧值带一分钟到期纠正（place.go）
 	pl.npcMoveState = nil
 	pl.taskMarks = nil // 对象号随场景变：任务标记缓存（taskrecord.go）重置
+	pl.npcGone = nil   // 对象号随场景变：剧情摘掉的 NPC 随进场重建（npcgone.go）
 	pl.npcMu.Unlock()
 	return frames
 }
@@ -568,6 +569,10 @@ func (s *Server) npcReconcile(pl *Player, pos [4]float64) {
 		return
 	}
 	scene, visible := pl.npcScene, pl.npcVisible
+	gone := map[uint32]bool{}
+	for id := range pl.npcGone {
+		gone[id] = true
+	}
 	pl.npcPos = pos
 	pl.npcMu.Unlock()
 
@@ -575,6 +580,18 @@ func (s *Server) npcReconcile(pl *Player, pos [4]float64) {
 	nowMs := time.Now().UnixMilli()
 	adds, removes, nowVisible := npcViewportDiff(catalog, pos, nowMs, visible, radius)
 	removes = s.pinDynamics(pl, removes, nowVisible)
+	if len(gone) > 0 { // 剧情摘掉的 NPC（npcgone.go）：不加回，也不算可见
+		kept := adds[:0]
+		for _, spawn := range adds {
+			if !gone[spawn.ObjectID] {
+				kept = append(kept, spawn)
+			}
+		}
+		adds = kept
+		for id := range gone {
+			delete(nowVisible, id)
+		}
+	}
 	pl.npcMu.Lock()
 	pl.npcVisible = nowVisible
 	pl.npcMu.Unlock()

@@ -95,7 +95,8 @@ func LoadTaskSpawns(root, dir string) (spawns []TaskSpawn, samples []string, err
 				}
 				continue
 			}
-			spawns = append(spawns, TaskSpawn{Spawn: spawn, StepID: stepID, StepType: intOf(row["TaskSubType"]), Radius: float32(radius)})
+			spawn.TaskStep, spawn.TaskStepType = stepID, intOf(row["TaskSubType"])
+			spawns = append(spawns, TaskSpawn{Spawn: spawn, StepID: stepID, StepType: spawn.TaskStepType, Radius: float32(radius)})
 		}
 	}
 	return spawns, samples, nil
