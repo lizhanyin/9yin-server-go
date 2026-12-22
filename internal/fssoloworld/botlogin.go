@@ -172,7 +172,9 @@ func (s *Server) botEnter(state rolestate.RoleState, cfg botConfig, profile *bot
 	b.tree = botBuildTree(cfg.mode)
 	s.botMirrorProps(bot, false) // 记属性基线：建档帧已带过血蓝比值，首拍不该原样重推
 	s.after(botFirstTick, func() { s.botTick(bot) })
-	s.trace("bot: %s 登场 client=%#x 模式=%s 场景=%s", bot.Name, key, b.mode, bot.roleState.Resource)
+	if !b.resident { // 投放器的常驻机器人成批上场：逐只的登场 / 下场流水不打（botFarmLog 每拍汇总）
+		s.trace("bot: %s 登场 client=%#x 模式=%s 场景=%s", bot.Name, key, b.mode, bot.roleState.Resource)
+	}
 	return bot, nil
 }
 
@@ -213,7 +215,9 @@ func (s *Server) botRetire(bot *Player) {
 	bot.bot.retired = true
 	s.players.SetPlayerState(bot, PlOffline)
 	s.playerLeave(bot)
-	s.trace("bot: %s 下场 client=%#x", name, key)
+	if !bot.bot.resident {
+		s.trace("bot: %s 下场 client=%#x", name, key)
+	}
 }
 
 // releasePlayerBots 生成者离场 / 下线 / 切场景：其机器人一并清除

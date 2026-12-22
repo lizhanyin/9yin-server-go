@@ -93,7 +93,7 @@ func (s *Server) allocSceneIdent(pl *Player) (wireIdent, bool) {
 	if !ok {
 		return wireIdent{}, false
 	}
-	s.trace("player ident: client=%d scene=%s(%d) obj=%08X own=%08X",
+	s.tracePlayer(pl, "player ident: client=%d scene=%s(%d) obj=%08X own=%08X",
 		pl.Conn1, dir, sceneID, objectID, ownerID)
 	return wireIdent{objectID: objectID, ownerID: ownerID}, true
 }

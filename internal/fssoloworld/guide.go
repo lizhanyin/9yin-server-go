@@ -298,7 +298,7 @@ func (s *Server) npcOperateModeGuide(pl *Player, why string) {
 	pl.roleState.OperateGuideShown = true
 	s.sendToClient(pl, frame)
 	s.sendRoleSave(pl)
-	s.trace("npc task guide: 操作模式引导 m704（%s，step=%d）client=%d", why, pl.roleState.GameStep, pl.Conn1)
+	s.tracePlayer(pl, "npc task guide: 操作模式引导 m704（%s，step=%d）client=%d", why, pl.roleState.GameStep, pl.Conn1)
 }
 
 // guideChoose 引导选择（C2S m972 与 gm guide 共用入口）：4＝初出茅庐，

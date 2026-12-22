@@ -8,8 +8,10 @@ package fssoloworld
 //	到点刷怪	这一步只摆了区域触发器（模板不是战斗类——1341 的 522：两个「无血条」
 //	          CommonNpc，其中一个在 (172,6,-124)，正是追踪文案 hunterinfo_522 里
 //	          「打手」超链接指的位置），怪本身（打手 NpcBorn003011）不在摆放表里。
-//	          玩家在任一个触发器里停下（平面距离 ≤ radius，没给按 5 米）时按猎杀行
-//	          现合成 Count 只、围着触发器中心刷出来；一轮只刷一次。
+//	          触发器只认 desc 带落点坐标的那一行（圈 museborn_ydtx_2a；箭头 museborn_ydtx_2
+//	          不是——官服打手是玩家在圈心停住 16.8 秒后出在圈里的，taskSpawnCueTriggers）。
+//	          玩家在圈里停下（平面距离 ≤ radius，没给按 5 米）时按猎杀行现合成 Count 只、
+//	          围着圈心刷出来；一轮只刷一次。
 //	          认「停下」不认「路过」：追踪栏的自动寻路从赵子亟那边跑向 (172,6,-124)，
 //	          直线正好穿过另一个触发器 museborn_ydtx_2 的圆——跑着过去就刷的话打手
 //	          落在半道上，人跑到指定位置反而看不到怪。
@@ -115,8 +117,9 @@ func taskSpawnWants(task taskdata.Task) bool {
 var (
 	// taskSpawnTriggerRadius 触发器行没给 radius 时的判定半径（米）。
 	taskSpawnTriggerRadius = rule.Float("Task", "TriggerRadius", "Value", 5.0, "触发器行没给 radius 时的判定半径（米）")
-	// taskSpawnRing 现合成的怪围着触发器中心站开的半径（米）。
-	taskSpawnRing = rule.Float("Task", "Ring", "Value", 3.0, "现合成的怪围着触发器中心站开的半径（米）")
+	// taskSpawnRing 现合成的怪围着触发器中心站开的半径（米）：一只时离圈心这么远（官服 1341 的
+	// 打手出在离圈心 0.96 米处——完整引导-女 194.061 秒 #3314），多只的站开到 3 米。
+	taskSpawnRing = rule.Float("Task", "Ring", "Value", 1.0, "现合成的怪围着触发器中心站开的半径（米）：一只时离圈心这么远（官服 1341 的打手出在离圈心 0.96 米处——完整引导-女 194.061 秒 #3314），多只的站开到 3 米")
 	// taskSpawnCap 一步最多刷几只（摆放行再多也只刷这么多）。
 	taskSpawnCap = dummySpawnMax
 	// taskSpawnRespawn 同一步两轮刷怪的最短间隔：刷出来的怪都没了、这一步还没记满
@@ -205,6 +208,7 @@ func (s *Server) taskSpawnPlanOf(scene string, task taskdata.Task, step taskdata
 	}
 	var plan taskSpawnPlan
 	var escorts []npcfeed.Spawn
+	var cues []npcfeed.TaskSpawn // 非战斗类的行：引导标记，触发器从中挑（taskSpawnCueTriggers）
 	script, scripted := taskPropSteps[step.Index]
 	if scripted {
 		if spawn, ok := s.taskPropRow(scene, step.Index, script); ok {
@@ -219,13 +223,8 @@ func (s *Server) taskSpawnPlanOf(scene string, task taskdata.Task, step taskdata
 			continue // 物件那一行不当触发器
 		}
 		if !attackable(ts.Spawn) {
-			if !combatClass(ts.Script) { // 非战斗类的行＝区域触发器
-				radius := float64(ts.Radius)
-				if radius <= 0 {
-					radius = taskSpawnTriggerRadius
-				}
-				plan.triggers = append(plan.triggers, taskSpawnTrigger{x: float64(ts.X), y: float64(ts.Y), z: float64(ts.Z), radius: radius})
-				plan.marks = append(plan.marks, ts.Spawn) // 这一行本身官服也建出来（1341 接任务那一拍的圈与箭头）
+			if !combatClass(ts.Script) { // 非战斗类的行＝引导标记；其中当触发器的几行见 taskSpawnCueTriggers
+				cues = append(cues, ts)
 			}
 			continue
 		}
@@ -235,6 +234,10 @@ func (s *Server) taskSpawnPlanOf(scene string, task taskdata.Task, step taskdata
 			escorts = append(escorts, ts.Spawn)
 		}
 	}
+	for _, ts := range cues {
+		plan.marks = append(plan.marks, ts.Spawn) // 这一行本身官服也建出来（1341 接任务那一拍的圈与箭头）
+	}
+	plan.triggers = taskSpawnCueTriggers(cues)
 	if len(plan.monsters) > 0 {
 		plan.monsters = append(plan.monsters, escorts...)
 		plan.monsters = plan.monsters[:min(len(plan.monsters), taskSpawnCap)] // 目标排在护驾前面，截断只截护驾
@@ -258,6 +261,51 @@ func taskSpawnTriggerAt(triggers []taskSpawnTrigger, pos [4]float64) int {
 		}
 	}
 	return -1
+}
+
+// taskSpawnCueTriggers 引导标记里当区域触发器的几行。官服 1341 的 522 摆了两行非战斗类：圈
+// museborn_ydtx_2a（172,6.2,-124，desc 写着落点「172.270,6.234,-124.060,-2.093」）与箭头
+// museborn_ydtx_2（185.95,5.46,-113.89，desc 只是「1341-猎杀-522」）；官服打手是玩家在圈心
+// （172.0,-124.0）停住 16.8 秒后出在圈里的（完整引导-女 177.295 秒停步上报 → 194.061 秒 #3314
+// 打手 (172.516,6.229,-123.187)，离圈心 0.96 米）——追踪栏的自动寻路从赵子亟那边斜穿箭头
+// 那个圆、不停。只认 desc 带落点坐标的行是触发器；一行都不带的照旧全是（没别的判据）。
+// 2026-12-22 真机：接完任务在箭头的圆里站了 16.8 秒，打手围着箭头刷了出来（「第一阶段的怪
+// 刷到角色身边了，角色还没有到位置上」）。
+func taskSpawnCueTriggers(cues []npcfeed.TaskSpawn) []taskSpawnTrigger {
+	var all, pointed []taskSpawnTrigger
+	for i := range cues {
+		ts := &cues[i]
+		t := taskSpawnTrigger{x: float64(ts.X), y: float64(ts.Y), z: float64(ts.Z), radius: float64(ts.Radius)}
+		if t.radius <= 0 {
+			t.radius = taskSpawnTriggerRadius
+		}
+		all = append(all, t)
+		if taskSpawnDescPoint(ts.Desc) != nil {
+			pointed = append(pointed, t)
+		}
+	}
+	if len(pointed) > 0 {
+		return pointed
+	}
+	return all
+}
+
+// taskSpawnDescPoint 摆放行 desc 是不是一个落点坐标「"x,y,z[,朝向]"」（可带前后引号）；不是返回 nil。
+// desc 是设计师备注：圈那一行只写了落点，箭头那一行是任务说明，灭火圈那一行是一串落点加文字。
+func taskSpawnDescPoint(desc string) *[4]float64 {
+	fields := strings.Split(strings.Trim(strings.TrimSpace(desc), `"`), ",")
+	if len(fields) != 3 && len(fields) != 4 {
+		return nil
+	}
+	var point [4]float64
+	for i, field := range fields {
+		v, err := strconv.ParseFloat(strings.TrimSpace(field), 64)
+		if err != nil {
+			return nil
+		}
+		point[i] = v
+	}
+	return &point
 }
 
 // taskSpawnSynthOK 猎杀行要的怪能不能现合成（模板在、可打）。
@@ -618,10 +666,14 @@ func (s *Server) taskSpawnSynthSpawns(synth *taskSpawnSynth, anchor *taskSpawnTr
 	if d := math.Hypot(pos[0]-anchor.x, pos[2]-anchor.z); d > 0.5 {
 		base = math.Atan2(pos[0]-anchor.x, pos[2]-anchor.z)
 	}
+	ring := taskSpawnRing
+	if count > 1 {
+		ring = max(ring, 3.0) // 多只的站开到 3 米（一只时官服是离圈心 0.96 米）
+	}
 	var out []npcfeed.Spawn
 	for k := 0; k < count; k++ {
 		angle := base + float64(k)*2*math.Pi/float64(count)
-		x, z := anchor.x+taskSpawnRing*math.Sin(angle), anchor.z+taskSpawnRing*math.Cos(angle)
+		x, z := anchor.x+ring*math.Sin(angle), anchor.z+ring*math.Cos(angle)
 		spawn, err := npcfeed.SpawnFromTemplate(templates, combat, synth.configID, nil, nil, 0,
 			float32(x), float32(anchor.y), float32(z), float32(math.Atan2(anchor.x-x, anchor.z-z)))
 		if err != nil || !attackable(spawn) {

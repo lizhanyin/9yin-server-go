@@ -137,13 +137,6 @@ var mirrorImageRatio = map[int][3]int32{
 	9: {47, 54, 47}, 10: {45, 53, 45}, 12: {37, 45, 37},
 }
 
-// summonTemplateOverrides 分身模板列覆写：头顶名（模板行没带 Name，名字表 stringname_npc
-// 里 Npc_myjf*＝魅影分身）与官服建档帧的 Photo。
-var summonTemplateOverrides = map[string]string{
-	"Name":  "魅影分身",
-	"Photo": `icon\monster\monster095.png`,
-}
-
 // summonStore 分身模板 / 战斗表的装载口（线上＝数据根；测试换手搓的行——仓内 testdata 没有
 // 这族模板）。
 var summonStore = npcfeed.LoadStore
@@ -177,10 +170,12 @@ func (s *Server) summon(pl *Player, def skilldata.Definition, cast skillCast, sp
 		s.trace("summon: %s 模板装载不可用: %v", def.ID, err)
 		return
 	}
-	// Level＝主招层数（定版 §六）：覆写战斗行的 Level，帧里取的就是它。
+	// 模板列覆写：头顶名（模板行没带 Name，名字表 stringname_npc 里 Npc_myjf*＝魅影分身）、官服建档帧的
+	// Photo、Level＝主招层数（定版 §六）——建档帧的等级取模板「级别」列优先（分身模板是 1），层数只能写在这里。
 	layer := castSkillLevel(pl, def.ID)
-	spawn, err := npcfeed.SpawnFromTemplate(templates, combat, spec.configID, summonTemplateOverrides,
-		map[string]string{"Level": strconv.Itoa(layer)}, 0,
+	spawn, err := npcfeed.SpawnFromTemplate(templates, combat, spec.configID,
+		map[string]string{"Name": "魅影分身", "Photo": `icon\monster\monster095.png`, "Level": strconv.Itoa(layer)},
+		nil, 0,
 		float32(target.pos[0]), float32(target.pos[1]), float32(target.pos[2]), target.orient)
 	if err != nil {
 		s.trace("summon: %s 生成 %s 失败 client=%d: %v", def.ID, spec.configID, pl.Conn1, err)

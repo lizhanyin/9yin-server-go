@@ -533,20 +533,38 @@ func (k *frameSink) npcDeathAllProps(killed []*npcFighter) {
 			continue
 		}
 		k.subject(f)
+		f.mu.Lock()
+		lootBox := f.loot
+		// 架着死的（npcparry.go）按官服 #7266：LastParryTime → ParryRatio → Dead → LastObject →
+		// BufferInfo1="" → [拾取两列] → HitHPRatio=0（没有 HPRatio：上一击的掉血帧已经发过 0）。
+		parry := f.parry
+		diedParrying := parry != nil && parry.died
+		if diedParrying {
+			parry.died, parry.slot = false, false
+		}
+		f.mu.Unlock()
 		props := []entergen.IndexedProperty{
 			entergen.NamedProperty("HPRatio", entergen.Int32Value(0)),
 			entergen.NamedProperty("HitHPRatio", entergen.Int32Value(0)),
 			entergen.NamedProperty("Dead", entergen.ByteValue(1)),
 			entergen.NamedProperty("LastObject", entergen.ObjectValue(0, 0)),
 		}
-		f.mu.Lock()
-		lootBox := f.loot
-		f.mu.Unlock()
+		var pick []entergen.IndexedProperty
 		if lootBox != nil && lootBox.itemCount() > 0 {
-			props = append(props,
+			pick = []entergen.IndexedProperty{
 				entergen.NamedProperty("PickMember", entergen.WideValue(lootBox.pickMemberString())),
 				entergen.NamedProperty("CanPick", entergen.ByteValue(1)),
-			)
+			}
+		}
+		props = append(props, pick...)
+		if diedParrying {
+			props = append([]entergen.IndexedProperty{
+				entergen.NamedProperty("LastParryTime", entergen.Int64Value(parry.lastAt.Unix())),
+				entergen.NamedProperty("ParryRatio", entergen.Int32Value(parry.ratio)),
+				entergen.NamedProperty("Dead", entergen.ByteValue(1)),
+				entergen.NamedProperty("LastObject", entergen.ObjectValue(0, 0)),
+				entergen.NamedProperty("BufferInfo1", entergen.StringValue("")),
+			}, append(pick, entergen.NamedProperty("HitHPRatio", entergen.Int32Value(0)))...)
 		}
 		entries = append(entries, entergen.AllPropEntry{
 			ObjectID: f.spawn.ObjectID,
@@ -608,22 +626,29 @@ func (k *frameSink) npcHurtAllProps(struck []*npcFighter) {
 			f.mu.Unlock()
 			continue // 满血、也没发过掉血帧：客户端只知道物化帧里的满血，不用发
 		}
-		changed := ratio != f.hpShown || hit != f.hitShown
+		hitChanged := hit != f.hitShown
+		changed := ratio != f.hpShown || hitChanged
 		if changed {
 			f.hpShown, f.hitShown = ratio, hit
 		}
+		// 架着的掉血帧另成一形（npcparry.go）：举架那一击、之后每一击都发，不看比值变没变。
+		props, parried := f.npcParryHurtProps(ratio, hit, hitChanged)
+		changed = changed || parried
 		f.mu.Unlock()
 		if !changed {
 			continue
 		}
 		k.subject(f)
+		if !parried {
+			props = []entergen.IndexedProperty{
+				entergen.NamedProperty("HPRatio", entergen.Int32Value(ratio)),
+				entergen.NamedProperty("HitHPRatio", entergen.Int32Value(hit)),
+			}
+		}
 		entries = append(entries, entergen.AllPropEntry{
 			ObjectID: f.spawn.ObjectID,
 			OwnerID:  f.spawn.OwnerID,
-			Props: []entergen.IndexedProperty{
-				entergen.NamedProperty("HPRatio", entergen.Int32Value(ratio)),
-				entergen.NamedProperty("HitHPRatio", entergen.Int32Value(hit)),
-			},
+			Props:    props,
 		})
 	}
 	if len(entries) == 0 {

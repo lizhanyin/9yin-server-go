@@ -37,7 +37,7 @@ var (
 	taskSpawnThugSpot = [4]float64{172, 6.2, -123, 0}
 	// taskSpawnThugSpotOutside 离两个触发器都 6 米开外。
 	taskSpawnThugSpotOutside = [4]float64{176, 6, -119, 0}
-	// taskSpawnPassSpot / taskSpawnPassNext 另一个触发器 museborn_ydtx_2 里（圆心
+	// taskSpawnPassSpot / taskSpawnPassNext 箭头 museborn_ydtx_2 的圆里（它不是触发器；圆心
 	// (185.952, 5.458, -113.892)，半径 5）连着的两个位置——追踪栏的自动寻路从赵子亟
 	// 那边跑向 (172,6,-124) 会斜穿这个圆：跑着过去的两条上报。
 	taskSpawnPassSpot = [4]float64{186, 5.5, -114.5, 0}
@@ -242,14 +242,14 @@ func TestTaskSpawnGuide1341ReachThenKill(t *testing.T) {
 		t.Fatalf("猎杀行 522 应是打手一只: %+v", step522)
 	}
 
-	// 接取后：有会话、还没刷——522 只有两个区域触发器，人不在触发器里。
+	// 接取后：有会话、还没刷——522 只有一个区域触发器（圈），人不在圈里。
 	ss := pl.taskSpawns[1341]
 	if ss == nil || ss.step != 522 || ss.spawned || len(taskSpawnMonsters(s, pl)) != 0 {
 		t.Fatalf("接取后应建会话且未刷怪: %+v monsters=%+v", ss, taskSpawnMonsters(s, pl))
 	}
-	if len(ss.plan.triggers) != 2 || len(ss.plan.monsters) != 0 || ss.plan.synth == nil ||
+	if len(ss.plan.triggers) != 1 || len(ss.plan.marks) != 2 || len(ss.plan.monsters) != 0 || ss.plan.synth == nil ||
 		ss.plan.synth.configID != taskSpawnThugID || ss.plan.synth.count != 1 {
-		t.Fatalf("522 的方案应是两个触发器＋按猎杀行合成一只打手: %+v", ss.plan)
+		t.Fatalf("522 的方案应是一个触发器（圈）＋两个引导标记＋按猎杀行合成一只打手: %+v", ss.plan)
 	}
 	if immediate, scheduled := s.npcTaskAutoStepKind(pl, catalogTask(s.npcTaskCatalogOf(), 1341), step522); immediate || scheduled {
 		t.Fatalf("刷得出真怪的步骤不该再占位推进: %t/%t", immediate, scheduled)
@@ -446,10 +446,11 @@ func TestTaskSpawnWaitsForMovie(t *testing.T) {
 	}
 }
 
-// 「到点」认停下不认路过：跑着穿过触发器不刷（追踪栏的自动寻路从赵子亟那边跑向
-// (172,6,-124) 会斜穿另一个触发器 museborn_ydtx_2 的圆——跑着就刷的话打手落在半道上，
-// 人跑到指定位置反而看不到怪）；在触发器里停下才刷。客户端站着不动、不再上报时由
-// 每秒一眼放行。
+// 「到点」认停下不认路过：跑着穿过圈不刷（追踪栏的自动寻路从赵子亟那边跑向 (172,6,-124)
+// 会斜穿箭头 museborn_ydtx_2 的圆——跑着就刷的话打手落在半道上，人跑到指定位置反而看不到
+// 怪）；停在箭头的圆里也不刷（触发器只认圈 museborn_ydtx_2a——2026-12-22 真机接完任务在
+// 箭头的圆里站了 16.8 秒，打手围着箭头刷了出来）；在圈里停下才刷。客户端站着不动、不再
+// 上报时由每秒一眼放行。
 func TestTaskSpawnWaitsForStop(t *testing.T) {
 	s, pl, _ := newTaskSpawnFixture(t, 57)
 	taskSpawnAccept1341(t, s, pl)
@@ -464,14 +465,25 @@ func TestTaskSpawnWaitsForStop(t *testing.T) {
 	if monsters := taskSpawnMonsters(s, pl); len(monsters) != 0 {
 		t.Fatalf("跑着穿过触发器不该刷: %+v", monsters)
 	}
-	// 停在触发器 2 里也会刷——官服文案「如果附近没打手，请耐心等待」，两个触发器任选。
+	// 停在箭头的圆里也不刷：触发器只有圈 museborn_ydtx_2a（desc 带落点的那一行），两个标记照旧都建。
 	taskSpawnStand(t, s, pl, taskSpawnPassNext)
+	if monsters := taskSpawnMonsters(s, pl); len(monsters) != 0 {
+		t.Fatalf("停在箭头的圆里不该刷: %+v", monsters)
+	}
+	if inside := taskSpawnTriggerAt(ss.plan.triggers, taskSpawnPassNext); inside >= 0 {
+		t.Fatalf("箭头那一行不该是触发器: %+v", ss.plan.triggers)
+	}
+	if len(ss.plan.triggers) != 1 || len(ss.plan.marks) != 2 {
+		t.Fatalf("522 应是 1 个触发器（圈）＋2 个引导标记（圈与箭头）: 触发器 %+v 标记 %d", ss.plan.triggers, len(ss.plan.marks))
+	}
+	// 跑到圈里停下才刷：围着圈心 taskSpawnRing 米（官服 194.061 秒打手离圈心 0.96 米）、玩家那一侧。
+	taskSpawnStand(t, s, pl, taskSpawnThugSpot)
 	monsters := taskSpawnMonsters(s, pl)
 	if len(monsters) != 1 || monsters[0].ConfigID != taskSpawnThugID {
-		t.Fatalf("在触发器 2 里停下应刷出打手: %+v", monsters)
+		t.Fatalf("在圈里停下应刷出打手: %+v", monsters)
 	}
-	if d := math.Hypot(float64(monsters[0].X)-185.952, float64(monsters[0].Z)+113.892); math.Abs(d-taskSpawnRing) > 0.01 {
-		t.Errorf("打手应围着触发器 2 的圆心 %.0f 米: %.2f", taskSpawnRing, d)
+	if d := math.Hypot(float64(monsters[0].X)-taskSpawnAnchorX, float64(monsters[0].Z)-taskSpawnAnchorZ); math.Abs(d-taskSpawnRing) > 0.01 {
+		t.Errorf("打手离圈心 %.2f 米，应为 %.2f", d, taskSpawnRing)
 	}
 
 	// 客户端不再上报（站着不动）：每秒一眼按更长的时限放行——一眼一秒、时限一秒半，

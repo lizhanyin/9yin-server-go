@@ -39,6 +39,10 @@ var weaponActionSets = map[int]string{
 	122: "22h", 123: "23h", 124: "24h", 125: "25h", 126: "26h", 127: "27h", 129: "29h",
 }
 
+// WeaponActionSetOf 兵器种类的标准动作集（weaponActionSets）；表外给空串。宿主给机器人配
+// 真武器时用它剔除动作集不标准的件（fssoloworld/botpersona.go）。
+func WeaponActionSetOf(itemType int) string { return weaponActionSets[itemType] }
+
 // EquipLook 一件装备在某性别下的外观（宿主按装备目录的 ArtPack → itemartstatic 给出）。
 type EquipLook struct {
 	// Model 模型：衣服 / 帽是 obj 路径，武器是模型名（op10 的 Weapon 属性）。

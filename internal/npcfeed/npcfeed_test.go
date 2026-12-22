@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"encoding/binary"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -690,4 +691,62 @@ func orDefault(part string) string {
 		return "0.0"
 	}
 	return part
+}
+
+// TestFrame0x28ForceShield 带势力归属的非战斗类 NPC 补一行 CantBeAttack=1（2026-12-22 真机回归：
+// ForceRec 整表下发后，客户端按 SelfForceID 查表判敌对，城里功能 NPC 全变可打，而本服的战斗体只给
+// 战斗类建）。官服位序：ConfigID 之后、Photo 之前。战斗类（迟谷这类 BossNpc、护院这类 AttackNpc）
+// 与不带势力的功能 NPC 不带这一行；SelfForceID 照发。
+func TestFrame0x28ForceShield(t *testing.T) {
+	cases := []struct {
+		name, script, force string
+		shield              bool
+	}{
+		{"奇遇审核（CommonNpc，势力 1）", "CommonNpc", "1", true},
+		{"城里功能 NPC（CommonNpc，势力 999）", "CommonNpc", "999", true},
+		{"迟谷（BossNpc，势力 1）", "BossNpc", "1", false},
+		{"护院（AttackNpc，势力 1）", "AttackNpc", "1", false},
+		{"不带势力的功能 NPC", "CommonNpc", "", false},
+	}
+	for _, tc := range cases {
+		sp := Spawn{ObjectID: ObjectIDAt(20), OwnerID: OwnerIDOf(ObjectIDAt(20)), ConfigID: "npc_tianya_kyf_006",
+			Template: map[string]string{
+				"script": tc.script, "ID": "npc_tianya_kyf_006", "Resource": `npc\composite_npc037`,
+				"NpcType": "1120", "Level": "10", "WeaponMode": "handR_01", "BossLevel": "1",
+				"Photo": `icon\funcnpc\worldnpc224.png`, "Force": tc.force,
+			}}
+		frame := sp.Frame0x28()
+		names := names0x28(t, frame)
+		fields := decode0x28Fields(t, frame)
+		if got, ok := fields["CantBeAttack"]; ok != tc.shield || ok && (len(got) != 1 || got[0] != 1) {
+			t.Errorf("%s：CantBeAttack = %x（在场 %v）, want 在场 %v 值 1：%v", tc.name, got, ok, tc.shield, names)
+		}
+		for i, n := range names {
+			if n != "CantBeAttack" {
+				continue
+			}
+			if i == 0 || names[i-1] != "ConfigID" || i+1 >= len(names) || names[i+1] != "Photo" {
+				t.Errorf("%s：CantBeAttack 应在 ConfigID 与 Photo 之间：%v", tc.name, names)
+			}
+		}
+		got, has := fields["SelfForceID"]
+		if tc.force == "" {
+			if has {
+				t.Errorf("%s：不带势力不应有 SelfForceID", tc.name)
+			}
+			continue
+		}
+		want, _ := strconv.Atoi(tc.force)
+		if !has || len(got) != 4 || int32(binary.LittleEndian.Uint32(got)) != int32(want) {
+			t.Errorf("%s：SelfForceID = %x（在场 %v）, want %d", tc.name, got, has, want)
+		}
+	}
+
+	// 没有资源三件套的摆放（模板缺席）：ConfigID 不发，标记仍要发——否则客户端照旧按势力判可打。
+	bare := Spawn{ObjectID: ObjectIDAt(21), OwnerID: OwnerIDOf(ObjectIDAt(21)), ConfigID: "x",
+		Template: map[string]string{"ID": "x", "script": "CommonNpc", "NpcType": "96", "Force": "1"}}
+	names := names0x28(t, bare.Frame0x28())
+	if len(names) < 3 || strings.Join(names[:3], ",") != "CollideRadius,State,Type" || !slices.Contains(names, "CantBeAttack") {
+		t.Errorf("无资源摆放：值对序 %v，want 含 CantBeAttack", names)
+	}
 }

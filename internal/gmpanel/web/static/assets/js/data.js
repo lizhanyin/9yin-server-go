@@ -637,22 +637,25 @@
   }
 
   /* ================= 状态仓库 ================= */
-  // parseRobotLines `gm robot`（在线机器人和离线机器人的全量读数；world botfarm.go gmRobotDump）
-  // 的应答行 → { online:{target,cap,live}, offline:{…}, on, scenes:[…] }；没有计数头回 null（旧版
-  // world 的用法行、面板的错误文本）。行方言（面板 echocli 已剥前导 >）：
-  //   `robot: 在线 目标 T（封顶 C）在场 L；离线 目标 T2（封顶 C2）在场 L2；开关 开/停`   计数头
+  // parseRobotLines `gm robot`（机器人的全量读数；world botfarm.go gmRobotDump）
+  // 的应答行 → { online:{target,cap,live}, offline:{…}, on, personas, scenes:[…] }；没有计数头回 null
+  // （旧版 world 的用法行、面板的错误文本）。行方言（面板 echocli 已剥前导 >）：
+  //   `robot: 在线 目标 T（封顶 C）在场 L；离线 目标 T2（封顶 C2）在场 L2；开关 开/停[；人物 P]`   计数头
   //   `scene|resource|名|类别|打工数|在线目标|在线生效|在线在场|离线目标|离线生效|离线在场`   一行一图
-  // 目标＝各图生效数之和；打工数＝这张图可开的离线打工（0＝投不了离线机器人）。认行按前缀与列数；
-  // 行序＝world 的序。纯函数。
+  // 目标＝各图生效数之和；cap＝配置的总数（行协议字面沿用旧名「封顶」，数量口径已是「总数为准、
+  // 按图随机分摊」——world botfarm.go botFarmSplit，平时各图之和＝总数）；personas＝人物数据的条数
+  //（world botpersona.go；尾段可缺＝旧版 world，按 0＝没有、机器人用随机人设）；打工数＝这张图可开
+  // 的离线打工（0＝投不了离线机器人）。认行按前缀与列数；行序＝world 的序。纯函数。
   function parseRobotLines(lines) {
     const all = (lines || []).map((line) => String(line).replace(/^>/, "").replace(/\r+$/, "").trim());
-    const head = /^robot: 在线 目标 (\d+)（封顶 (\d+)）在场 (\d+)；离线 目标 (\d+)（封顶 (\d+)）在场 (\d+)；开关 (开|停)$/.exec(all.find((line) => line.startsWith("robot: ")) || "");
+    const head = /^robot: 在线 目标 (\d+)（封顶 (\d+)）在场 (\d+)；离线 目标 (\d+)（封顶 (\d+)）在场 (\d+)；开关 (开|停)(?:；人物 (\d+))?$/.exec(all.find((line) => line.startsWith("robot: ")) || "");
     if (!head) return null;
     const num = (s) => (/^\d+$/.test(s) ? Number(s) : 0);
     const out = {
       online: { target: +head[1], cap: +head[2], live: +head[3] },
       offline: { target: +head[4], cap: +head[5], live: +head[6] },
       on: head[7] === "开",
+      personas: +(head[8] || 0),
       scenes: [],
     };
     for (const line of all) {
@@ -1097,7 +1100,7 @@
       return this.gmRaw("gm switch jyz stage " + stage + " active " + active);
     },
 
-    /* ---- 在线机器人和离线机器人（world echo gm robot；无目标玩家） ---- */
+    /* ---- 机器人（world echo gm robot；无目标玩家） ---- */
     robots: null, // parseRobotLines 的结果（null = 还没取到）
     robotsError: "",
     // loadRobots 全量读数：每次都重取（投放器每秒对账，在场数一直在变；别的操作员 / telnet 也会改）。
@@ -1119,10 +1122,14 @@
         return null;
       }
     },
-    // setRobotTotal 一类机器人的总数上限；setRobotScene 某图目标（0＝撤）；robotSwitch 按配置上线 /
+    // setRobotTotal 一类机器人的总数（world 按它随机分摊到各图）；randomRobot 按当前总数重新
+    // 随机分摊；setRobotScene 手工改某图（0＝撤出计划，其余图补上）；robotSwitch 按配置上线 /
     // 全下场；clearRobots 配置清零。应答行原样返回，页面随后重读全量。
     setRobotTotal(kind, n) {
       return robotSend(() => "gm robot " + robotKind(kind) + " total " + robotCount(n));
+    },
+    randomRobot(kind) {
+      return robotSend(() => "gm robot " + robotKind(kind) + " random");
     },
     setRobotScene(kind, resource, n) {
       return robotSend(() => "gm robot " + robotKind(kind) + " set " + robotResource(resource) + " " + robotCount(n));

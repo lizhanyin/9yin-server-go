@@ -173,7 +173,7 @@ func (s *Server) presenceEnter(pl *Player) {
 	}
 	s.presenceBuild(pl, others)
 	if len(others) > 0 {
-		s.trace("presence enter: client=%d scene=%s 互见 %d 人", pl.Conn1, scene, len(others))
+		s.tracePlayer(pl, "presence enter: client=%d scene=%s 互见 %d 人", pl.Conn1, scene, len(others))
 	}
 	s.presenceRemember(pl)
 	// 同场景离线化身的建档帧发给我（单向互见的另一半；offlineavatar.go）。
@@ -201,10 +201,21 @@ func (s *Server) presenceBuild(pl *Player, others []*Player) {
 			}
 		}
 		if mine != nil {
-			s.sendToClient(other, mine)
+			s.sendAbout(pl, other, mine)
 			s.vitalsCatchup(other, pl)
 		}
 	}
+}
+
+// sendAbout 把主体是 pl 的一帧发给观看者 viewer（与 sendToClient 同：带 viewer 的本人镜像）。
+// 主体是投放器的机器人时不记「send to client」流水（login.go sendToClientQuiet）。
+func (s *Server) sendAbout(pl, viewer *Player, frame []byte) {
+	if pl.farmRobot() {
+		s.sendToClientQuiet(viewer, frame)
+	} else {
+		s.sendToClientRaw(viewer, frame)
+	}
+	s.mirrorSelfFrame(viewer, frame)
 }
 
 // vitalsCatchup 刚能看到 pl 的观看者补一帧 pl 的公共生存值现值（0x2D，只发给这个观看者；不动
@@ -232,7 +243,7 @@ func (s *Server) vitalsCatchup(viewer, pl *Player) {
 		s.trace("presence: client=%d 生存值现值编码失败: %v", pl.Conn1, err)
 		return
 	}
-	s.sendToClient(viewer, frame)
+	s.sendAbout(pl, viewer, frame)
 }
 
 // presenceRange 视口对账（每条位移上报之后调；只对动的人判——距离是对称的，谁动谁判）：离某个
@@ -270,13 +281,13 @@ func (s *Server) presenceRange(pl *Player) {
 	presenceMu.Unlock()
 	for _, other := range leave {
 		s.presenceUnlink(pl, other)
-		s.trace("presence out of view: client=%d 与 client=%d 互拆", pl.Conn1, other.Conn1)
+		s.tracePlayer(pl, "presence out of view: client=%d 与 client=%d 互拆", pl.Conn1, other.Conn1)
 	}
 	if len(enter) == 0 {
 		return
 	}
 	s.presenceBuild(pl, enter)
-	s.trace("presence in view: client=%d 新增互见 %d 人", pl.Conn1, len(enter))
+	s.tracePlayer(pl, "presence in view: client=%d 新增互见 %d 人", pl.Conn1, len(enter))
 }
 
 // presenceUnlink 互见的两人拆开（出视口）：对端表里互删，两边各收对方的 0x0E。外观 / 生存值的
@@ -287,10 +298,10 @@ func (s *Server) presenceUnlink(a, b *Player) {
 	delete(b.presence.peers, presenceKey(a))
 	presenceMu.Unlock()
 	if id := b.wireIdent(); a.State == PlOnline {
-		s.sendToClient(a, entergen.SceneRemoveObjectFrame(id.objectID, id.ownerID))
+		s.sendAbout(b, a, entergen.SceneRemoveObjectFrame(id.objectID, id.ownerID))
 	}
 	if id := a.wireIdent(); b.State == PlOnline {
-		s.sendToClient(b, entergen.SceneRemoveObjectFrame(id.objectID, id.ownerID))
+		s.sendAbout(a, b, entergen.SceneRemoveObjectFrame(id.objectID, id.ownerID))
 	}
 }
 
@@ -313,11 +324,11 @@ func (s *Server) presenceLeave(pl *Player) {
 	sent := 0
 	for _, other := range peers {
 		if other.State == PlOnline {
-			s.sendToClient(other, frame)
+			s.sendAbout(pl, other, frame)
 			sent++
 		}
 	}
-	s.trace("presence leave: client=%d obj=%08X 拆除给 %d 人", pl.Conn1, id.objectID, sent)
+	s.tracePlayer(pl, "presence leave: client=%d obj=%08X 拆除给 %d 人", pl.Conn1, id.objectID, sent)
 }
 
 // presenceTurn 从 face 转到 heading 的最短转向角（−π..π）。
@@ -549,6 +560,10 @@ func (s *Server) presenceSend(pl *Player, frame []byte) {
 		}
 		if other.bot != nil {
 			s.sendToClient(other, frame)
+			continue
+		}
+		if pl.farmRobot() { // 投放器机器人的帧发给真人：不逐帧记流水（sendAbout）
+			s.sendToClientQuiet(other, frame)
 			continue
 		}
 		s.sendToClientRaw(other, frame)

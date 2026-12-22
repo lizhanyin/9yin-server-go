@@ -283,7 +283,7 @@ func (s *Server) npcMaterializeSend(pl *Player, trigger string) {
 	for _, frame := range npcFrames {
 		s.sendToClient(pl, frame)
 	}
-	s.trace("npc materialize (%s): %d frames client=%d", trigger, len(npcFrames), pl.Conn1)
+	s.tracePlayer(pl, "npc materialize (%s): %d frames client=%d", trigger, len(npcFrames), pl.Conn1)
 	if pl.bot == nil || !pl.bot.resident { // 常驻机器人不跑任务面（引导根 / 任务刷怪与它无关）
 		s.npcTaskEnterScene(pl)
 	}

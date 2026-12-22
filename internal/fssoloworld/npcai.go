@@ -47,8 +47,13 @@ func (s *Server) npcThinkTree(f *npcFighter) {
 		f.tree = npcMeleeTree()
 	}
 	br := &npcBrain{s: s, f: f, pl: pl, now: now, parryAt: -1}
+	before := f.castSeq
 	f.tree.Tick(br, now)
+	started := f.castSeq != before // 这一拍起手了：锁外续玩家这边的战斗活动（npcCastEngages）
 	f.mu.Unlock()
+	if started {
+		s.npcCastEngages(pl, f)
+	}
 	if br.calm != "" {
 		s.npcCalm(f, br.calm)
 		return
@@ -64,12 +69,31 @@ func (s *Server) npcThinkTree(f *npcFighter) {
 	}
 }
 
+// npcCastEngages NPC 对玩家起手也算玩家这边的战斗活动（关系行在、正在打才续）：带预备动作的技能包
+// 技能命中离玩家最后一击快 8 秒（架 3.45 秒 → 预备 3 秒 → 命中 1 秒），不续的话玩家的关系行 5 秒
+// 就超时、7 秒对手归位（combatcore.go playerCalm），这一手打不出来。锁序是玩家战斗态 → 战斗体
+// （lockEngageLocked 同序），所以不在持 f.mu 的 nbCast 里做，回到 npcThinkTree 锁外做。
+func (s *Server) npcCastEngages(pl *Player, f *npcFighter) {
+	if pl == nil || pl.State != PlOnline {
+		return
+	}
+	st := &pl.combat
+	key := uint64(f.spawn.ObjectID) | uint64(f.spawn.OwnerID)<<32
+	st.mu.Lock()
+	if st.live.ready && relationIndex(st.live.relations, key) >= 0 {
+		st.live.fightAt = combatNow()
+		s.armCalmLocked(st, pl, st.live.fightAt)
+	}
+	st.mu.Unlock()
+}
+
 // npcMeleeTree 建一棵 npc.melee（每个战斗体各建一份）。
 //
 //	Sel  不还手 → 不决策
 //	｜ 目标失效（下线·换图·倒地，或自己已死亡 / 不在战斗态）→ 脱战
 //	｜ 出招中 → 这一拍不决策
 //	｜ 受控在身 / 受控位移在途 → 等接回（control.go）
+//	｜ 对玩家架着招 → 这一拍不决策（npcparry.go）
 //	｜ 久未交手且拉开 → 脱战
 //	｜ 够不着（超出贴身距离）：追出拴绳 → 脱战 ｜ 固定不动 → 转身盯人 ｜ 追击
 //	｜ 起手间隔未到 → 站定等
@@ -81,6 +105,7 @@ func npcMeleeTree() *behavior.Tree[*npcBrain] {
 		behavior.Seq(behavior.If(nbCasting), behavior.Do(nbIdle)),
 		behavior.Seq(behavior.If(nbControlled), behavior.Do(nbIdle)),
 		behavior.Seq(behavior.If(nbKnockPending), behavior.Do(nbIdle)),
+		behavior.Seq(behavior.If(nbParrying), behavior.Do(nbParryHold)),
 		behavior.Seq(behavior.If(nbEscaped), behavior.Do(nbCalm("target escaped"))),
 		behavior.Seq(behavior.If(nbFar), behavior.Sel(
 			behavior.Seq(behavior.If(nbLeashed), behavior.Do(nbCalm("chase range"))),
@@ -122,6 +147,9 @@ func nbFar(br *npcBrain) bool     { _, d := br.away(); return d > npcAttackRange
 func nbLeashed(br *npcBrain) bool { t, _ := br.away(); return npcLeashed(br.f, t) }
 func nbFixed(br *npcBrain) bool   { return npcFixed(br.f) }
 func nbCooling(br *npcBrain) bool { return br.now.Before(br.f.nextCast) }
+
+// nbParrying 对玩家架着招（npcparry.go：官服韩枫全程、变身 boss 架着的那几秒都没有起手）。
+func nbParrying(br *npcBrain) bool { return npcParryOnLocked(br.f) }
 
 // away 目标的位置与离它的平面距离。
 func (br *npcBrain) away() ([4]float64, float64) {
@@ -192,7 +220,14 @@ func nbHold(br *npcBrain) behavior.Status {
 	return behavior.Success
 }
 
-// nbCast 起手：CurSkillID → CurSkillTarget → 0x1F → m20，命中按节拍定时结算；下一轮
+// nbParryHold 架着：站定不出招，500ms 后再看（松架由 npcparry.go 的定时器发 InParry=0 并接一次决策）。
+func nbParryHold(br *npcBrain) behavior.Status {
+	br.stop()
+	br.again = true
+	return behavior.Success
+}
+
+// nbCast 起手：CurSkillID → CurSkillTarget → 0x1F → [预备动作 State → PrepareTime] → m20，命中按节拍定时结算；下一轮
 // 决策由末击收招排（npcResolveHit）。没有可用招式＝什么都不做（Failure）。
 func nbCast(br *npcBrain) behavior.Status {
 	br.stop()
@@ -218,15 +253,29 @@ func nbCast(br *npcBrain) behavior.Status {
 	sink.npcProp(f, "CurSkillTarget", entergen.ObjectValue(ident.objectID, ident.ownerID))
 	sink.add(entergen.LocationFrame(f.spawn.ObjectID, f.spawn.OwnerID,
 		float32(f.pos[0]), float32(f.pos[1]), float32(f.pos[2]), float32(f.pos[3])), nil, false)
-	// 受击者开了自动招架：举架簇排在 m20 之前（官服挑战包 143.494）；解锁后在 npcThinkTree 里补。
-	br.parryAt = len(sink.frames)
-	sink.pubCustom(20, sink.npcValue(f), entergen.CustomString(ref.action), sink.playerObject(),
-		entergen.CustomInt(0), entergen.CustomFloat32(0))
 	plan := br.s.skillHitPlan(ref.action, ref.def)
 	seq := f.castSeq
+	// 起手动作包带 PrepareTime（模板技能包那一类）：先摆预备动作，到点才 m20、命中跟着顺延（官服迟谷：
+	// State=b_buffloop1_1 → 3 秒 → m20 k_atk3_1；变身 boss：CurSkillID → 3 秒 → m20 b_datk1_2）。
+	prepare := time.Duration(ref.def.Flow.PrepareTimeMS) * time.Millisecond
+	if !plan.valid() {
+		prepare = 0
+	}
+	if prepare > 0 {
+		f.cast.prepare = true
+		if action := ref.def.Flow.PrepareAction; action != "" {
+			sink.npcProp(f, "State", entergen.StringValue(action))
+		}
+		br.s.after(prepare, func() { br.s.npcStrikeAfter(f, seq, ref) })
+	} else {
+		// 受击者开了自动招架：举架簇排在 m20 之前（官服挑战包 143.494）；解锁后在 npcThinkTree 里补。
+		br.parryAt = len(sink.frames)
+		sink.pubCustom(20, sink.npcValue(f), entergen.CustomString(ref.action), sink.playerObject(),
+			entergen.CustomInt(0), entergen.CustomFloat32(0))
+	}
 	for i := range plan.times {
 		index := i + 1
-		br.s.after(plan.times[i], func() { br.s.npcResolveHit(f, seq, ref, plan, index) })
+		br.s.after(prepare+plan.times[i], func() { br.s.npcResolveHit(f, seq, ref, plan, index) })
 	}
 	return behavior.Success
 }

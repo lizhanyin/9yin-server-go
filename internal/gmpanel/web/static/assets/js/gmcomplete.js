@@ -274,14 +274,16 @@
       done: { label: "直接交掉", args: [NUM("任务号")] },
       reset: { label: "回到没接过", args: [NUM("任务号")] },
     })] },
-    { name: "robot", target: false, usage: "gm robot [online|offline total <N> | online|offline set <图> <N> | start | stop | clear]", desc: "在线机器人和离线机器人（无目标玩家）：裸命令＝全量读数（面板「在线机器人和离线机器人」页）；online / offline 的 total＝总数上限、set＝某图目标（resource 短名，0＝撤），口径每图为准、总数封顶；start / stop 按配置上线 / 全下场（保留配置）；clear 配置清零——落盘 robot_farm.json，world 启动自动上线", args: [OPT(SUB({
+    { name: "robot", target: false, usage: "gm robot [online|offline total <N> | online|offline random | online|offline set <图> <N> | start | stop | clear]", desc: "机器人（无目标玩家）：裸命令＝全量读数（面板「机器人」页）；online / offline 的 total＝总数（0～10000，设了就按它随机分摊到各图）、random＝按当前总数重新随机分摊、set＝手工改某图（resource 短名；总数不变，其余图按比例让出 / 补上；0＝撤出计划），口径总数为准、按图随机分摊；start / stop 按配置上线 / 全下场（保留配置）；clear 配置清零——落盘 robot_farm.json，没有文件时缺省在线 500 / 离线 1000、world 启动后陆续上线", args: [OPT(SUB({
       online: { label: "在线机器人（无主的 AI 玩家，按图游荡）", args: [SUB({
-        total: { label: "总数上限", args: [NUM("总数上限", 0)] },
-        set: { label: "某图目标（0＝撤）", args: [TEXT("图：resource 短名，如 city01"), NUM("目标只数", 0)] },
+        total: { label: "总数（设了就随机分摊到各图）", args: [NUM("总数", 0)] },
+        random: { label: "按当前总数重新随机分摊", args: [] },
+        set: { label: "手工改某图（0＝撤出计划）", args: [TEXT("图：resource 短名，如 city01"), NUM("只数", 0)] },
       })] },
       offline: { label: "离线机器人（合成的离线化身，站在打工位）", args: [SUB({
-        total: { label: "总数上限", args: [NUM("总数上限", 0)] },
-        set: { label: "某图目标（0＝撤；只投有打工站位的图）", args: [TEXT("图：resource 短名，如 city01"), NUM("目标只数", 0)] },
+        total: { label: "总数（设了就随机分摊到各图）", args: [NUM("总数", 0)] },
+        random: { label: "按当前总数重新随机分摊", args: [] },
+        set: { label: "手工改某图（0＝撤出计划；只投有打工站位的图）", args: [TEXT("图：resource 短名，如 city01"), NUM("只数", 0)] },
       })] },
       start: { label: "按配置上线", args: [] },
       stop: { label: "全部下场（保留配置）", args: [] },

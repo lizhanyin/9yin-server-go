@@ -618,10 +618,16 @@ func (s *Server) hitNPC(pl *Player, def skilldata.Definition, f *npcFighter, hur
 	f.hp -= dealt
 	killed := f.hp <= 0
 	var clearState, wasCasting bool
+	var raiseParry, droppedParry bool
+	parrySeq := 0
 	if killed {
 		clearState, wasCasting = killNpcLocked(f, now)
 	} else {
-		f.noteHurtLocked(dealt) // 淤血线（掉血帧在 m205 之后发：resolveSkillHit / skillflash.go channelWave）
+		f.noteHurtLocked(dealt)                                 // 淤血线（掉血帧在 m205 之后发：resolveSkillHit / skillflash.go channelWave）
+		raiseParry, parrySeq = f.npcParryTakeLocked(dealt, now) // 对玩家架招（npcparry.go）：InParry=1 排在命中事件之前
+	}
+	if killed {
+		droppedParry = f.npcParryDieLocked() // 架着死的：InParry=0 排在 m24 29 之前（官服 #7256 → #7257）
 	}
 	f.mu.Unlock()
 	var removals [][]byte
@@ -644,6 +650,9 @@ func (s *Server) hitNPC(pl *Player, def skilldata.Definition, f *npcFighter, hur
 	st.mu.Unlock()
 	sink.engageFrames(f, first, entered, added, row, key, now)
 	sink.subject(f)
+	if raiseParry {
+		sink.npcProp(f, "InParry", entergen.Int32Value(1)) // 紧挨在命中事件之前（官服 #6715 → #6719）
+	}
 	// m24 17 的第 5 值是技能静态包的 DamageType（五个抓包 36 个技能逐一吻合：
 	// 锦衣 hyjf 系 = 2、逍遥 / 清风 = 3、外功 = 0）；第 4 值官服偶有非零
 	//（挑战包 hyjf08 的 204 / 598），语义未定，恒 0。
@@ -658,6 +667,9 @@ func (s *Server) hitNPC(pl *Player, def skilldata.Definition, f *npcFighter, hur
 		sink.relationDel(uint16(delRow))
 	}
 	if killed {
+		if droppedParry {
+			sink.npcProp(f, "InParry", entergen.Int32Value(0))
+		}
 		sink.npcDeathClearFrames(f, clearState, wasCasting)
 		sink.pubCustom(24, sink.npcValue(f), entergen.CustomInt(29), sink.actorObject(),
 			entergen.CustomString(targetName), entergen.CustomString(pl.Name))
@@ -706,6 +718,9 @@ func (s *Server) hitNPC(pl *Player, def skilldata.Definition, f *npcFighter, hur
 		hook.Call(script.Ref(playerHandle(pl)),
 			script.Ref(script.Handle{Kind: script.KindHelper, Helper: script.HelperSkill, ID: skillObj}),
 			script.Ref(npcHandle(f)))
+	}
+	if parrySeq > 0 {
+		s.npcParrySchedule(f, parrySeq) // 松架与架值回复（npcparry.go）
 	}
 	return true, killed
 }

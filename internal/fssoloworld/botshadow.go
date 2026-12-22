@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"math/rand"
+	"strings"
 	"time"
 
 	"github.com/lizhanyin/9yin-server-go/internal/rolestate"
@@ -45,8 +46,9 @@ func (s *Server) botFarmJobs(resource string) int {
 	return len(c.ReadyJobsForScene(id))
 }
 
-// botShadowSpawn 往图 sc 投一只离线机器人：建号档 → 直接构造 PlShadow 化身（不走 store
-// 查档）→ shadowArmJob 选活落位 → 站位散布 → 登记观看者、建档。调用方在事件循环上。
+// botShadowSpawn 往图 sc 投一只离线机器人：人设（有人物数据取数据，没有随机——botpersona.go）
+// → 建号档 → 直接构造 PlShadow 化身（不走 store 查档）→ shadowArmJob 选活落位 → 站位散布 →
+// 登记观看者、建档。调用方在事件循环上。
 func (s *Server) botShadowSpawn(sc scenedata.Scene) (*Player, error) {
 	catalog := s.offlineCatalogOf()
 	if catalog == nil {
@@ -56,19 +58,25 @@ func (s *Server) botShadowSpawn(sc scenedata.Scene) (*Player, error) {
 	if !ok || len(catalog.ReadyJobsForScene(sceneID)) == 0 {
 		return nil, fmt.Errorf("%s 没有可开的打工", sc.Resource)
 	}
-	state, err := rolestate.BuildRoleState(rolestate.DefaultBook, 1+rand.Intn(2), "", rand.Int63n(1000))
+	persona, err := s.botPersonaFor(sc.Resource)
+	if err != nil {
+		return nil, err
+	}
+	state, err := rolestate.BuildRoleState(rolestate.DefaultBook, persona.sex, "", rand.Int63n(1000))
 	if err != nil {
 		return nil, fmt.Errorf("建档失败: %w", err)
 	}
 	state.CurHP, state.CurMP = 0, 0
 	state.GameStep, state.GuideFinished = 5, true
+	s.botPersonaApply(&persona, &state) // 卡 / 武器（档案里带着，化身建档帧与真人化身同一条外观链）
+	personaSchool(&state.School, persona.school)
 	state.Scene, state.Resource = sc.Config, sc.Resource
 	state.Offline = &rolestate.OfflineState{}
 	s.farm.seq++
 	shadow := &Player{
 		Conn1:         botShadowSynthBase + uint32(s.farm.seq),
 		Account:       fmt.Sprintf("#bot%08x", s.farm.seq),
-		Name:          s.botShadowName(),
+		Name:          s.botShadowName(persona.name),
 		State:         PlShadow,
 		roleState:     state,
 		haveRoleState: true,
@@ -94,17 +102,19 @@ func (s *Server) botShadowSpawn(sc scenedata.Scene) (*Player, error) {
 	}
 	s.offline.shadows[shadow.Name] = shadow
 	s.shadowCollectWatchers(shadow)
-	s.shadowBroadcastBuild(shadow)
-	s.trace("robot: %s 离线机器人登场 scene=%s job=%s 站位 %d/%d", shadow.Name, sc.Resource, state.Offline.JobID, sh.idx, len(sh.stations))
+	s.shadowBroadcastBuild(shadow) // 逐只的登场流水不打：投放器一拍汇总一行（botFarmLog）
 	return shadow, nil
 }
 
-// botShadowName 不撞名的离线机器人名（哪些名不能用见 botNameTaken）：先重摇，摇不出来
-// 再加序号。
-func (s *Server) botShadowName() string {
-	name := botRandomName()
-	for roll := 0; roll < 20 && s.botNameTaken(name); roll++ {
+// botShadowName 不撞名的离线机器人名（哪些名不能用见 botNameTaken）：base（人物数据带的名字）
+// 空着或已被占就先重摇，摇不出来再加序号。
+func (s *Server) botShadowName(base string) string {
+	name := strings.TrimSpace(base)
+	if name == "" || s.botNameTaken(name) {
 		name = botRandomName()
+		for roll := 0; roll < 20 && s.botNameTaken(name); roll++ {
+			name = botRandomName()
+		}
 	}
 	for base, n := name, 2; s.botNameTaken(name); n++ {
 		name = base + fmt.Sprint(n)
@@ -133,20 +143,30 @@ func (s *Server) botShadowLive() map[string]int {
 }
 
 // botShadowTick 离线机器人对账（botFarmTick 尾调）：不足分批补（与在线机器人共用这一拍
-// 的生成额度 budget）、超出先撤。返回用剩的额度。
+// 的生成额度 budget）、超出先撤。返回用剩的额度。撤员只扫一遍化身表（上限放到一万只后，
+// 逐图各扫一遍就是「图数 × 化身数」）。
 func (s *Server) botShadowTick(want map[string]int, budget int) int {
 	live := s.botShadowLive()
+	over := map[string]int{} // resource → 这张图要撤几个
+	for res, n := range live {
+		if extra := n - want[res]; extra > 0 {
+			over[res] = extra
+		}
+	}
+	var doomed []*Player
+	for _, shadow := range s.offline.shadows {
+		sh := shadow.offlineSh
+		if sh == nil || !sh.synthetic || over[sh.home] <= 0 {
+			continue
+		}
+		over[sh.home]--
+		doomed = append(doomed, shadow)
+	}
+	for _, shadow := range doomed {
+		s.offlineRetire(shadow)
+		s.farm.born.goneOff++
+	}
 	for _, sc := range botFarmSceneList {
-		var doomed []string
-		for name, shadow := range s.offline.shadows {
-			if sh := shadow.offlineSh; sh != nil && sh.synthetic && sh.home == sc.Resource &&
-				len(doomed) < live[sc.Resource]-want[sc.Resource] {
-				doomed = append(doomed, name)
-			}
-		}
-		for _, name := range doomed {
-			s.offlineRetire(s.offline.shadows[name])
-		}
 		for live[sc.Resource] < want[sc.Resource] && budget > 0 {
 			if _, err := s.botShadowSpawn(sc); err != nil {
 				if s.farm.failed == nil {
@@ -159,6 +179,7 @@ func (s *Server) botShadowTick(want map[string]int, budget int) int {
 				break
 			}
 			live[sc.Resource]++
+			s.farm.born.offline++
 			budget--
 		}
 	}
@@ -170,6 +191,7 @@ func (s *Server) botShadowClear() {
 	for _, shadow := range s.shadowSnapshot() {
 		if sh := shadow.offlineSh; sh != nil && sh.synthetic {
 			s.offlineRetire(shadow)
+			s.farm.born.goneOff++
 		}
 	}
 }

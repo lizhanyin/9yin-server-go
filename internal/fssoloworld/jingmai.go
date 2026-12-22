@@ -375,7 +375,7 @@ func (s *Server) jingMaiLoginPrepare(pl *Player) {
 		return
 	}
 	if opened := sys.ApplyOpenRules(&pl.roleState); len(opened) > 0 {
-		s.trace("jingmai: 登录按内功层数补开穴位 %v client=%d", opened, pl.Conn1)
+		s.tracePlayer(pl, "jingmai: 登录按内功层数补开穴位 %v client=%d", opened, pl.Conn1)
 	}
 	// 经脉行的 buff 位按目录补齐（2026-12-04 起才随层写入，更早的存档没有；
 	// 与上面的 refreshNeiGongBooks 同理）：登录 View45 行的三列随之下发。

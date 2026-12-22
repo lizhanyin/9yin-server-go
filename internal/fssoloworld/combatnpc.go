@@ -41,7 +41,7 @@ type npcSkillRef struct {
 }
 
 // npcSkills NPC 的技能表：战斗行 SkillID1..8（静态包号 → ConfigID）按
-// SkillLevelN 取定义；全缺回落 default_normal_skill。
+// SkillLevelN 取定义；全缺先取模板技能包（SkillPackID），再回落 default_normal_skill。
 func (s *Server) npcSkills(f *npcFighter) []npcSkillRef {
 	if f.skills != nil {
 		return f.skills
@@ -72,7 +72,11 @@ func (s *Server) npcSkills(f *npcFighter) []npcSkillRef {
 		}
 	}
 	if len(refs) == 0 && lua.skills != nil {
-		if def, err := lua.skills.Definition("default_normal_skill", 1); err == nil {
+		// 战斗行没配技能：先取模板技能包（官服迟谷 / 变身 boss 的命中帧记的就是它：Npc_born_mscz01 / 03），
+		// 没有才回落 default_normal_skill。
+		if ref, ok := s.npcPackSkill(f); ok && ref.def.DamageCalculate != 0 {
+			refs = append(refs, ref)
+		} else if def, err := lua.skills.Definition("default_normal_skill", 1); err == nil {
 			refs = append(refs, npcSkillRef{def: def, action: "atkhit1"})
 		}
 	}
@@ -98,6 +102,13 @@ func (s *Server) npcWake(f *npcFighter, target uint64) {
 	f.target = target
 	f.fightAt = combatNow()
 	f.wakeDue = false // 决策在这里就排上了，首击不必再排（lockEngageLocked 留的标记作废）
+	if npcParryCapable(f) {
+		// 会架招的 boss 第一次起手要等一个战斗频率（模板 AIFightFreq；官服两场都是进战斗约 3 秒才轮到
+		// 起手——在那之前先挨击就架上了，npcparry.go）。
+		if freq := npcFightFreq(f); freq > 0 {
+			f.nextCast = combatNow().Add(freq)
+		}
+	}
 	f.mu.Unlock()
 	s.npcReact(f)
 }
@@ -151,6 +162,12 @@ func (s *Server) npcThinkChain(f *npcFighter) {
 		if f.logic == logicFighting && !f.dead {
 			s.npcCalm(f, "target gone")
 		}
+		return
+	}
+	if npcParryOnLocked(f) {
+		// 对玩家架着招：不出招，500ms 后再看（松架由 npcparry.go 的定时器发 InParry=0 并接一次决策）。
+		f.mu.Unlock()
+		s.after(npcChaseStep, func() { s.npcThink(f) })
 		return
 	}
 	if npcControlledLocked(f) {
@@ -269,6 +286,23 @@ func (s *Server) npcThinkChain(f *npcFighter) {
 	}
 	f.mu.Unlock()
 	s.autoParryRaiseInto(pl, sink, parryAt)
+	sink.flush()
+}
+
+// npcStrikeAfter 预备动作到点：这一手还在（没死、没被作废）才发 m20；CurSkillID / CurSkillTarget
+// 已在起手那一拍发过（npcai.go nbCast）。
+func (s *Server) npcStrikeAfter(f *npcFighter, seq int, ref npcSkillRef) {
+	pl := s.playerByKey(f.target)
+	f.mu.Lock()
+	active := !f.dead && f.cast != nil && f.castSeq == seq
+	f.mu.Unlock()
+	if !active || pl == nil || pl.State != PlOnline {
+		return
+	}
+	sink := s.sinkFor(pl)
+	sink.subject(f)
+	sink.pubCustom(20, sink.npcValue(f), entergen.CustomString(ref.action), sink.playerObject(),
+		entergen.CustomInt(0), entergen.CustomFloat32(0))
 	sink.flush()
 }
 
@@ -468,13 +502,14 @@ func (s *Server) npcResolveHit(f *npcFighter, seq int, ref npcSkillRef, plan hit
 	// CurSkillTarget=None → m189[npc]；隔一个起手周期再决策。
 	if index == len(plan.times) {
 		f.mu.Lock()
+		prepared := f.cast != nil && f.cast.prepare // 预备动作摆过：收招清 State（npcai.go nbCast）
 		if f.castSeq == seq {
 			f.cast = nil
 		}
 		wasMoving := f.moving
 		f.moving = false
 		f.mu.Unlock()
-		if wasMoving {
+		if wasMoving || prepared {
 			sink.npcProp(f, "State", entergen.StringValue(""))
 		}
 		sink.npcProp(f, "CurSkillID", entergen.StringValue(""))

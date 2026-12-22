@@ -44,10 +44,11 @@ package gmpanel
 //     九阴志阶段表（章名 / 状态 / 按钮）与阶段摘要、活动开关表点行开 / 关（gm switch
 //     open|close <号>）、筛选（关键字 / 已开 / 带任务条件）、设阶段与全部关闭走确认框
 //     （gm switch jyz stage N active M / close *）、读不到给原因与冷启动空应答补一趟；
-//   - robot_page.mjs「在线机器人和离线机器人」（GM 工具组的独立页）：gm robot 全量读数的
-//     行解析、两类机器人各一张卡（总数上限 / 每图目标 / 生效 / 在场）、设总数与设每图
-//     （gm robot online|offline total|set）、启停与清空走确认框（start / stop / clear）、
-//     没有打工站位的图离线目标填不了、读不到给原因；
+//   - robot_page.mjs「机器人」（GM 工具组的独立页）：gm robot 全量读数的
+//     行解析、两类机器人各一张卡（总数 / 随机分布 / 每图数量 / 生效 / 在场）、设总数
+//     （gm robot online|offline total，world 按总数随机分摊）与随机分布（random）、
+//     手工改某图（set；总数不变、其余图按比例让出 / 补上，0＝撤出）、启停与清空走
+//     确认框（start / stop / clear）、没有打工站位的图离线填不了、读不到给原因；
 //   - shell_test.mjs 启动壳（app.js）：导航 / 路由 / 轮询发 Bus tick（详情抽屉
 //     靠它刷）/ 自动刷新开关，详情抽屉的订阅摘除与叠开替换、未建角不出 "null"，
 //     目标下拉失败保留名单，日志「清屏」只显示新行，角色查询深链占位，补全

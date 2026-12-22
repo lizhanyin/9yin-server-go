@@ -209,7 +209,7 @@ func New(opt Options) *Server {
 		s.scenes.AddScene(sc.Index, sc.Member, typ, sc.Script, sc.Config)
 	}
 	s.loadPushFlags()
-	s.botFarmStart() // 常驻机器人配置（botfarm.go）：读 robot_farm.json，延迟后开始对账
+	s.botFarmStart() // 常驻机器人配置（botfarm.go）：读 robot_farm.json（没有＝缺省 在线 500 / 离线 1000），延迟后开始对账
 	s.traceLogicClass()
 	s.traceItemBoxes()
 	s.traceTriggerConfig()
@@ -222,6 +222,15 @@ func New(opt Options) *Server {
 // trace 官方 WriteLine/CORE_TRACE 呈现。
 func (s *Server) trace(format string, args ...any) {
 	s.opt.Logf("(world)"+format, args...)
+}
+
+// tracePlayer 逐个玩家的流水（进场 / 就绪 / 互见 / ident 这类）。投放器的机器人成批上场，
+// 逐只打就是刷屏——它们的不打（Player.farmRobot），投放器一拍汇总一行（botFarmLog）。
+func (s *Server) tracePlayer(pl *Player, format string, args ...any) {
+	if pl.farmRobot() {
+		return
+	}
+	s.trace(format, args...)
 }
 
 // State 当前状态名（GetState 语义）。

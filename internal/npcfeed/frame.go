@@ -143,8 +143,8 @@ func (s Spawn) Frame0D() ([]byte, error) {
 //	     ＋速度槽][u32 标志][u16 字段数][值对]
 //
 //	值对序（三种形共用一条，方括号＝有值才发）：
-//	  CollideRadius [Fixed] State Type=4 [Resource [Scale] RotatePara ConfigID [Photo]]
-//	  NpcType [CursorShape] [Camp] [NeedRotate] ActionSpeed=1 [AIEffect] [Master
+//	  CollideRadius [Fixed] State Type=4 [Resource [Scale] RotatePara ConfigID [CantBeAttack]
+//	  [Photo]] NpcType [CursorShape] [Camp] [NeedRotate] ActionSpeed=1 [AIEffect] [Master
 //	  MasterObj] [NotPositive] [Level] BossLevel IDCard BornAction [WeaponName]
 //	  WeaponMode [WeaponType] [TaskSubId TaskSubType] [SummonPlayer] [FixedBeHitAct]
 //	  [SelfForceID] HPRatio [MPRatio] ParryRatio HitHPRatio [Character] [业报族]
@@ -321,6 +321,8 @@ func (s Spawn) Frame0x28() []byte {
 	character, karmaLevel := positive("Character"), positive("KarmaLevel")
 	script := strings.ToLower(strings.TrimSpace(tpl["script"]))
 	isBoss, isAttack := script == "bossnpc", script == "attacknpc"
+	// 带势力归属的非战斗类 NPC 要带一行 CantBeAttack（见下方 SelfForceID 处的说明）。
+	shield := force > 0 && !IsCombatScript(script)
 
 	// ---- 值对序（官服建档帧逐属性定版；静态 NPC / 会跑的 AI NPC / 带武器怪三种形） ----
 	putFloat("CollideRadius", collide)
@@ -339,11 +341,16 @@ func (s Spawn) Frame0x28() []byte {
 		// 显示的是少了第三段的 "0.0,%.3f,"，同格式的三段串官服帧里比比皆是）。
 		putStr("RotatePara", s.rotatePara())
 		putStr("ConfigID", configID)
+		if shield {
+			putInt("CantBeAttack", 1)
+		}
 		// Photo：模板「图片」列有值才发（官服迟谷 icon\monster\monster065.png、杀手 …\monster555.png，
 		// 赵子亟这列空 → 不发）；召唤物例外——官服魅影分身带武器也有 Photo 行。
 		if photo != "" || s.Summon != nil {
 			putStr("Photo", photo)
 		}
+	} else if shield {
+		putInt("CantBeAttack", 1)
 	}
 	putInt("NpcType", npcType)
 	if !armed && npcType != 202 && npcType != 164 {
@@ -414,6 +421,15 @@ func (s Spawn) Frame0x28() []byte {
 	if force > 0 {
 		// 势力归属：模板「势力归属」列有值才发（迟谷 1、官服城里也有 999 / 1039 这种值）；此前带武器的
 		// 怪一律写 999，官服护院 / 杀手这一行是没有的。
+		//
+		// 客户端判「能不能打」（fxgamelogic CanAttackNpc 0x12844a40）：CantBeAttack>0 不能打；script 是
+		// AttackNpc 族能打；其余看目标带不带 SelfForceID——带了就查玩家 ForceRec（entergen/forcerec.go，
+		// 12-21 起登录整表下发），该势力标志 0 即敌对可打。官服城里功能 NPC（WorldNpc01107、sz489 这类）
+		// 也发 SelfForceID=1（表里 1|0），同一帧必另有一行说清能不能打：可切磋的带 CanQiecuo=1（按这条
+		// 判据客户端可打，官服服务端怎么结算没样本），其余带 CantBeAttack（位序 ConfigID 之后，值 1 / 2）。
+		// 本服只发 SelfForceID，ForceRec 表到位后这批 NPC 在客户端全变可打，而战斗体只给战斗类建
+		//（fssoloworld.attackable），打了没任何结算（2026-12-22 真机：奇遇审核，模板形态同上）。
+		// 切磋没做之前，非战斗类一律按不可打补 CantBeAttack=1（上方 shield）；BossNpc 是战斗类，照旧可打。
 		tryInt("SelfForceID", force)
 	}
 	// 出生比值：召唤物带了自己的就发它的（魅影分身随主招层数），没带（0）与其余 NPC 发 100。

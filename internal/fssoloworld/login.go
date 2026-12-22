@@ -133,6 +133,10 @@ var clientSendObserver func(pl *Player, frame []byte)
 // sendToClient（peermirror.go：真人自己的公共战斗帧转给互见对端）；只有帧汇已经
 // 分发过对端的那一类走这里——再过镜像就是双份。
 func (s *Server) sendToClientRaw(pl *Player, frame []byte) {
+	s.sendToClientLog(pl, frame, true)
+}
+
+func (s *Server) sendToClientLog(pl *Player, frame []byte, log bool) {
 	if pl.State == PlShadow {
 		return // 离线化身没有连接：任何下行都是编码错误的信号，直接丢。
 	}
@@ -154,7 +158,9 @@ func (s *Server) sendToClientRaw(pl *Player, frame []byte) {
 		}
 		return
 	}
-	s.trace("send to client %d opcode=0x%02X len=%d", pl.Conn1, frame[0], len(frame))
+	if log {
+		s.trace("send to client %d opcode=0x%02X len=%d", pl.Conn1, frame[0], len(frame))
+	}
 	if clientSendObserver != nil {
 		clientSendObserver(pl, frame)
 	}
@@ -163,6 +169,13 @@ func (s *Server) sendToClientRaw(pl *Player, frame []byte) {
 	binary.LittleEndian.PutUint32(buf[4:], pl.Conn2)
 	copy(buf[8:], frame)
 	s.inner.SendToAllEntry(0, entrySendClient, buf)
+}
+
+// sendToClientQuiet 同 sendToClientRaw，只是不记「send to client」流水：帧的主体是投放器的
+// 机器人（它的建档 / 同步 / 拆除发给看得到它的真人——presence.go sendAbout）时用；机器人
+// 一多，逐帧记就是刷屏。不带本人镜像。
+func (s *Server) sendToClientQuiet(pl *Player, frame []byte) {
+	s.sendToClientLog(pl, frame, false)
 }
 
 // worldInfoFrame 0x05 ServerWorldInfo：[0x05][u16 infoType][UTF-16LE 文本

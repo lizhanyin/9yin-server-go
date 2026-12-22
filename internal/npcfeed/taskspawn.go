@@ -41,6 +41,7 @@ type TaskSpawn struct {
 	StepID   int     // TaskSubId
 	StepType int     // TaskSubType（0＝没写）
 	Radius   float32 // 刷新器 radius（米）；0＝没给
+	Desc     string  // 摆放行的 desc（设计师备注；到点刷怪那一行写着落点坐标，见 fssoloworld/taskspawn.go taskSpawnDescPoint）
 }
 
 // LoadTaskSpawns 场景的任务触发摆放（文件序）与未装载样本（模板缺席的行，
@@ -96,7 +97,7 @@ func LoadTaskSpawns(root, dir string) (spawns []TaskSpawn, samples []string, err
 				continue
 			}
 			spawn.TaskStep, spawn.TaskStepType = stepID, intOf(row["TaskSubType"])
-			spawns = append(spawns, TaskSpawn{Spawn: spawn, StepID: stepID, StepType: spawn.TaskStepType, Radius: float32(radius)})
+			spawns = append(spawns, TaskSpawn{Spawn: spawn, StepID: stepID, StepType: spawn.TaskStepType, Radius: float32(radius), Desc: row["desc"]})
 		}
 	}
 	return spawns, samples, nil

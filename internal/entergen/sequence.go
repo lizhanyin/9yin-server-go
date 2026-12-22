@@ -26,8 +26,8 @@ import (
 )
 
 // PreReadyFrames 进场段全量帧（表下发之后、ClientReady 之前）。
-// 0x29 批量用 0x47 全字面量包装（零池依赖）；literal29=false 时字符串
-// 列记录降级走 0x11 行（fork 客户端已接受方言）。
+// 0x29 批量用 0x47 全字面量包装（零池依赖），正文是去掉首字节 op 的 0x11 多行帧
+// （官服形，recordBatch0x29Body）；其余记录表登录段走 0x11 多行帧。
 func PreReadyFrames(ctx Context, now time.Time) ([][]byte, error) {
 	frames := [][]byte{}
 
@@ -348,35 +348,27 @@ func collectSkillBatch(ctx Context) ([]byte, error) {
 	return recordBatch0x29(ctx, rec, rows)
 }
 
-// recordBatch0x29 行集 → 0x29/0x47 全字面量批量帧。
+// recordBatch0x29 行集 → 0x29/0x47 全字面量批量帧（正文见 recordBatch0x29Body）。
 func recordBatch0x29(ctx Context, recordIndex uint16, rows [][]RecordCell) ([]byte, error) {
-	body := make([]byte, 29, 64)
-	body[0] = 0
-	body[12] = 1 // 变体
-	body[14] = 0
-	body = putU32(body, 15, ctx.Identity.ObjectID)
-	body = putU32(body, 19, ctx.Identity.OwnerID)
-	body = putU32(body, 23, uint32(recordIndex))
-	body = putU16(body, 27, uint16(len(rows)))
-	for _, row := range rows {
-		// 行体复用 0x11 的列编码（与 schema 列型一致）——裸拼进明文。
-		rowBytes, err := recordRowBody(recordIndex, row)
-		if err != nil {
-			return nil, err
-		}
-		body = append(body, rowBytes...)
+	body, err := recordBatch0x29Body(ctx, recordIndex, rows)
+	if err != nil {
+		return nil, err
 	}
 	return WrapAs47Literal(0x29, body), nil
 }
 
-// recordRowBody 按 schema 列型编码行体（缺尾列补零/空串——与
-// RecordAddCellsFrame 的行体段相同，不带 16B 帧头）。
-func recordRowBody(recordIndex uint16, cells []RecordCell) ([]byte, error) {
-	full, err := RecordAddCellsFrame(0, 0, recordIndex, cells)
+// recordBatch0x29Body 0x29 批的明文正文＝同一组行的 0x11 多行帧去掉首字节 op：
+// [target=0][obj u32][own u32][rec u16][起始行 u16][行数 u16]{各行}。官服 完整引导-女
+// #2847（Task_Accepted 1341 一行）、#501（shortcut_rec 13 行）解开后逐字节是这个形
+// （tmp/guide9/lzbody.py）。此前手拼成 [12 零][01][00][obj][own][rec u32][行数 u16]，
+// 客户端按官服的形解出来是对象 0 / 记录 0 / 0 行——整张批等于没发：重登后任务栏
+// 没有、赵子亟被客户端「1344 未接」的隐藏规则藏掉（2026-12-22 真机，抓取 52886）。
+func recordBatch0x29Body(ctx Context, recordIndex uint16, rows [][]RecordCell) ([]byte, error) {
+	frame, err := RecordAddCellsRowsFrame(ctx.Identity.ObjectID, ctx.Identity.OwnerID, recordIndex, 0, rows)
 	if err != nil {
 		return nil, err
 	}
-	return full[16:], nil
+	return frame[1:], nil
 }
 
 // BasePropertyFrames 基础属性批（0x10 单帧：五维/资源/等级）。五维只发基础位
@@ -479,14 +471,6 @@ func namedValueFrames(ctx Context, values []NamedValue) ([][]byte, error) {
 		frames = append(frames, frame)
 	}
 	return frames, nil
-}
-
-func putU32(b []byte, off int, v uint32) []byte {
-	b[off] = byte(v)
-	b[off+1] = byte(v >> 8)
-	b[off+2] = byte(v >> 16)
-	b[off+3] = byte(v >> 24)
-	return b
 }
 
 func putU16(b []byte, off int, v uint16) []byte {

@@ -426,7 +426,7 @@ func (s *Server) offlineShadowsEnter(pl *Player) {
 		}
 		shadow.offlineSh.watchers[presenceKey(pl)] = pl
 		if frame, err := s.bystanderFrame(shadow); err == nil {
-			s.sendToClient(pl, frame)
+			s.sendAbout(shadow, pl, frame)
 		}
 	}
 }
@@ -453,7 +453,7 @@ func (s *Server) shadowBroadcastBuild(shadow *Player) {
 	}
 	shadow.offlineSh.buildSent = true
 	for _, other := range shadowWatchersSnapshot(shadow) {
-		s.sendToClient(other, frame)
+		s.sendAbout(shadow, other, frame)
 	}
 }
 
@@ -465,7 +465,7 @@ func (s *Server) shadowBroadcastRemove(shadow *Player) {
 	id := shadow.wireIdent()
 	frame := entergen.SceneRemoveObjectFrame(id.objectID, id.ownerID)
 	for _, other := range shadowWatchersSnapshot(shadow) {
-		s.sendToClient(other, frame)
+		s.sendAbout(shadow, other, frame)
 	}
 	shadow.offlineSh.buildSent = false
 }
@@ -481,7 +481,7 @@ func shadowWatchersSnapshot(shadow *Player) []*Player {
 // shadowSend 帧发给全部观看者。
 func (s *Server) shadowSend(shadow *Player, frame []byte) {
 	for _, other := range shadowWatchersSnapshot(shadow) {
-		s.sendToClient(other, frame)
+		s.sendAbout(shadow, other, frame)
 	}
 }
 

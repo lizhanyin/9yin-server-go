@@ -428,7 +428,7 @@ func (s *Server) storeLoadEnter(id1 uint32, p []byte) bool {
 		bits := entergen.EffectiveOpenMapBits(pl.roleState, ctx.SceneIndex)
 		pl.roleState.OpenMaps = bits[:]
 		s.players.SetPlayerState(pl, PlOnline)
-		s.trace("enter native %d frames client=%d name=%q scene=%s", len(frames), clientID, pl.Name, pl.roleState.Scene)
+		s.tracePlayer(pl, "enter native %d frames client=%d name=%q scene=%s", len(frames), clientID, pl.Name, pl.roleState.Scene)
 		return true
 	}
 	s.replayGoldenFrames(pl, innerPushGoldenFrames) // 0x32 域配置块（外服序位于表前）
@@ -491,7 +491,7 @@ func (s *Server) clientReady(pl *Player) {
 		// 本人 436 跟着补清（没过门槛零帧）。
 		s.syncFreshManProtect(pl)
 		offRows := s.offlineLoginPush(pl, time.Now())
-		s.trace("ready native %d frames client=%d letters=%d titles=%d origins=%d cardRows=%d qgRows=%d offRows=%d",
+		s.tracePlayer(pl, "ready native %d frames client=%d letters=%d titles=%d origins=%d cardRows=%d qgRows=%d offRows=%d",
 			len(frames), pl.Conn1, letters, titles, origins, cardRows, qgRows, offRows)
 		// player:OnReady（就绪簇尾；切图重入的 reentryReady 不发）：登录类
 		// 触发器在这里落——邮件 / 入包 / 开脉的帧都在整表重放之后直推。

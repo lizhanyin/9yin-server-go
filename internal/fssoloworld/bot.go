@@ -63,7 +63,11 @@ var (
 	botFarmNear     = rule.Float("Bot", "FarmNearRadius", "Value", 75, "真人在这个距离内常驻机器人才按常规拍频（互见视口 50m 的 1.5 倍）")
 	botSlowStep     = rule.Duration("Bot", "FarmSlowStep", "MS", 2*time.Second, "常驻机器人：真人都不在近处时的心跳间隔（与冻结同频：75 米外没人看得见，投放器每秒重判、进视野前就回常规拍）")
 	botFrozenStep   = rule.Duration("Bot", "FarmFrozenStep", "MS", 2*time.Second, "常驻机器人：本图没有真人时的心跳间隔（空拍）")
-	botFarmCapMax   = rule.Int("Bot", "FarmConfigMax", "Value", 5000, "配置里总数 / 每图数量的上限")
+	botFarmCapMax   = rule.Int("Bot", "FarmConfigMax", "Value", 10000, "配置里总数 / 每图数量的上限")
+	// 总数为准、按图随机分摊（设计书 §三）：没有配置文件时的缺省总数，与分摊时每张图的随机幅度。
+	botFarmDefaultOnline  = rule.Int("Bot", "FarmDefaultOnline", "Value", 500, "没有 robot_farm.json 时在线机器人的缺省总数")
+	botFarmDefaultOffline = rule.Int("Bot", "FarmDefaultOffline", "Value", 1000, "没有 robot_farm.json 时离线机器人的缺省总数")
+	botFarmSpread         = rule.Int("Bot", "FarmRandomSpread", "Value", 50, "随机分摊的幅度（%）：每张图的权重在均摊份额的 (100−它)%～(100＋它)% 之间摇")
 )
 
 // botMax 全服机器人上限（NINEYIN_BOT_MAX 覆盖）。

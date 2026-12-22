@@ -264,10 +264,11 @@ type playerLive struct {
 
 // npcCast NPC 一次起手。
 type npcCast struct {
-	skill  skilldata.Definition
-	action string
-	seq    int
-	aux    uint64 // 技能脚本对象句柄（SelSkill 查询用）
+	skill   skilldata.Definition
+	action  string
+	seq     int
+	aux     uint64 // 技能脚本对象句柄（SelSkill 查询用）
+	prepare bool   // 起手动作包带 PrepareTime：m20 排在预备动作之后，收招清 State（npcai.go nbCast）
 }
 
 // npcFighter NPC 战斗体（场景共享：同场景全部玩家看同一个；npcCatalog.combat）。
@@ -335,6 +336,8 @@ type npcFighter struct {
 	hpShown, hitShown int32
 	// tree 战斗决策的行为树 npc.melee（npcai.go；f.mu 护；首次决策时懒建）
 	tree *behavior.Tree[*npcBrain]
+	// parry 对玩家架招的在身状态（npcparry.go；f.mu 护；懒建）
+	parry *npcParry
 }
 
 // combatFrame 带可见性标记的下行帧：private 只发攻击者本人，public 同时

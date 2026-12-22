@@ -84,6 +84,7 @@ type Flow struct {
 	HitActions     []string // HitAction 逗号列表（普攻连招段）
 	HitTimeMS      int      // HitTime
 	PrepareTimeMS  int      // PrepareTime
+	PrepareAction  string   // PrepareAction：预备动作（NPC 技能包技能起手先摆，官服迟谷 #4147）
 	LeadTimeMS     int      // LeadTime
 	LeadSepTimeMS  int      // LeadSepTime
 	LockBuffTimeMS int      // LockBuffTime：出招锁定窗
@@ -582,7 +583,8 @@ func (c *Catalog) compile(id string, level int) (def Definition, err error) {
 	if pack, ok := c.table(fileFlow).lookup(properties.ref("Flow")); ok {
 		def.Flow = Flow{
 			HitActions: pack.csv("HitAction"), HitTimeMS: pack.int("HitTime", 0),
-			PrepareTimeMS: pack.int("PrepareTime", 0), LeadTimeMS: pack.int("LeadTime", 0),
+			PrepareTimeMS: pack.int("PrepareTime", 0), PrepareAction: pack.text("PrepareAction"),
+			LeadTimeMS:    pack.int("LeadTime", 0),
 			LeadSepTimeMS: pack.int("LeadSepTime", 0), LockBuffTimeMS: pack.int("LockBuffTime", 0),
 			GRushAction: pack.text("GRushAction"), ARushAction: pack.text("ARushAction"),
 			WRushAction: pack.text("WRushAction"), FailedAction: pack.text("FailedAction"),

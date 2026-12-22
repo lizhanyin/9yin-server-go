@@ -5,7 +5,10 @@ package entergen
 // 0000，耗 k bit）+ 尾 11 字节逐字节 1bit；每 flags 词在已用位最高位
 // 置哨兵 1。零池依赖——解码输出恒等于原文（lzdec 往返验证）。
 
-import "encoding/binary"
+import (
+	"encoding/binary"
+	"math/bits"
+)
 
 // WrapAs47Literal 把明文体包装为 [op][0x47][len-1 u32][outlen u32][位流]。
 func WrapAs47Literal(op byte, body []byte) []byte {
@@ -74,6 +77,43 @@ func WrapAs47Literal(op byte, body []byte) []byte {
 	frame = binary.LittleEndian.AppendUint32(frame, uint32(len(body)))  // outlen
 	frame = append(frame, out...)
 	return frame
+}
+
+// UnwrapLiteral47 WrapAs47Literal 的逆：解 [op][0x47][长度][体长][位流] 的全字面量
+// 位流返回明文体（不是这种包装、或解不出返回 nil）。flags 词里哨兵位之下每 4 位一个
+// 字面量令牌，位 1..3 查官方字面量批表 {4,1,2,1,3,1,2,1}（fssolorobot
+// qlzLiteralTable 的偶数项）；尾段的零位同样成令牌，哨兵位补齐最后一个。
+func UnwrapLiteral47(frame []byte) []byte {
+	if len(frame) < 10 || frame[1] != 0x47 {
+		return nil
+	}
+	size := int(binary.LittleEndian.Uint32(frame[6:10]))
+	if size < 0 || size > 1<<20 {
+		return nil
+	}
+	out := make([]byte, 0, size)
+	src := frame[10:]
+	count := [8]int{4, 1, 2, 1, 3, 1, 2, 1}
+	for len(out) < size {
+		if len(src) < 4 {
+			return nil
+		}
+		word := binary.LittleEndian.Uint32(src)
+		src = src[4:]
+		used := bits.Len32(word) - 1
+		for i := 0; i < used && len(out) < size; i += 4 {
+			k := count[(word>>(i+1))&7]
+			if len(src) < k {
+				return nil
+			}
+			out = append(out, src[:k]...)
+			src = src[k:]
+		}
+		if used <= 0 {
+			return nil
+		}
+	}
+	return out
 }
 
 // WrapAs46Plain mode-0x46 纯 memcpy 明文包装：[op][0x46][len-1][体长][体]。
