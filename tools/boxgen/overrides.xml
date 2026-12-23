@@ -2,6 +2,85 @@
 <!-- 人工覆写表：2433 线旧表（go2 Res 的 share/drop/box_contents.json）里描述还原不出的箱，
      2026-12-03 拷入。只收「没有还原」的箱；能从描述重建的箱不进这张表（覆写会盖掉自动还原）。 -->
 <Overrides>
+  <!-- 2026-12-23 新号三包官服实开定版（docs/official/新号三包团练商店活动任务礼包风物志官服定版.md §4.4，
+       数据 docs/official/新号记录抓包数据/boxcontents.tsv）：按客户端描述还原出来与官服实开不一致的
+       8 箱、官服开了而描述还原不出的 9 箱。官服给的是绑定物（绑定由使用链定，这里不标）；样本
+       1–3 次：单次样本按「固定全发」写，多次样本出法不同的写 Pick。 -->
+  <Box id="box_20171010_ryfyb_guj_002" note="官服实开（惊喜卡，1 次）">
+    <Fixed><Item item="itm_neixiu_07" amount="2"/></Fixed>
+  </Box>
+  <Box id="box_20171010_ryfyb_guj_003" note="官服实开（福气卡，2 次同）">
+    <Fixed><Item item="zhenqi_match_002_1d" amount="2"/></Fixed>
+  </Box>
+  <Box id="box_20171109hy_guj_001" note="官服实开（混元易筋丹礼包，1 次）">
+    <Fixed><Item item="faculty_event_fc_02_c" amount="3"/></Fixed>
+  </Box>
+  <Box id="box_lzy_qxqd_10jzynnxd" note="官服实开（精致月凝内修丹*10，1 次）">
+    <Fixed><Item item="itm_neixiu_07" amount="10"/></Fixed>
+  </Box>
+  <Box id="box_power_redeem_fc" note="官服实开（稀世珍宝，1 次）">
+    <Fixed>
+      <Item item="additem_0020_4" amount="1"/>
+      <Item item="faculty_event_02_2" amount="10"/>
+      <Item item="zhenqi_activity_001_2" amount="25"/>
+      <Item item="item_honor_school09" amount="5"/>
+    </Fixed>
+  </Box>
+  <Box id="box_shp_2019_10_10" note="官服实开（真气丹礼包，1 次）">
+    <Fixed><Item item="zhenqi_match_002_1d" amount="5"/></Fixed>
+  </Box>
+  <Box id="box_weixin_xkl" note="官服实开（侠客令宝盒，1 次）">
+    <Fixed><Item item="tiguan_ward_item_01" amount="10"/></Fixed>
+  </Box>
+  <Box id="box_xmqy_wyfmp" note="官服实开（五蕴伏魔品宝匣，1 次）">
+    <Fixed><Item item="item_exchange_xm_mark" amount="10"/></Fixed>
+  </Box>
+  <Box id="box_20171030_drjjb" note="官服实开（签到嘉奖包，3 次同）">
+    <Fixed><Item item="box_hd_wyhd_01" amount="1"/></Fixed>
+  </Box>
+  <Box id="box_gift_jh_skill_huodong" note="官服实开（江湖武学礼盒，3 次同）">
+    <Fixed><Item item="Faculty_item_001_fc" amount="1"/></Fixed>
+  </Box>
+  <Box id="box_hd_zdld" note="官服实开（礼蛋锦盒，2 次同）">
+    <Fixed>
+      <Item item="ydhd_lidan_001" amount="5"/>
+      <Item item="ydhd_lidan_002" amount="5"/>
+      <Item item="ydhd_lidan_003" amount="5"/>
+    </Fixed>
+  </Box>
+  <!-- 官服 3 次三样：杀生石 / 一元石 / 雪蕴绸+施毒石。Rule 只能「多件取一」，带两件的第三种
+       写不进，这里写成四种石头取一（施毒石单出）。 -->
+  <Box id="box_kgcl_001" note="官服实开（生活材料包，3 次三样，随机）">
+    <Rule on="pick">
+      <Branch label="随机取一">
+        <When else="1"/>
+        <Pick>
+          <Item item="ronghe_50002" amount="1"/>
+          <Item item="ronghe_20002" amount="1"/>
+          <Item item="ronghe_30002" amount="1"/>
+          <Item item="ronghe_50003" amount="1"/>
+        </Pick>
+      </Branch>
+    </Rule>
+  </Box>
+  <Box id="box_lzy_qdjjhd_qdfl" note="官服实开（签到福礼，1 次）">
+    <Fixed>
+      <Item item="box_20171010_ryfyb_guj_001" amount="1"/>
+      <Item item="box_20171030_drjjb" amount="1"/>
+    </Fixed>
+  </Box>
+  <Box id="box_MobileMonthDrawPrize_new02" note="官服实开（阴，1 次）">
+    <Fixed><Item item="box_power_redeem_fc" amount="1"/></Fixed>
+  </Box>
+  <Box id="box_shp_2023531_a" note="官服实开（幸运灵宠包，1 次）">
+    <Fixed><Item item="Item_cwqy_taozi" amount="1"/></Fixed>
+  </Box>
+  <Box id="box_yqd_xlg_ma" note="官服实开（月签到福礼·百年雪莲果，1 次）">
+    <Fixed><Item item="additem_0009" amount="15"/></Fixed>
+  </Box>
+  <Box id="xm_moneyBag_001" note="官服实开（50L碎银礼包，2 次同）">
+    <Fixed><Item item="add_money_item00001" amount="50000"/></Fixed>
+  </Box>
   <Box id="9ygc_huodong_066" note="legacy 沿用（描述还原不出）">
     <Fixed>
       <Item item="ng_book_jh_201_rm" amount="1"/>

@@ -182,7 +182,7 @@ func resetExchangeCatalog() {
 	exchangeMu.Unlock()
 }
 
-// shopExchangeListing 兑换货位定位：店铺节 → 货架序 → 必须是带兑换号的兑换位
+// shopExchangeListing 兑换货位定位：店铺节 → 货位坐标（页, 页内格+1）→ 必须是带兑换号的兑换位
 // （不论币种：Item.Exchange）→ 兑换节。失败已 trace。
 func (s *Server) shopExchangeListing(shopID string, page, pos int32) (*exchangedata.Entry, *npcshop.Item, bool) {
 	section, ok := s.shopCatalogOf().Section(shopID)
@@ -486,8 +486,8 @@ func (s *Server) gmShopInfo(nc net.Conn, fields []string) {
 	fmt.Fprintf(nc, ">gm shop info %s: %d 品 %d 页 type=%d\r", section.ID, len(section.Items), section.Pages, section.Type)
 	for i := range min(len(section.Items), 60) {
 		item := &section.Items[i]
-		fmt.Fprintf(nc, ">%d｜页 %d 格 %d｜%s ×%d｜%s｜价 %d｜兑换 %d\r",
-			i+1, i/int(npcshop.ShopPageSize), i%int(npcshop.ShopPageSize)+1,
+		fmt.Fprintf(nc, ">%d｜位号 %d（页 %d 格 %d）｜%s ×%d｜%s｜价 %d｜兑换 %d\r",
+			i+1, item.Slot(), item.Page, item.Position+1,
 			item.ConfigID, item.Amount, shopCapitalName(item.CapitalType), item.Price, item.ExchangeID)
 	}
 	if len(section.Items) > 60 {
@@ -513,8 +513,8 @@ func (s *Server) gmShopFind(nc net.Conn, fields []string) {
 				continue
 			}
 			item := &section.Items[i]
-			fmt.Fprintf(nc, ">%s｜页 %d 格 %d｜%s ×%d｜%s｜价 %d｜兑换 %d\r",
-				section.ID, i/int(npcshop.ShopPageSize), i%int(npcshop.ShopPageSize)+1,
+			fmt.Fprintf(nc, ">%s｜位号 %d（页 %d 格 %d）｜%s ×%d｜%s｜价 %d｜兑换 %d\r",
+				section.ID, item.Slot(), item.Page, item.Position+1,
 				item.ConfigID, item.Amount, shopCapitalName(item.CapitalType), item.Price, item.ExchangeID)
 		}
 	}

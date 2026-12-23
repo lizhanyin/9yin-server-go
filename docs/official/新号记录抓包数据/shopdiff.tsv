@@ -1,0 +1,290 @@
+ShopID	差异	位号(官服)	官服物品	名称	数量	兑换号	客户端表位号	客户端表物品	客户端表兑换号
+Shop_20190501_shp_001	只在官服	25	book_CS_change_1	秘学：经脉逆行	1	15369			
+Shop_20190501_shp_001	只在官服	26	book_CS_change_2	秘学：经脉逆行	1	15369			
+Shop_20190501_shp_001	只在官服	27	book_CS_change_258	秘学：经脉逆行	1	15369			
+Shop_20190501_shp_001	只在官服	28	book_CS_change_259	秘学：经脉逆行	1	15369			
+Shop_20190501_shp_001	只在官服	29	book_CS_change_260	秘学：经脉逆行	1	15369			
+Shop_20190501_shp_001	只在官服	30	book_CS_change_3	秘学：经脉逆行	1	15369			
+Shop_20190501_shp_001	只在官服	31	book_CS_change_4	秘学：经脉逆行	1	15369			
+Shop_20190501_shp_001	只在官服	32	book_CS_change_515	秘学：经脉逆行	1	15369			
+Shop_20190501_shp_001	只在官服	33	book_CS_change_516	秘学：经脉逆行	1	15369			
+Shop_20190501_shp_001	只在官服	34	book_CS_change_772	秘学：经脉逆行	1	15369			
+Shop_cs_shejian_01	同位不同物(兑换号/数量)	1	hcitem_cs_shejian_1001	佳肴·煎饼卷大葱烹饪法	1		1	hcitem_cs_shejian_1001	0
+Shop_cs_shejian_01	同位不同物(兑换号/数量)	2	hcitem_cs_shejian_1002	佳肴·乐山嫩豆花烹饪法	1		2	hcitem_cs_shejian_1002	0
+Shop_cs_shejian_01	同位不同物(兑换号/数量)	3	hcitem_cs_shejian_1003	佳肴·苏式船点烹饪法	1		3	hcitem_cs_shejian_1003	0
+Shop_cs_shejian_01	同位不同物(兑换号/数量)	4	hcitem_cs_shejian_1004	佳肴·扣三丝烹饪法	1		4	hcitem_cs_shejian_1004	0
+Shop_cs_shejian_01	同位不同物(兑换号/数量)	5	hcitem_cs_shejian_1005	佳肴·油焖春笋烹饪法	1		5	hcitem_cs_shejian_1005	0
+Shop_cs_shejian_01	同位不同物(兑换号/数量)	6	hcitem_cs_shejian_1006	佳肴·羊肉手抓饭烹饪法	1		6	hcitem_cs_shejian_1006	0
+Shop_cs_shejian_01	同位不同物(兑换号/数量)	7	hcitem_cs_shejian_1007	佳肴·红烧肉烹饪法	1		7	hcitem_cs_shejian_1007	0
+Shop_cs_shejian_01	同位不同物(兑换号/数量)	8	hcitem_cs_shejian_1008	佳肴·茭白烧肉烹饪法	1		8	hcitem_cs_shejian_1008	0
+Shop_cs_shejian_01	同位不同物(兑换号/数量)	9	hcitem_cs_shejian_1009	佳肴·烩南北烹饪法	1		9	hcitem_cs_shejian_1009	0
+Shop_cs_shejian_01	只在客户端表	10					10	hcitem_cs_shejian_1010	0
+Shop_cs_shejian_01	只在客户端表	11					11	hcitem_cs_shejian_1011	0
+Shop_cs_shejian_01	只在客户端表	12					12	hcitem_cs_shejian_1012	0
+Shop_cs_shejian_01	只在客户端表	13					13	hcitem_cs_shejian_1013	0
+Shop_cs_shejian_01	只在客户端表	14					14	hcitem_cs_shejian_1014	0
+Shop_cs_shejian_01	只在客户端表	15					15	hcitem_cs_shejian_1015	0
+Shop_cs_shejian_01	只在客户端表	16					16	hcitem_cs_shejian_1016	0
+Shop_cs_shejian_01	只在客户端表	17					17	cropper_70001	0
+Shop_cs_shejian_01	只在客户端表	501					501	xueweitool_1001	6940
+Shop_cs_shejian_01	只在客户端表	502					502	xueweitool_1002	6941
+shop_dazaotai_01	同位不同物	1	ride_turtle_0204a	海龟4	1	15311	1	box_dsdh_dazaotai001	9016
+shop_dazaotai_01	只在客户端表	2					2	box_dsdh_dazaotai002	9016
+shop_dazaotai_01	只在客户端表	3					3	box_dsdh_dazaotai003	9016
+shop_dazaotai_01	只在客户端表	4					4	box_dsdh_dazaotai004	9017
+shop_dazaotai_01	只在客户端表	5					5	box_dsdh_dazaotai005	9017
+shop_dazaotai_01	只在客户端表	6					6	box_dsdh_dazaotai006	9017
+shop_dazaotai_01	只在客户端表	7					7	ore_1007	9019
+shop_dazaotai_01	只在客户端表	8					8	buliao_1007	9019
+shop_dazaotai_01	只在客户端表	9					9	mubing1_1005	9020
+shop_dazaotai_01	只在客户端表	10					10	mubing1_1006	9021
+shop_dazaotai_01	只在客户端表	501					501	Item_qygp_wjj_000	15267
+shop_dazaotai_01	只在客户端表	502					502	Item_qygp_wjj_000	15268
+shop_dazaotai_01	只在客户端表	503					503	Item_qygp_wjj_000	15269
+shop_dazaotai_01	只在客户端表	504					504	Item_qygp_wjj_000	15270
+shop_dazaotai_01	只在客户端表	505					505	Item_qygp_wjj_000	15271
+shop_dazaotai_01	只在客户端表	506					506	Item_qygp_wjj_000	15272
+shop_dazaotai_01	只在客户端表	1001					1001	ride_turtle_0204a	15311
+shop_hd_wyhd_001	只在官服	3	item_shp_2022513_1	聚神符	1	14849			
+shop_hd_wyhd_001	同位不同物	7	additem_0010	修为丹	1	14495	7	book_qinggong_fc_4	12740
+shop_hd_wyhd_001	同位不同物	8	box_tyswlb_1wyjsl_fc_001	势力通用声望券礼包（1万）	1	14496	8	book_qinggong_fc_4	12741
+shop_hd_wyhd_001	同位不同物	9	card_item_10567	糖葫芦单剑（7天）	1	14497	9	book_qinggong_fc_4	12742
+shop_hd_wyhd_001	同位不同物	10	card_item_10566	糖葫芦单刀（7天）	1	14497	10	book_qinggong_fc_4	12743
+shop_hd_wyhd_001	同位不同物	11	card_item_10974	糖葫芦双剑（7天）	1	14497	11	item_title_4174_30d	12744
+shop_hd_wyhd_001	同位不同物	12	card_item_10973	糖葫芦双刀（7天）	1	14497	12	zhongqiu_qiuys_01	12745
+shop_hd_wyhd_001	同位不同物	13	card_item_10253	糖葫芦单剑	1	14498	13	box_20260920_jrhglb_fc_001	15321
+shop_hd_wyhd_001	只在官服	14	card_item_10252	糖葫芦单刀	1	14498			
+shop_hd_wyhd_001	只在官服	15	card_item_10255	糖葫芦双剑	1	14498			
+shop_hd_wyhd_001	只在官服	16	card_item_10254	糖葫芦双刀	1	14498			
+Shop_jindi_001	只在客户端表	11					11	box_sblade_jindi_50701	13329
+Shop_jindi_001	只在客户端表	13					13	box_sword_jindi_50301	13325
+Shop_jindi_001	只在客户端表	14					14	box_sword_jindi_50401	13326
+Shop_jindi_001	只在客户端表	15					15	box_sword_jindi_50501	13327
+Shop_jindi_001	只在客户端表	16					16	box_sword_jindi_50601	13328
+Shop_jindi_001	只在客户端表	17					17	box_sword_jindi_50701	13329
+Shop_jindi_001	只在客户端表	19					19	box_ssword_jindi_50301	13325
+Shop_jindi_001	只在客户端表	20					20	box_ssword_jindi_50401	13326
+Shop_jindi_001	只在客户端表	21					21	box_ssword_jindi_50501	13327
+Shop_jindi_001	只在客户端表	22					22	box_ssword_jindi_50601	13328
+Shop_jindi_001	只在客户端表	23					23	box_ssword_jindi_50701	13329
+Shop_jindi_001	只在客户端表	501					501	box_cosh_jindi_50301	13325
+Shop_jindi_001	只在客户端表	502					502	box_cosh_jindi_50401	13326
+Shop_jindi_001	只在客户端表	503					503	box_cosh_jindi_50501	13327
+Shop_jindi_001	只在客户端表	504					504	box_cosh_jindi_50601	13328
+Shop_jindi_001	只在客户端表	505					505	box_cosh_jindi_50701	13329
+Shop_jindi_001	只在客户端表	507					507	box_lstuff_jindi_50301	13325
+Shop_jindi_001	只在客户端表	508					508	box_lstuff_jindi_50401	13326
+Shop_jindi_001	只在客户端表	509					509	box_lstuff_jindi_50501	13327
+Shop_jindi_001	只在客户端表	510					510	box_lstuff_jindi_50601	13328
+Shop_jindi_001	只在客户端表	511					511	box_lstuff_jindi_50701	13329
+Shop_jindi_001	只在客户端表	513					513	box_bow_jindi_50301	13325
+Shop_jindi_002	只在客户端表	11					11	box_fan_jindi_50701	13329
+Shop_jindi_002	只在客户端表	13					13	box_katar_jindi_50301	13325
+Shop_jindi_002	只在客户端表	14					14	box_katar_jindi_50401	13326
+Shop_jindi_002	只在客户端表	15					15	box_katar_jindi_50501	13327
+Shop_jindi_002	只在客户端表	16					16	box_katar_jindi_50601	13328
+Shop_jindi_002	只在客户端表	17					17	box_katar_jindi_50701	13329
+Shop_jindi_002	只在客户端表	19					19	box_pen_jindi_50301	13325
+Shop_jindi_002	只在客户端表	20					20	box_pen_jindi_50401	13326
+Shop_jindi_002	只在客户端表	21					21	box_pen_jindi_50501	13327
+Shop_jindi_002	只在客户端表	22					22	box_pen_jindi_50601	13328
+Shop_jindi_002	只在客户端表	23					23	box_pen_jindi_50701	13329
+Shop_jindi_002	只在客户端表	513					513	box_katar_jindi_60301	13330
+Shop_jindi_002	只在客户端表	514					514	box_katar_jindi_60401	13331
+Shop_jindi_002	只在客户端表	515					515	box_katar_jindi_60501	13332
+Shop_jindi_002	只在客户端表	516					516	box_katar_jindi_60601	13333
+Shop_jindi_002	只在客户端表	517					517	box_katar_jindi_60701	13334
+Shop_jindi_002	只在客户端表	519					519	box_pen_jindi_60301	13330
+Shop_jindi_002	只在客户端表	520					520	box_pen_jindi_60401	13331
+Shop_jindi_002	只在客户端表	521					521	box_pen_jindi_60501	13332
+Shop_jindi_002	只在客户端表	522					522	box_pen_jindi_60601	13333
+Shop_jindi_002	只在客户端表	523					523	box_pen_jindi_60701	13334
+shop_sjh_wx02	只在客户端表	13					13	book_CS_bg_wch0102	15108
+shop_sjh_wx02	只在客户端表	14					14	book_CS_bg_wch0202	15108
+shop_sjh_wx02	只在客户端表	15					15	book_CS_bg_wch0302	15108
+shop_sjh_wx02	只在客户端表	16					16	book_CS_bg_wch0402	15108
+shop_sjh_wx02	只在客户端表	17					17	book_CS_bg_wch0502	15108
+shop_sjh_wx02	只在客户端表	18					18	book_CS_bg_wch0602	15108
+shop_sjh_wx02	只在客户端表	19					19	book_CS_bg_wch0702	15108
+shop_sjh_wx02	只在客户端表	20					20	book_CS_bg_wch0802	15108
+shop_sjh_wx02	只在客户端表	25					25	book_CS_bg_wch0103	15109
+shop_sjh_wx02	只在客户端表	26					26	book_CS_bg_wch0203	15109
+shop_sjh_wx02	只在客户端表	504					504	book_CS_bg_wch0404	15110
+shop_sjh_wx02	只在客户端表	505					505	book_CS_bg_wch0504	15110
+shop_sjh_wx02	只在客户端表	506					506	book_CS_bg_wch0604	15110
+shop_sjh_wx02	只在客户端表	507					507	book_CS_bg_wch0704	15110
+shop_sjh_wx02	只在客户端表	508					508	book_CS_bg_wch0804	15110
+shop_sjh_wx02	只在客户端表	513					513	book_CS_bg_wch0105	15111
+shop_sjh_wx02	只在客户端表	514					514	book_CS_bg_wch0205	15111
+shop_sjh_wx02	只在客户端表	515					515	book_CS_bg_wch0305	15111
+shop_sjh_wx02	只在客户端表	516					516	book_CS_bg_wch0405	15111
+Shop_tianti_01	只在官服	1	book_CS_jh_myjf01_1st	暗香疏影(入门篇)	1	11471			
+Shop_tianti_01	只在官服	2	book_CS_jh_myjf02_1st	敛影逃形(入门篇)	1	11471			
+Shop_tianti_01	只在官服	3	book_CS_jh_myjf03_1st	形影不离(入门篇)	1	11471			
+Shop_tianti_01	只在官服	4	book_CS_jh_myjf04_1st	杯弓蛇影(入门篇)	1	11471			
+Shop_tianti_01	只在官服	5	book_CS_jh_myjf05_1st	惊魂未定(入门篇)	1	11471			
+Shop_tianti_01	只在官服	6	book_CS_jh_myjf06_1st	韬形灭影(入门篇)	1	11471			
+Shop_tianti_01	只在官服	7	book_CS_jh_myjf07_1st	魅影幢幢(入门篇)	1	11471			
+Shop_tianti_01	只在官服	8	book_CS_jh_myjf08_1st	鬼步斩影(入门篇)	1	11471			
+Shop_tianti_01	只在客户端表	11					11	box_jsjf_11	7981
+Shop_tianti_01	只在客户端表	12					12	box_jsjf_12	7981
+Shop_tianti_01	只在客户端表	13					13	box_bgd_01	6001
+Shop_tianti_01	只在客户端表	14					14	box_bgd_02	6001
+Shop_tianti_01	只在客户端表	15					15	box_bgd_03	6001
+Shop_tianti_01	只在客户端表	16					16	box_bgd_04	6003
+Shop_tianti_01	只在客户端表	17					17	box_bgd_05	6003
+Shop_tianti_01	只在客户端表	18					18	box_bgd_06	6003
+Shop_tianti_01	只在客户端表	19					19	box_bgd_07	6002
+Shop_tianti_01	只在客户端表	20					20	box_bgd_08	6002
+Shop_tianti_01	只在客户端表	21					21	box_bgd_09	7114
+Shop_tianti_01	只在客户端表	22					22	box_bgd_10	7114
+Shop_tianti_01	只在客户端表	23					23	box_bgd_11	7981
+Shop_tianti_01	只在客户端表	24					24	box_bgd_12	7981
+Shop_tianti_01	只在客户端表	25					25	box_tianti_cj	5990
+Shop_tianti_01	只在官服	26	book_CS_jh_myjf0205	敛影逃形（第五页）	1	11473			
+Shop_tianti_01	只在官服	27	book_CS_jh_myjf0305	形影不离（第五页）	1	11473			
+Shop_tianti_01	只在官服	28	book_CS_jh_myjf0405	杯弓蛇影（第五页）	1	11473			
+Shop_tianti_01	只在官服	29	book_CS_jh_myjf0505	惊魂未定（第五页）	1	11473			
+Shop_tianti_01	只在官服	30	book_CS_jh_myjf0605	韬形灭影（第五页）	1	11473			
+Shop_tianti_01	只在官服	31	book_CS_jh_myjf0705	魅影幢幢（第五页）	1	11473			
+Shop_tianti_01	只在官服	32	book_CS_jh_myjf0805	鬼步斩影（第五页）	1	11473			
+Shop_tianti_01	同位不同物	501	book_CS_jh_myjf0106	暗香疏影（第六页）	1	11473	501	box_qyzf_rm	6004
+Shop_tianti_01	同位不同物	502	book_CS_jh_myjf0206	敛影逃形（第六页）	1	11473	502	box_qyzf_jj	6005
+Shop_tianti_01	同位不同物	503	book_CS_jh_myjf0306	形影不离（第六页）	1	11473	503	box_qyzf_zj	6006
+Shop_tianti_01	同位不同物	504	book_CS_jh_myjf0406	杯弓蛇影（第六页）	1	11473	504	box_ls_rm	6007
+Shop_tianti_01	同位不同物	505	book_CS_jh_myjf0506	惊魂未定（第六页）	1	11473	505	box_ls_jj	6008
+Shop_tianti_01	同位不同物	506	book_CS_jh_myjf0606	韬形灭影（第六页）	1	11473	506	box_ls_zj	6009
+Shop_tianti_01	同位不同物	507	book_CS_jh_myjf0706	魅影幢幢（第六页）	1	11473	507	box_jhdf_rm	6010
+Shop_tianti_01	同位不同物	508	book_CS_jh_myjf0806	鬼步斩影（第六页）	1	11473	508	box_jhdf_jj	6011
+Shop_tianti_01	只在客户端表	509					509	box_jhdf_zj	6012
+Shop_tianti_01	只在官服	513	book_CS_jh_myjf0107	暗香疏影（第七页）	1	11474			
+Shop_tianti_01	只在官服	514	book_CS_jh_myjf0207	敛影逃形（第七页）	1	11474			
+Shop_tianti_01	只在官服	515	book_CS_jh_myjf0307	形影不离（第七页）	1	11474			
+Shop_tianti_01	只在官服	516	book_CS_jh_myjf0407	杯弓蛇影（第七页）	1	11474			
+Shop_tianti_01	只在官服	517	book_CS_jh_myjf0507	惊魂未定（第七页）	1	11474			
+Shop_tianti_01	只在官服	518	book_CS_jh_myjf0607	韬形灭影（第七页）	1	11474			
+Shop_tianti_01	只在官服	519	book_CS_jh_myjf0707	魅影幢幢（第七页）	1	11474			
+Shop_tianti_01	只在官服	520	book_CS_jh_myjf0807	鬼步斩影（第七页）	1	11474			
+Shop_tianti_01	只在官服	525	book_CS_jh_myjf0108	暗香疏影（第八页）	1	11474			
+Shop_tianti_01	只在官服	526	book_CS_jh_myjf0208	敛影逃形（第八页）	1	11474			
+Shop_tianti_01	只在官服	527	book_CS_jh_myjf0308	形影不离（第八页）	1	11474			
+Shop_tianti_01	只在官服	528	book_CS_jh_myjf0408	杯弓蛇影（第八页）	1	11474			
+Shop_tianti_01	只在官服	529	book_CS_jh_myjf0508	惊魂未定（第八页）	1	11474			
+Shop_tianti_01	只在官服	530	book_CS_jh_myjf0608	韬形灭影（第八页）	1	11474			
+Shop_tianti_01	只在官服	531	book_CS_jh_myjf0708	魅影幢幢（第八页）	1	11474			
+Shop_tianti_01	只在官服	532	book_CS_jh_myjf0808	鬼步斩影（第八页）	1	11474			
+Shop_tianti_01	同位不同物	1001	book_CS_jh_myjf0109	书	1	11475	1001	book_CS_jh_myjf01_1st	11471
+Shop_tianti_01	同位不同物	1002	book_CS_jh_myjf0209	书	1	11475	1002	book_CS_jh_myjf02_1st	11471
+Shop_tianti_01	同位不同物	1003	book_CS_jh_myjf0309	书	1	11475	1003	book_CS_jh_myjf03_1st	11471
+Shop_tianti_01	同位不同物	1004	book_CS_jh_myjf0409	书	1	11475	1004	book_CS_jh_myjf04_1st	11471
+Shop_tianti_01	同位不同物	1005	book_CS_jh_myjf0509	书	1	11475	1005	book_CS_jh_myjf05_1st	11471
+Shop_tianti_01	同位不同物	1006	book_CS_jh_myjf0709	书	1	11475	1006	book_CS_jh_myjf06_1st	11471
+Shop_tianti_01	同位不同物	1007	book_CS_jh_myjf0809	书	1	11475	1007	book_CS_jh_myjf07_1st	11471
+Shop_tianti_01	同位不同物	1008	book_CS_jh_myjf0110	书	1	11475	1008	book_CS_jh_myjf08_1st	11471
+Shop_tianti_01	只在官服	1009	book_CS_jh_myjf0210	书	1	11475			
+Shop_tianti_01	只在官服	1010	book_CS_jh_myjf0310	书	1	11475			
+Shop_tianti_01	只在官服	1011	book_CS_jh_myjf0410	书	1	11475			
+Shop_tianti_01	只在官服	1012	book_CS_jh_myjf0510	书	1	11475			
+Shop_tianti_01	同位不同物	1013	book_CS_jh_myjf0710	书	1	11475	1013	book_CS_jh_myjf0104	11472
+Shop_tianti_01	同位不同物	1014	book_CS_jh_myjf0810	书	1	11475	1014	book_CS_jh_myjf0204	11472
+Shop_tianti_01	只在客户端表	1015					1015	book_CS_jh_myjf0304	11472
+Shop_tianti_01	只在客户端表	1016					1016	book_CS_jh_myjf0404	11472
+Shop_tianti_01	只在客户端表	1017					1017	book_CS_jh_myjf0504	11472
+Shop_tianti_01	只在客户端表	1018					1018	book_CS_jh_myjf0604	11472
+Shop_tianti_01	同位不同物	1019	book_CS_jh_myjf0111	书	1	11476	1019	book_CS_jh_myjf0704	11472
+Shop_tianti_01	同位不同物	1020	book_CS_jh_myjf0211	书	1	11476	1020	book_CS_jh_myjf0804	11472
+Shop_tianti_01	只在官服	1021	book_CS_jh_myjf0311	书	1	11476			
+Shop_tianti_01	只在官服	1022	book_CS_jh_myjf0411	书	1	11476			
+Shop_tianti_01	只在官服	1023	book_CS_jh_myjf0511	书	1	11476			
+Shop_tianti_01	只在官服	1024	book_CS_jh_myjf0711	书	1	11476			
+Shop_tianti_01	同位不同物	1025	book_CS_jh_myjf0811	书	1	11476	1025	book_CS_jh_myjf0105	11473
+Shop_tianti_01	同位不同物	1026	book_CS_jh_myjf0112	书	1	11476	1026	book_CS_jh_myjf0205	11473
+Shop_tianti_01	同位不同物	1027	book_CS_jh_myjf0212	书	1	11476	1027	book_CS_jh_myjf0305	11473
+Shop_tianti_01	同位不同物	1028	book_CS_jh_myjf0312	书	1	11476	1028	book_CS_jh_myjf0405	11473
+Shop_tianti_01	同位不同物	1029	book_CS_jh_myjf0412	书	1	11476	1029	book_CS_jh_myjf0505	11473
+Shop_tianti_01	同位不同物	1030	book_CS_jh_myjf0512	书	1	11476	1030	book_CS_jh_myjf0605	11473
+Shop_tianti_01	同位不同物	1031	book_CS_jh_myjf0712	书	1	11476	1031	book_CS_jh_myjf0705	11473
+Shop_tianti_01	同位不同物	1032	book_CS_jh_myjf0812	书	1	11476	1032	book_CS_jh_myjf0805	11473
+Shop_tianti_01	只在客户端表	1501					1501	book_CS_jh_myjf0106	11473
+Shop_tianti_01	只在客户端表	1502					1502	book_CS_jh_myjf0206	11473
+Shop_tianti_01	只在客户端表	1503					1503	book_CS_jh_myjf0306	11473
+Shop_tianti_01	只在客户端表	1504					1504	book_CS_jh_myjf0406	11473
+Shop_tianti_01	只在客户端表	1505					1505	book_CS_jh_myjf0506	11473
+Shop_tianti_01	只在客户端表	1506					1506	book_CS_jh_myjf0606	11473
+Shop_tianti_01	只在客户端表	1507					1507	book_CS_jh_myjf0706	11473
+Shop_tianti_01	只在客户端表	1508					1508	book_CS_jh_myjf0806	11473
+Shop_tianti_01	只在客户端表	1513					1513	book_CS_jh_myjf0107	11474
+Shop_tianti_01	只在客户端表	1514					1514	book_CS_jh_myjf0207	11474
+Shop_tianti_01	只在客户端表	1515					1515	book_CS_jh_myjf0307	11474
+Shop_tianti_01	只在客户端表	1516					1516	book_CS_jh_myjf0407	11474
+Shop_tianti_01	只在客户端表	1517					1517	book_CS_jh_myjf0507	11474
+Shop_tianti_01	只在客户端表	1518					1518	book_CS_jh_myjf0607	11474
+Shop_tianti_01	只在客户端表	1519					1519	book_CS_jh_myjf0707	11474
+Shop_tianti_01	只在客户端表	1520					1520	book_CS_jh_myjf0807	11474
+Shop_tianti_01	只在客户端表	1525					1525	book_CS_jh_myjf0108	11474
+Shop_tianti_01	只在客户端表	1526					1526	book_CS_jh_myjf0208	11474
+Shop_tianti_01	只在客户端表	1527					1527	book_CS_jh_myjf0308	11474
+Shop_tianti_01	只在客户端表	1528					1528	book_CS_jh_myjf0408	11474
+Shop_tianti_01	只在客户端表	1529					1529	book_CS_jh_myjf0508	11474
+Shop_tianti_01	只在客户端表	1530					1530	book_CS_jh_myjf0608	11474
+Shop_tianti_01	只在客户端表	1531					1531	book_CS_jh_myjf0708	11474
+Shop_tianti_01	只在客户端表	1532					1532	book_CS_jh_myjf0808	11474
+Shop_tianti_01	只在客户端表	2001					2001	book_CS_jh_myjf0109	11475
+Shop_tianti_01	只在客户端表	2002					2002	book_CS_jh_myjf0209	11475
+Shop_tianti_01	只在客户端表	2003					2003	book_CS_jh_myjf0309	11475
+Shop_tianti_01	只在客户端表	2004					2004	book_CS_jh_myjf0409	11475
+Shop_tianti_01	只在客户端表	2005					2005	book_CS_jh_myjf0509	11475
+Shop_tianti_01	只在客户端表	2006					2006	book_CS_jh_myjf0709	11475
+Shop_tianti_01	只在客户端表	2007					2007	book_CS_jh_myjf0809	11475
+Shop_tianti_01	只在客户端表	2008					2008	book_CS_jh_myjf0110	11475
+Shop_tianti_01	只在客户端表	2009					2009	book_CS_jh_myjf0210	11475
+Shop_tianti_01	只在客户端表	2010					2010	book_CS_jh_myjf0310	11475
+Shop_tianti_01	只在客户端表	2011					2011	book_CS_jh_myjf0410	11475
+Shop_tianti_01	只在客户端表	2012					2012	book_CS_jh_myjf0510	11475
+Shop_tianti_01	只在客户端表	2013					2013	book_CS_jh_myjf0710	11475
+Shop_tianti_01	只在客户端表	2014					2014	book_CS_jh_myjf0810	11475
+Shop_tianti_01	只在客户端表	2019					2019	book_CS_jh_myjf0111	11476
+Shop_tianti_01	只在客户端表	2020					2020	book_CS_jh_myjf0211	11476
+Shop_tianti_01	只在客户端表	2021					2021	book_CS_jh_myjf0311	11476
+Shop_tianti_01	只在客户端表	2022					2022	book_CS_jh_myjf0411	11476
+Shop_tianti_01	只在客户端表	2023					2023	book_CS_jh_myjf0511	11476
+Shop_tianti_01	只在客户端表	2024					2024	book_CS_jh_myjf0711	11476
+Shop_tianti_01	只在客户端表	2025					2025	book_CS_jh_myjf0811	11476
+Shop_tianti_01	只在客户端表	2026					2026	book_CS_jh_myjf0112	11476
+Shop_tianti_01	只在客户端表	2027					2027	book_CS_jh_myjf0212	11476
+Shop_tianti_01	只在客户端表	2028					2028	book_CS_jh_myjf0312	11476
+Shop_tianti_01	只在客户端表	2029					2029	book_CS_jh_myjf0412	11476
+Shop_tianti_01	只在客户端表	2030					2030	book_CS_jh_myjf0512	11476
+Shop_tianti_01	只在客户端表	2031					2031	book_CS_jh_myjf0712	11476
+Shop_tianti_01	只在客户端表	2032					2032	book_CS_jh_myjf0812	11476
+Shop_xlg_qd	只在客户端表	502					502	xueweitool_1101	8906
+Shop_xlg_qd	只在客户端表	503					503	xueweitool_0701	8906
+Shop_xlg_qd	只在客户端表	504					504	xueweitool_0301	8906
+Shop_xlg_qd	只在客户端表	505					505	xueweitool_0601	8906
+Shop_xlg_qd	只在客户端表	506					506	xueweitool_0801	8906
+Shop_xlg_qd	只在客户端表	507					507	xueweitool_0401	8906
+Shop_xlg_qd	只在客户端表	508					508	xueweitool_0901	8906
+Shop_xlg_qd	只在客户端表	513					513	xueweitool_1002	8907
+Shop_xlg_qd	只在客户端表	514					514	xueweitool_1102	8907
+Shop_xlg_qd	只在客户端表	529					529	xueweitool_0603	8908
+Shop_xlg_qd	只在客户端表	530					530	xueweitool_0803	8908
+Shop_xlg_qd	只在客户端表	531					531	xueweitool_0403	8908
+Shop_xlg_qd	只在客户端表	532					532	xueweitool_0903	8908
+Shop_xlg_qd	只在客户端表	1001					1001	xueweitool_1004	8909
+Shop_xlg_qd	只在客户端表	1002					1002	xueweitool_1104	8909
+Shop_xlg_qd	只在客户端表	1003					1003	xueweitool_0704	8909
+Shop_xlg_qd	只在客户端表	1004					1004	xueweitool_0304	8909
+Shop_xlg_qd	只在客户端表	1005					1005	xueweitool_0604	8909
+Shop_xmqy_00001	同位不同物(兑换号/数量)	1	item_xm_cost01	定魂符	1		1	item_xm_cost01	0
+Shop_xmqy_00001	同位不同物(兑换号/数量)	2	item_xm_cost02	归梦散	1		2	item_xm_cost02	0
+Shop_xmqy_00001	同位不同物(兑换号/数量)	3	item_xm_cost03	无劫丹	1		3	item_xm_cost03	0
+shop_yyddg_jianghuwuxue	只在客户端表	9					9	book_wj_combo_CS_jh_cyjf06_power	12489
+shop_yyddg_jianghuwuxue	只在客户端表	10					10	book_wj_combo_CS_mj_typzd01_power	12489
+shop_yyddg_jianghuwuxue	只在客户端表	11					11	book_wj_combo_CS_mj_typzd02_power	12489
+shop_yyddg_jianghuwuxue	只在客户端表	12					12	book_wj_combo_CS_mj_typzd04_power	12489
+shop_yyddg_jianghuwuxue	只在客户端表	13					13	book_wj_combo_CS_jh_slbwj03_power	12489
+shop_yyddg_jianghuwuxue	只在客户端表	14					14	book_wj_combo_CS_jh_slbwj04_power	12489
+shop_yyddg_jianghuwuxue	只在客户端表	15					15	book_wj_combo_CS_jh_slbwj06_power	12489
+shop_yyddg_jianghuwuxue	只在客户端表	16					16	book_wj_combo_CS_jh_lyjf03_power	12489
+shop_yyddg_jianghuwuxue	只在客户端表	17					17	book_wj_combo_CS_jh_lyjf04_power	12489
+shop_yyddg_jianghuwuxue	只在客户端表	18					18	book_wj_combo_CS_jh_lyjf07_power	12489

@@ -24,12 +24,12 @@ func testContext(t *testing.T) Context {
 	}
 }
 
-// TestEntrySceneFrameShape 0x0B 官方 5 属性形：idx178/1468=230/1447/1448/
-// 1451=1，seq 注入（官方非常量实证）；Resource=born03（资源键真机实证，
+// TestEntrySceneFrameShape 0x0B 世界场景 5 属性形：idx178 Name（场景显示名宽串）/
+// 1468/1447/1448/1451=1，seq 注入（官方非常量实证）；Resource=born03（资源键真机实证，
 // 尾段 YanYuZhuang 客户端开图报找不到地图文件）。
 func TestEntrySceneFrameShape(t *testing.T) {
 	frame, err := EntrySceneFrame(Identity{Sequence: 0x2F05, ObjectID: 1, OwnerID: 1},
-		`ini\scene\born03_YanYuZhuang`, "born03")
+		`ini\scene\born03_YanYuZhuang`, "born03", "烟雨庄")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -49,6 +49,30 @@ func TestEntrySceneFrameShape(t *testing.T) {
 	// ——资源键取 born03（尾段 YanYuZhuang 客户端开图报找不到地图文件）。
 	if !bytes.Contains(frame, []byte{0xa8, 0x05, 0x07, 0x00, 0x00, 0x00, 'b', 'o', 'r', 'n', '0', '3', 0x00}) {
 		t.Fatalf("resource prop must be born03: %x", frame)
+	}
+	// Name：idx178（b2 00）+ 宽串线长 8（3 个码元 + NUL）+ 「烟」的 UTF-16 码元。
+	if !bytes.Contains(frame, []byte{0xb2, 0x00, 0x08, 0x00, 0x00, 0x00, 0xdf, 0x70}) {
+		t.Fatalf("scene name missing: %x", frame)
+	}
+}
+
+// TestEntrySceneFrameGuideScene 新手本 0x0B 是 4 属性形（官服完整引导-女 #476：没有
+// TiGuanGroupCount）。
+func TestEntrySceneFrameGuideScene(t *testing.T) {
+	frame, err := EntrySceneFrame(Identity{Sequence: 1, ObjectID: 2, OwnerID: 3},
+		`ini\scene\born_single_01`, "born_single_01", "单人新手场景")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := binary.LittleEndian.Uint16(frame[13:]); got != 4 {
+		t.Fatalf("attrs = %d, want 4", got)
+	}
+	// 「单」的 UTF-16 码元 0x5355。
+	if !bytes.Contains(frame, []byte{0x55, 0x53, 0xba, 0x4e}) {
+		t.Fatalf("scene name missing: %x", frame)
+	}
+	if bytes.Contains(frame, []byte{0xaf, 0x05}) { // idx1451 TiGuanGroupCount
+		t.Fatalf("guide scene must not carry TiGuanGroupCount: %x", frame)
 	}
 }
 
@@ -100,9 +124,9 @@ func TestRecordFramesNarrowStringNeverZeroLength(t *testing.T) {
 	}
 }
 
-// TestAvatarFrame 化身 0x46：头布局 + 字段数覆盖（41 基础 + 5 技能×17
-// 列；运行内功身份对只在 CurNeiGong 非空时出现——白板建号无书不带，
-// 注入运行书后带）+ 女号 Photo 覆盖。
+// TestAvatarFrame 档案 0x46：头布局 + 字段数覆盖（三项恒定值 + 存档里有的才发；
+// 运行内功只在 CurNeiGong 非空时出现）+ 不带外服常量（名字 / 照片 / 脸 / 发型以
+// 0x0D 为准，技能行不在这帧——官服完整引导-女 #487）。
 func TestAvatarFrame(t *testing.T) {
 	ctx := testContext(t)
 	frame, count := AvatarFrame(ctx, false)
@@ -116,42 +140,56 @@ func TestAvatarFrame(t *testing.T) {
 	if binary.LittleEndian.Uint32(frame[10:]) != 1 || binary.LittleEndian.Uint32(frame[14:]) != 1 {
 		t.Fatalf("obj/own: %x", frame[10:18])
 	}
-	if count != 41+5*17 {
-		t.Fatalf("field count = %d (41 base + 5×17 rows)", count)
+	// 白板建号：三项恒定值 + 建号剧本。
+	if count != 3+1 || !bytes.Contains(frame, []byte(rolestate.DefaultBook+"\x00")) {
+		t.Fatalf("field count = %d (三项恒定值 + Book)", count)
 	}
-	if bytes.Contains(frame, []byte("ng_wd_001")) {
+	if bytes.Contains(frame, []byte("school_junzita")) || bytes.Contains(frame, []byte("dengzhen_02")) ||
+		bytes.Contains(frame, []byte("b_hai")) {
+		t.Fatal("档案帧不应带外服常量")
+	}
+	if bytes.Contains(frame, []byte("ng_wd_001\x00")) {
 		t.Fatal("白板建号无书不应带 CurNeiGong 身份对（idx655 只在运行书非空时出现）")
+	}
+	// 存档里有的才发：帮助步骤 / 上一个门派与离开方式 / 回城点 / 键位。
+	entry, _ := clientdata.PlayerProperty("LeaveSchoolType")
+	intField := func(value int32) []byte {
+		return append(binary.LittleEndian.AppendUint16(nil, uint16(entry.Index)), binary.LittleEndian.AppendUint32(nil, uint32(value))...)
+	}
+	ctx.State.HelpStepID = "chengdu_00"
+	ctx.State.School.LastSchool, ctx.State.School.LeaveSchoolType = "school_shaolin", 2
+	ctx.State.RelivePositon = "1,2,3"
+	ctx.Keybind = "209 zs_default_01"
+	frame, count = AvatarFrame(ctx, false)
+	for _, want := range [][]byte{
+		[]byte("chengdu_00\x00"), []byte("school_shaolin\x00"), intField(2), []byte("1,2,3\x00"), []byte("209 zs_default_01\x00"),
+	} {
+		if !bytes.Contains(frame, want) {
+			t.Fatalf("档案帧缺 %q: %x", want, frame)
+		}
+	}
+	if count != 3+1+5 {
+		t.Fatalf("field count = %d (三项 + Book + 存档五项)", count)
 	}
 	// 运行内功身份对：注入运行书（授予链/换书落档形态）后出现。
 	ctx.State.NeiGong = []rolestate.NeiGongBook{{ConfigID: "ng_wd_001", StaticData: 5, ItemType: 1002, Level: 30, MaxLevel: 36}}
 	ctx.State.CurNeiGong = "ng_wd_001"
 	frame, count = AvatarFrame(ctx, false)
-	if count != 41+5*17+1 {
-		t.Fatalf("field count = %d (41 base + 5×17 rows + CurNeiGong)", count)
+	if count != 3+1+5+1 || !bytes.Contains(frame, []byte("ng_wd_001\x00")) {
+		t.Fatalf("field count = %d (+CurNeiGong)", count)
 	}
-	if !bytes.Contains(frame, []byte("ng_wd_001\x00")) {
-		t.Fatal("CurNeiGong missing")
+	// 没离开过门派：不带上一个门派两件。
+	ctx.State.School.LastSchool, ctx.State.School.LeaveSchoolType = "", 0
+	frame, count = AvatarFrame(ctx, false)
+	// 字节数 10 → 8 即两件都不发了（「索引 + 4 个 0」在变换块的零里会误中，不按字节找）。
+	if bytes.Contains(frame, []byte("school_shaolin\x00")) || count != 3+1+3+1 {
+		t.Fatalf("没离开过门派不应带上一个门派两件：count=%d", count)
 	}
 	// literal-47 变体：头 + outlen 可读（与注入后的 46 帧同体长）。
 	bodyLen = binary.LittleEndian.Uint32(frame[6:])
 	f47, _ := AvatarFrame(ctx, true)
 	if f47[0] != 0x28 || f47[1] != 0x47 || binary.LittleEndian.Uint32(f47[6:]) != bodyLen {
 		t.Fatalf("47 head: %x", f47[:10])
-	}
-	// 门派：上一个门派与离开方式取存档（fssoloworld school.go）。没离开过门派时
-	// LastSchool 仍是外服常量、LeaveSchoolType=0；离开过（如下山 2）换成存档的。
-	entry, _ := clientdata.PlayerProperty("LeaveSchoolType")
-	intField := func(value int32) []byte {
-		return append(binary.LittleEndian.AppendUint16(nil, uint16(entry.Index)), binary.LittleEndian.AppendUint32(nil, uint32(value))...)
-	}
-	if !bytes.Contains(frame, []byte("school_junzita\x00")) || bytes.Contains(frame, intField(2)) {
-		t.Fatal("没离开过门派：LastSchool 应是外服常量、LeaveSchoolType=0")
-	}
-	ctx.State.School.LastSchool, ctx.State.School.LeaveSchoolType = "school_shaolin", 2
-	frame, _ = AvatarFrame(ctx, false)
-	if !bytes.Contains(frame, []byte("school_shaolin\x00")) || bytes.Contains(frame, []byte("school_junzita\x00")) ||
-		!bytes.Contains(frame, intField(2)) {
-		t.Fatal("离开过门派：档案应带存档的 LastSchool 与 LeaveSchoolType")
 	}
 }
 

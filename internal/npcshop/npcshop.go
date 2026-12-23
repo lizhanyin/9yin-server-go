@@ -2,21 +2,20 @@
 // 2433 loadShopCatalogSection 同源数据——9yin-server-go2 Res 定版）。
 //
 // 方言要点：节头 [Shop_*]；NameID/PageInfo=Page1,Page2/Type 三元数据键；
-// 物品行用刻意重复的数字键（通常 0=），CSV 列序（≥7 列）：
+// 物品行用页号做键（0 起），CSV 列序（≥7 列）：
 //
-//	0=configID 1=amount 2=capitalType 3=price 4=(未用) 5=page 6=position
+//	0=configID 1=amount 2=capitalType 3=price 4=绑定 5=(未用) 6=页内格(0 起)
 //	7=exchangeID(可选) 8=conditionID(可选)
 //
 // capitalType 0=黄金 1=碎银 2=官银（客户端 CAPITAL_TYPE_SILVER_CARD 位）3=兑换
 // （三价全 0，成本走 share/item/exchangeitem.ini 的 exchangeID 节）。带兑换号的行
 // 一律是兑换位（Item.Exchange），不论币种与标价。
 //
-// 货位坐标＝**货架序**（节内物品行的出现序，每页 10 格）：客户端 form_shop
-// 纯按视图对象序号分页（第 index 个对象落在 index%10-1 格），回购时回
-// (curpage 从 0 起, 格号+1)。表里的 page / position 列与货架序并不一致——
-// 2026-12-09 统计 1447 节里 822 节按列算会撞同一对象序号、964 节有空洞
-// （page=0 行、跳号、翻页续排混用），所以这两列只留作诊断（Item.Page /
-// Item.Position 原样保留），不参与定位。
+// 货位坐标＝官服口径（新号三包 35 次开窗定版，docs/official/新号三包…定版 §1.1）：
+// 视图头 PageNum=500 即每页格数，**位号 = 页×500 + 页内格 + 1**（页、格都 0 起，
+// 行号 1…、501…、1001… 中间留空号），页数＝最大页号+1。客户端 form_shop 按
+// `pagenum*curpage ≤ index-1 < pagenum*(curpage+1)` 分页，购买 / 兑换回传
+// (页, 页内格+1)。全表 47640 行按这两列没有撞位、页内格都 < 500，直接用。
 package npcshop
 
 import (
@@ -30,8 +29,8 @@ import (
 	"golang.org/x/text/encoding/simplifiedchinese"
 )
 
-// Item 一条出售条目（Page / Position 是表里的原列，只作诊断——定位走货架序，
-// 见包注释）。
+// Item 一条出售条目：Page 是表里的页号键（0 起）、Position 是页内格（0 起），
+// 两者就是货位坐标（见包注释）。
 type Item struct {
 	ConfigID    string
 	Amount      int32
@@ -43,8 +42,13 @@ type Item struct {
 	ConditionID int32
 }
 
-// ShopPageSize 商店每页的货位数（客户端 form_shop 的固定分页）。
-const ShopPageSize int32 = 10
+// ShopPageSize 商店每页的货位数（视图头 PageNum，官服定版 500）。
+const ShopPageSize int32 = 500
+
+// Slot 视图行号（官服口径：页×500 + 页内格 + 1）。
+func (item *Item) Slot() int32 {
+	return item.Page*ShopPageSize + item.Position + 1
+}
 
 // Exchange 这一行是不是兑换位（exchangeID>0，不论 capitalType）：成本全在
 // share/item/exchangeitem.ini 的兑换节里，客户端 form_shop 见 ExchangeData>0 就走兑换窗
@@ -59,21 +63,22 @@ type Section struct {
 	ID       string
 	NameID   string
 	Type     int32
-	Pages    int32  // 货架页数（每页 10 格）与 PageInfo 页签数的较大者
-	Items    []Item // 货架序；第 i 行＝第 i/10 页第 i%10 格（页从 0 起）
+	Pages    int32  // 页数：最大页号+1 与 PageInfo 页签数的较大者
+	Items    []Item // 表内出现序；货位坐标看 Item.Page / Item.Position（Item.Slot）
 	pageInfo int32  // PageInfo 页签数
 }
 
-// Listing 按客户端回传的货位坐标取货：page 是 0 起的当前页、pos 是 1 起的格号。
+// Listing 按客户端回传的货位坐标取货：page 是 0 起的页、pos 是页内格+1。
 func (s *Section) Listing(page, pos int32) (*Item, bool) {
 	if s == nil || page < 0 || pos < 1 || pos > ShopPageSize {
 		return nil, false
 	}
-	index := int(page)*int(ShopPageSize) + int(pos-1)
-	if index >= len(s.Items) {
-		return nil, false
+	for i := range s.Items {
+		if s.Items[i].Page == page && s.Items[i].Position == pos-1 {
+			return &s.Items[i], true
+		}
 	}
-	return &s.Items[index], true
+	return nil, false
 }
 
 // Catalog 全档目录。
@@ -179,24 +184,25 @@ func Parse(raw []byte) (*Catalog, error) {
 			}
 			continue
 		}
-		// 物品行：数字键（重复的 0= 等）。
-		if _, perr := strconv.ParseInt(key, 10, 32); perr != nil {
+		// 物品行：键是页号（0 起）。
+		page, perr := strconv.ParseInt(key, 10, 32)
+		if perr != nil {
 			continue
 		}
-		item, ierr := parseItem(current.ID, lineNo+1, value)
+		item, ierr := parseItem(current.ID, lineNo+1, int32(page), value)
 		if ierr != nil {
 			return nil, ierr
 		}
 		current.Items = append(current.Items, item)
 	}
-	// 页数＝货架页数（每页 10 格）与 PageInfo 页签数的较大者；至少 1 页。
+	// 页数＝最大页号+1 与 PageInfo 页签数的较大者；至少 1 页。
 	// 顺手摊一张全档碎银单价表（回购定价用）。
 	catalog.silver = make(map[string]int64)
 	for _, section := range catalog.sections {
-		pages := (int32(len(section.Items)) + ShopPageSize - 1) / ShopPageSize
-		section.Pages = max(pages, section.pageInfo, 1)
+		pages := int32(0)
 		for i := range section.Items {
 			item := &section.Items[i]
+			pages = max(pages, item.Page+1)
 			if item.Exchange() || item.CapitalType != 1 || item.Price <= 0 {
 				continue
 			}
@@ -206,6 +212,7 @@ func Parse(raw []byte) (*Catalog, error) {
 				catalog.silver[key] = unit
 			}
 		}
+		section.Pages = max(pages, section.pageInfo, 1)
 	}
 	if len(catalog.sections) == 0 {
 		return nil, fmt.Errorf("npcshop: 无商店节")
@@ -213,9 +220,9 @@ func Parse(raw []byte) (*Catalog, error) {
 	return catalog, nil
 }
 
-// parseItem 物品行 CSV（列序见包注释；脏行整档报错——商店数据静态，
-// 早失败优于静默缺货）。
-func parseItem(sectionID string, lineNo int, value string) (Item, error) {
+// parseItem 物品行 CSV（列序见包注释；page 是行键的页号。脏行整档报错——
+// 商店数据静态，早失败优于静默缺货）。
+func parseItem(sectionID string, lineNo int, page int32, value string) (Item, error) {
 	parts := strings.Split(value, ",")
 	if len(parts) < 7 {
 		return Item{}, fmt.Errorf("npcshop: 节 %s 行 %d: 物品列 %d < 7", sectionID, lineNo, len(parts))
@@ -239,20 +246,15 @@ func parseItem(sectionID string, lineNo int, value string) (Item, error) {
 	if err != nil {
 		return Item{}, err
 	}
-	page, err := col(5, "page")
-	if err != nil {
-		return Item{}, err
-	}
 	position, err := col(6, "position")
 	if err != nil {
 		return Item{}, err
 	}
 	if page < 0 {
-		// 页列只作诊断，负值归零。
-		page = 0
+		return Item{}, fmt.Errorf("npcshop: 节 %s 行 %d: 页号=%d 越界", sectionID, lineNo, page)
 	}
-	if position < 0 {
-		return Item{}, fmt.Errorf("npcshop: 节 %s 行 %d: position=%d 越界", sectionID, lineNo, position)
+	if position < 0 || position >= ShopPageSize {
+		return Item{}, fmt.Errorf("npcshop: 节 %s 行 %d: 页内格=%d 越界", sectionID, lineNo, position)
 	}
 	item := Item{
 		ConfigID:    strings.TrimSpace(parts[0]),

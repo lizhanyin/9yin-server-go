@@ -1,0 +1,26 @@
+盒子	盒子名	DropID(客户端物品表)	官服开包次数	官服开出内容(按次去重)	本服 box_contents.xml 现状	结论
+box_20160419_wy5_fc	【五蕴伏魔品】礼包	drop_box_20160419_wy5_fc	2	item_exchange_xm_mark×5(绑)	item_exchange_xm_mark×5	一致
+box_20171010_ryfyb_guj_001	单日嘉奖包		1	item_xm_fjyc_01×1(绑), box_hd_zdld×1(绑), box_hd_zdld×1(绑)	item_xm_fjyc_01×1, box_hd_zdld×2	一致
+box_20171010_ryfyb_guj_002	惊喜卡	comd_drop_box_20171010_ryfyb_guj_002	1	itm_neixiu_07×2(绑)	item_lzy_cbt_yddy001×2, box_hd_shcx_04_fc×1	不一致
+box_20171010_ryfyb_guj_003	福气卡	comd_drop_box_20171010_ryfyb_guj_003	2	zhenqi_match_002_1d×2(绑)	zhenqi_match_002×2, tab_card_001×1	不一致
+box_20171030_drjjb	签到嘉奖包	comd_drop_box_20171030_drjjb	3	box_hd_wyhd_01×1(绑)	-	本服无此盒
+box_20171109hy_guj_001	【混元易筋丹】礼包	drop_box_20170605hy_fc_001	1	faculty_event_fc_02_c×3(绑)	faculty_event_cj_02_jhwxjx×3	不一致
+box_20241017hd_lzy_swhl001	尚武贺礼	drop_box_20241017hd_lzy_swhl001	3	caiyao20002×100(绑), relive_clone_001×20(绑), itm_neixiu_07×20(绑), may_growitem_51×20(绑), newcd_item_wgm_fanshenwan×20(绑), newcd_item_wgm_huxindan×20(绑), yaopin90026×20(绑), yaopin10231×20(绑), newcs_shejian_1001×20(绑), newcs_shejian_1002×20(绑) ; relive_clone_001×20(绑)	Game_item_mt_001×100, relive_clone_001×20, item_lzy_cbt_yddy001×20, Game_growitem_5×20, item_wgm_fanshenwan×20, item_wgm_huxindan×20, yaopin90026×20, yaopin10231×20, cs_shejian_1001×20, cs_shejian_1002×20	官服随机出物
+box_drop_fun_qdlb_004_zy	签到礼包万灵金劵	drop_fun_qdlb_004_zy	2	equip_duihuan_002×1(绑)	equip_duihuan_002×1	一致
+box_gift_jh_skill_huodong	江湖武学礼盒	comb_ai_drop_box_gift_jh_skill_huodong	3	Faculty_item_001_fc×1(绑)	-	本服无此盒
+box_hd_wyhd_01	五蕴伏魔品礼包	drop_box_hd_wyhd_01	1	item_exchange_xm_mark×10(绑)	item_exchange_xm_mark×10	一致
+box_hd_zdld	礼蛋锦盒	drop_hd_sld_01	2	ydhd_lidan_001×5(绑), ydhd_lidan_002×5(绑), ydhd_lidan_003×5(绑)	-	本服无此盒
+box_kgcl_001	生活材料包	drop_kgcl_001	3	ronghe_50002×1 ; ronghe_20002×1 ; ronghe_30002×1, ronghe_50003×1	-	本服无此盒
+box_lzy_qdjjhd_qdfl	签到福礼	drop_box_lzy_qdjjhd_qdfl	1	box_20171010_ryfyb_guj_001×1(绑), box_20171030_drjjb×1(绑)	-	本服无此盒
+box_lzy_qxqd_10jzynnxd	精致月凝内修丹*10	drop_box_lzy_qxqd_10jzynnxd	1	itm_neixiu_07×10(绑)	item_lzy_cbt_yddy001×10	不一致
+box_lzy_qxqd_2xyfsp	玄玉粉·碎片*2	drop_box_lzy_qxqd_2xyfsp	5	equip_tihuan_601_suipian×2(绑)	equip_tihuan_601_suipian×2	一致
+box_lzy_qxqd_50xeddhl	侠恶道兑换令*50	drop_box_lzy_qxqd_50xeddhl	3	item_mind_guanjian_001×50(绑)	item_mind_guanjian_001×50	一致
+box_MobileMonthDrawPrize_new02	阴	comd_drop_box_MobileMonthDrawPrize_new02	1	box_power_redeem_fc×1(绑)	-	本服无此盒
+box_power_redeem_fc	稀世珍宝		1	additem_0020_4×1(绑), faculty_event_02_2×10(绑), zhenqi_activity_001_2×25(绑), item_honor_school09×5(绑)	additem_0020_30_swl×1, CurFillValue_item_001_fc×10, yp_donghai_02×25, box_redeem_menpaipaizi×1	不一致
+box_shp_2019_10_10	真气丹礼包	drop_box_shp_2019_10_10	1	zhenqi_match_002_1d×5(绑)	zhenqi_match_002×5	不一致
+box_shp_2023531_a	幸运灵宠包	drop_box_shp_2023531_a	1	Item_cwqy_taozi×1(绑)	-	本服无此盒
+box_weixin_xkl	侠客令宝盒	drop_box_weixin_xkl	1	tiguan_ward_item_01×10(绑)	item_Labour_Day×10	不一致
+box_xmqy_wyfmp	【五蕴伏魔品】宝匣	drop_box_xmqy_wyfmp	1	item_exchange_xm_mark×10(绑)	item_exchange_xm_mark×1	不一致
+box_yqd_xlg_ma	月签到福礼·百年雪莲果	drop_box_yqd_xlg_ma	1	additem_0009×15(绑)	-	本服无此盒
+newcs_shejian_1002	佳肴·乐山嫩豆花		1	item_mind_guanjian_001×50(绑)	-	本服无此盒
+xm_moneyBag_001	50L碎银礼包	drop_xm_moneyBag_001	2	add_money_item00001×50000(绑)	-	本服无此盒

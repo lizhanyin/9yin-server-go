@@ -7,9 +7,11 @@ import (
 	"encoding/binary"
 	"fmt"
 	"math"
+	"strings"
 
 	"github.com/lizhanyin/9yin-server-go/internal/clientdata"
 	"github.com/lizhanyin/9yin-server-go/internal/prop"
+	"github.com/lizhanyin/9yin-server-go/internal/rolestate"
 )
 
 // IndexedProperty 一条带表索引的属性值（0x10/0x0D/视图行共用载体）。
@@ -101,32 +103,42 @@ func NamedProperty(name string, value PropertyValue) IndexedProperty {
 // CreateRoleUserData 池满拒建 1236 条，改 10000）。
 const maxVisualsValue uint16 = 10000
 
-// EntrySceneFrame 0x0B 进场帧（5 属性官方形——golden 实证：Name/MaxVisuals/
-// ConfigID/Resource/TiGuanGroupCount）。帧头三 u32：[1:5]=登录会话 serial、
-// [5:9]/[9:13]=玩家本次进场的 PERSISTID（官服抓包实证，见 Identity 注释）。
-func EntrySceneFrame(id Identity, config, resource string) ([]byte, error) {
+// sceneBase 场景配置串的基名（ini\scene\born_single_01 → born_single_01），大小写归一。
+func sceneBase(config string) string {
+	c := strings.ReplaceAll(strings.ToLower(strings.TrimSpace(config)), "/", `\`)
+	return c[strings.LastIndexByte(c, '\\')+1:]
+}
+
+// EntrySceneFrame 0x0B 进场帧。世界场景 5 属性（官服成都 #16593：Name / MaxVisuals /
+// ConfigID / Resource / TiGuanGroupCount）；新手本 born_single_01 没有末项，4 属性
+//（初始账号登陆-完整引导-女 #476）。Name＝场景显示名（Context.SceneName）。帧头三
+// u32：[1:5]=登录会话 serial、[5:9]/[9:13]=玩家本次进场的 PERSISTID（官服抓包实证，
+// 见 Identity 注释）。
+func EntrySceneFrame(id Identity, config, resource, name string) ([]byte, error) {
 	nameEntry := clientdata.MustSceneProperty("Name")
 	maxVisuals := clientdata.MustSceneProperty("MaxVisuals")
 	configEntry := clientdata.MustSceneProperty("ConfigID")
 	resourceEntry := clientdata.MustSceneProperty("Resource")
 	tiguanEntry := clientdata.MustSceneProperty("TiGuanGroupCount")
-	entry := make([]byte, 15, 104)
+	count := uint16(5)
+	if sceneBase(config) == rolestate.GuideScene {
+		count = 4
+	}
+	entry := make([]byte, 15, 120)
 	entry[0] = 0x0B
 	binary.LittleEndian.PutUint32(entry[1:], id.Sequence)
 	binary.LittleEndian.PutUint32(entry[5:], id.ObjectID)
 	binary.LittleEndian.PutUint32(entry[9:], id.OwnerID)
-	binary.LittleEndian.PutUint16(entry[13:], 5)
-	// idx178 Name：8B 遮蔽常量（六包恒定，按表宽串编码）。
-	entry = binary.LittleEndian.AppendUint16(entry, nameEntry.Index)
-	entry = binary.LittleEndian.AppendUint32(entry, 8)
-	entry = append(entry, 0x1b, 0x54, 0x50, 0x5b, 0x02, 0x58, 0x00, 0x00)
+	binary.LittleEndian.PutUint16(entry[13:], count)
+	entry = appendProperty(entry, IndexedProperty{Index: nameEntry.Index, Name: "Name", Value: WideValue(name)})
 	entry = binary.LittleEndian.AppendUint16(entry, maxVisuals.Index)
 	entry = binary.LittleEndian.AppendUint16(entry, maxVisualsValue)
 	entry = appendProperty(entry, IndexedProperty{Index: configEntry.Index, Name: "ConfigID", Value: StringValue(config)})
 	entry = appendProperty(entry, IndexedProperty{Index: resourceEntry.Index, Name: "Resource", Value: StringValue(resource)})
-	// idx1451 TiGuanGroupCount：u16=1（golden 第 5 属性真机形）。
-	entry = binary.LittleEndian.AppendUint16(entry, tiguanEntry.Index)
-	entry = binary.LittleEndian.AppendUint16(entry, 1)
+	if count == 5 {
+		entry = binary.LittleEndian.AppendUint16(entry, tiguanEntry.Index)
+		entry = binary.LittleEndian.AppendUint16(entry, 1)
+	}
 	return entry, nil
 }
 

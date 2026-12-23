@@ -777,7 +777,7 @@ func printOther(ev event, d, mode string, hexMax int) {
 // 0x2D 每对象头 10B），返回 ` 名=值` 串与消耗的字节数，线型按属性表。
 func propList(frame []byte, o, n int, entries []propEntry) (string, int) {
 	ps, start := "", o
-	for j := 0; j < n && o < len(frame); j++ {
+	for j := 0; j < n && o+2 <= len(frame); j++ {
 		idx := int(binary.LittleEndian.Uint16(frame[o:]))
 		o += 2
 		name := fmt.Sprintf("idx%d", idx)

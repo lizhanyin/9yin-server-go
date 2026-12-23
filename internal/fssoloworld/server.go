@@ -458,6 +458,7 @@ func (s *Server) timerCheck() {
 	// 累积/转化）。
 	s.facultyTick()
 	s.livepointTick()
+	s.teamFacultyTick(time.Now()) // 团练节拍（teamfaculty.go）
 
 	// 经脉修炼结算（jingmai.go：按 wuxuelevelinfo 速度逐秒累积真气、升层）。
 	s.jingMaiTick()

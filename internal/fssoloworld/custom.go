@@ -541,6 +541,12 @@ func (s *Server) dispatchCustom(pl *Player, message entergen.CustomInbound) {
 		// msg1006 修炼族：选书/普通内修/演武/选卡/重开脉冲 + 行级增量帧
 		//（faculty.go，2433 线状态机定版）。
 		s.handleFaculty(pl, message)
+	case clientCustomTeamFaculty:
+		// msg991 团练：开练 / 准备 / 退出（teamfaculty.go，新号三包定版）。
+		s.handleTeamFaculty(pl, message)
+	case clientCustomQTEAnswer:
+		// msg168 QTE 应答（团练 m472 的键序，teamfaculty.go）。
+		s.handleQTEAnswer(pl, message)
 	case clientCustomLivepoint:
 		// msg235 潜能赎回：询价/黄金赎回（faculty.go 历练层）。
 		s.handleLivepoint(pl, message)

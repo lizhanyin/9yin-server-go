@@ -6,20 +6,22 @@ package fssoloworld
 
 import (
 	"encoding/binary"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/lizhanyin/9yin-server-go/internal/entergen"
+	"github.com/lizhanyin/9yin-server-go/internal/npcfeed"
 	"github.com/lizhanyin/9yin-server-go/internal/npcshop"
 )
 
 func TestNPCShopViewFrames(t *testing.T) {
-	// 表里的 page / position 列故意写乱（page=0、跳页）：货位坐标只看货架序。
-	section := &npcshop.Section{ID: "Shop_yaopin_00101", NameID: "药堂", Type: 0, Pages: 1, Items: []npcshop.Item{
+	// 货位坐标＝官服口径：位号 = 页×500 + 页内格 + 1（中间留空号），容量 = 页数×500。
+	section := &npcshop.Section{ID: "Shop_yaopin_00101", NameID: "药堂", Type: 0, Pages: 2, Items: []npcshop.Item{
 		{ConfigID: "drug_hp_small", Amount: 99, CapitalType: 0, Price: 500, Page: 0, Position: 0},
-		{ConfigID: "exchange_token", Amount: 1, CapitalType: 3, Page: 2, Position: 0, ExchangeID: 13094},
+		{ConfigID: "exchange_token", Amount: 1, CapitalType: 3, Page: 1, Position: 0, ExchangeID: 13094},
 		{ConfigID: "drug_mp_small", Amount: 1, CapitalType: 2, Price: 800, Page: 1, Position: 7},
 	}}
 	frames, err := npcShopViewFrames("Shop_yaopin_00101", section)
@@ -36,22 +38,23 @@ func TestNPCShopViewFrames(t *testing.T) {
 	if vid := binary.LittleEndian.Uint16(create[1:]); vid != 61 {
 		t.Fatalf("视口 = %d, want 61", vid)
 	}
-	if cap := binary.LittleEndian.Uint16(create[3:]); cap != 100 {
-		t.Fatalf("视图容量 = %d, want 100", cap)
+	if cap := binary.LittleEndian.Uint16(create[3:]); cap != 1000 {
+		t.Fatalf("视图容量 = %d, want 1000（2 页×500）", cap)
 	}
 	if !containsASCII(create, "Shop_yaopin_00101") {
 		t.Fatalf("建视图缺 ShopID 串: % x", create)
 	}
-	// 行帧：op 0x18、视口 61、objectIndex＝货架序（1 起，连续——不看表列）。
-	for i, row := range frames[1:] {
+	// 行帧：op 0x18、视口 61、objectIndex＝位号。
+	for i, want := range []uint16{1, 501, 508} {
+		row := frames[i+1]
 		if row[0] != 0x18 {
 			t.Fatalf("行 %d op = %#x", i, row[0])
 		}
 		if vid := binary.LittleEndian.Uint16(row[1:]); vid != 61 {
 			t.Fatalf("行 %d 视口 = %d", i, vid)
 		}
-		if idx := binary.LittleEndian.Uint16(row[3:]); idx != uint16(i+1) {
-			t.Fatalf("行 %d objectIndex = %d, want %d", i, idx, i+1)
+		if idx := binary.LittleEndian.Uint16(row[3:]); idx != want {
+			t.Fatalf("行 %d objectIndex = %d, want %d", i, idx, want)
 		}
 	}
 	row0 := decodePropsAt(t, frames[1], 5, 7)
@@ -67,20 +70,20 @@ func TestNPCShopViewFrames(t *testing.T) {
 	if row2 := decodePropsAt(t, frames[3], 5, 7); row2["SellPrice2"] != "800" {
 		t.Fatalf("官银行 = %v", row2)
 	}
-	// 大店：视图容量盖得住货架（164 行 → 170）。
-	big := &npcshop.Section{ID: "Shop_big", Items: make([]npcshop.Item, 164)}
+	// 大店：164 行都在第 1 页＝2 页，容量 1000，末行位号 500+163+1。
+	big := &npcshop.Section{ID: "Shop_big", Pages: 2, Items: make([]npcshop.Item, 164)}
 	for i := range big.Items {
-		big.Items[i] = npcshop.Item{ConfigID: "x", Page: 1}
+		big.Items[i] = npcshop.Item{ConfigID: "x", Page: 1, Position: int32(i)}
 	}
 	bigFrames, err := npcShopViewFrames("Shop_big", big)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cap := binary.LittleEndian.Uint16(bigFrames[0][3:]); cap != 170 || len(bigFrames) != 165 {
-		t.Fatalf("大店容量 = %d 帧 %d, want 170 / 165", cap, len(bigFrames))
+	if cap := binary.LittleEndian.Uint16(bigFrames[0][3:]); cap != 1000 || len(bigFrames) != 165 {
+		t.Fatalf("大店容量 = %d 帧 %d, want 1000 / 165", cap, len(bigFrames))
 	}
-	if idx := binary.LittleEndian.Uint16(bigFrames[164][3:]); idx != 164 {
-		t.Fatalf("末行 objectIndex = %d, want 164", idx)
+	if idx := binary.LittleEndian.Uint16(bigFrames[164][3:]); idx != 664 {
+		t.Fatalf("末行 objectIndex = %d, want 664", idx)
 	}
 }
 
@@ -152,7 +155,8 @@ func TestNPCShopMarkRouting(t *testing.T) {
 	}
 	// 仓库开窗（无数据依赖）。
 	s.openNPCDepotView(pl) // 无 panic 即过（帧走空 inner）
-	// 菜单路由：服务 mark → 关对话+开窗（end-to-end 分支进入）。
+	// 菜单路由（官服帧序）：选商店行 → m616 [2] · m4 · m6 [2,"ui_return"] · m7 ·
+	// 0x15 建 61 · 0x18 行；菜单簿记保留并标 shop=true（不关对话）。
 	menu := &npcActiveMenu{
 		objectID: 5, ownerID: 6,
 		services: npcServicesOf(map[string]string{"ShopID": "Shop_weapon_00401", "NpcType": "62"}),
@@ -160,14 +164,122 @@ func TestNPCShopMarkRouting(t *testing.T) {
 	npcMenuMu.Lock()
 	npcMenuState[pl.Conn1] = menu
 	npcMenuMu.Unlock()
+	frames := captureFrames(t)
 	if !s.handleNPCMenuSelect(pl, npcObjectRequest{ObjectID: 5, OwnerID: 6, FuncID: 805000000}) {
 		t.Fatal("商店 mark 应已受理")
 	}
-	npcMenuMu.Lock()
-	_, still := npcMenuState[pl.Conn1]
-	npcMenuMu.Unlock()
-	if still {
-		t.Fatal("商店开窗后菜单应清除")
+	if ops := opOf(*frames); string(ops) != "\x1e\x1e\x1e\x1e\x15\x18" {
+		t.Fatalf("开窗帧序 = % x，want m616·m4·m6·m7·0x15·0x18", ops)
+	}
+	for i, want := range []int32{616, 4, 6, 7} {
+		vals, ok := decodeCustomFrame((*frames)[i])
+		if !ok || vals[0].i32 != want {
+			t.Fatalf("帧 %d = %+v，want m%d", i, vals, want)
+		}
+	}
+	if vals, _ := decodeCustomFrame((*frames)[0]); len(vals) < 2 || vals[1].i32 != 2 {
+		t.Fatalf("m616 应带 [2]: %+v", vals)
+	}
+	if vals, _ := decodeCustomFrame((*frames)[2]); len(vals) < 3 || vals[1].i32 != 2 || vals[2].text != "ui_return" {
+		t.Fatalf("菜单应换成「返回」行: %+v", vals)
+	}
+	if !menu.shop {
+		t.Fatal("商店开窗后菜单簿记应保留并标 shop")
+	}
+	// 点「返回」(功能号 2)：m616 [2] · 0x16 删视图 61（主菜单重发走 refreshNPCTalkMenu）。
+	*frames = nil
+	if !s.handleNPCMenuSelect(pl, npcObjectRequest{ObjectID: 5, OwnerID: 6, FuncID: 2}) {
+		t.Fatal("返回应已受理")
+	}
+	if ops := opOf(*frames); string(ops) != "\x1e\x16" {
+		t.Fatalf("关窗帧序 = % x，want m616·0x16", ops)
+	}
+	if menu.shop {
+		t.Fatal("返回后 shop 应清除")
+	}
+}
+
+// TestNPCMenuNodes 官服定版表自洽：节点行引用的节点都有定义；商店行的 ShopID 在
+// 真表里都有节（有数据根时）；多商店 NPC 的根菜单与节点菜单帧序照官服。
+func TestNPCMenuNodes(t *testing.T) {
+	for npc, rows := range npcShopRoots {
+		for _, row := range rows {
+			if row.mark == npcMarkMenuNode {
+				if _, ok := npcMenuNodes[row.funcID]; !ok {
+					t.Errorf("%s 根菜单节点 %d 未定义", npc, row.funcID)
+				}
+			}
+		}
+	}
+	for id, node := range npcMenuNodes {
+		for _, row := range node.rows {
+			if row.mark == npcMarkMenuNode {
+				if _, ok := npcMenuNodes[row.funcID]; !ok {
+					t.Errorf("节点 %d 引用的子节点 %d 未定义", id, row.funcID)
+				}
+			}
+		}
+		if node.back != 0 && node.back != 2 {
+			if _, ok := npcMenuNodes[node.back]; !ok {
+				t.Errorf("节点 %d 的返回行 %d 未定义", id, node.back)
+			}
+		}
+	}
+	if root := npcfeed.ResolveRoot(); root != "" {
+		catalog, err := npcshop.Load(filepath.Join(root, "share", "trade", "shop.ini"))
+		if err != nil {
+			t.Fatalf("真表 shop.ini: %v", err)
+		}
+		check := func(where string, row npcService) {
+			if row.mark != npcMarkShop {
+				return
+			}
+			if !npcShopFuncID(row.funcID) {
+				t.Errorf("%s 商店行功能号 %d 不在 805000000+seq 域", where, row.funcID)
+			}
+			if _, ok := catalog.Section(row.value); !ok {
+				t.Errorf("%s 商店 %s 在 shop.ini 无节", where, row.value)
+			}
+		}
+		for npc, rows := range npcShopRoots {
+			for _, row := range rows {
+				check(npc, row)
+			}
+		}
+		for id, node := range npcMenuNodes {
+			for _, row := range node.rows {
+				check(fmt.Sprintf("节点 %d", id), row)
+			}
+		}
+	}
+	// 多商店 NPC：根菜单行序（节点行、根商店行）；节点菜单帧族 m616·m4·m5·m6×N·m6[返回]·m7。
+	services := npcServicesOf(map[string]string{"ID": "NpcCloneshop_xm", "ShopID": "shop_dazaotai_01"})
+	if len(services) != 2 || services[0].mark != npcMarkMenuNode || services[0].funcID != 841005905 ||
+		services[1].mark != npcMarkShop || services[1].funcID != 805000000 || services[1].textID != "ui_buyNpcCloneshop_xm" {
+		t.Fatalf("NpcCloneshop_xm 根菜单 = %+v", services)
+	}
+	node := npcMenuNodes[841005905]
+	frames, err := npcMenuNodeFrames(0x0E005270, 0x54C8, node)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(frames) != 5+len(node.rows) {
+		t.Fatalf("节点帧数 = %d, want %d", len(frames), 5+len(node.rows))
+	}
+	vals, ok := decodeCustomFrame(frames[2])
+	if !ok || vals[0].i32 != 5 || vals[1].text != "talk_npccloneshop_xm_02" {
+		t.Fatalf("节点标题 = %+v", vals)
+	}
+	vals, ok = decodeCustomFrame(frames[3])
+	if !ok || vals[1].i32 != 805000004 || vals[2].text != "talk_npccloneshop_xm_03" {
+		t.Fatalf("节点首行 = %+v", vals)
+	}
+	vals, ok = decodeCustomFrame(frames[len(frames)-2])
+	if !ok || vals[1].i32 != 2 || vals[2].text != "ui_return" {
+		t.Fatalf("节点返回行 = %+v", vals)
+	}
+	if npcTalkTitleID("EventNpcClone019043") != "ui_npcclonetl_menu_01" || npcTalkTitleID("sz466") != "task_sz466" {
+		t.Fatal("根菜单标题键")
 	}
 }
 

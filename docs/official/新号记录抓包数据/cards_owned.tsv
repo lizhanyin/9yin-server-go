@@ -1,0 +1,142 @@
+卡号	卡名	物品ConfigID	MainType	SubType	Level	MainSkillID	flag	在用	技能位	其它
+27	无敌钩套	14601	1	4	3		1	0		
+33	分水飞鱼刺鞘	15600	1	8	3		1	0		
+36	焦尾琴		4	1	4		2			
+37	人皮宝衣		4	1	4		2			
+40	玄铁指环 		4	7	4		2			
+41	穴道铜人		4	1	4		2			
+44	护花铃 		4	1	4		2			
+46	赏善罚恶令		4	7	4		2			
+48	七星海棠 		4	2	4		2			
+49	三尸脑神丹 		4	3	4		2			
+50	三虫三草毒 		4	3	4		2			
+51	千年肉佛 		4	4	4		2			
+52	天一神水 		4	3	4		2			
+54	白云熊胆丸		4	5	4		2			
+55	百病百疼催生丸		4	2	4		2			
+56	还阳补血丹 		4	5	4		2			
+57	金蚕蛊毒		4	3	4		2			
+58	豹胎易筋丸 		4	3	4		2			
+61	黑玉断续膏 		4	5	4		2			
+62	笑傲江湖曲		4	1	4		2			
+63	七星透骨针		4	6	4		2			
+64	玉蜂针		4	6	4		2			
+65	附骨针 		4	6	4		2			
+66	珠穿凤足		4	1	4		2			
+67	清心普善咒 		4	4	4		2			
+70	五毒霹雳雷霆珠		4	6	4		2			
+72	唐家铁蒺藜 		4	6	4		2			
+73	阎王债册　		4	6	4		2			
+76	香玫瑰花		4	1	4		2			
+77	神龙令 		4	7	4		2			
+80	神龙狮虎令		4	7	4		2			
+82	绿玉竹符 		4	7	4		2			
+83	九品红		4	3	4		2			
+85	无忧散		4	2	4		2			
+86	五龙丹		4	5	4		2			
+90	归心散 		4	3	4		2			
+93	鹤珠 		4	4	4		2			
+94	天魔雨		4	6	4		2			
+96	千毒圭		4	6	4		2			
+98	天溃散		4	2	4		2			
+101	化血神砂		4	2	4		2			
+102	长生果 		4	2	4		2			
+103	银玉果		4	4	4		2			
+104	猿含草		4	4	4		2			
+105	紫苏丹		4	4	4		2			
+108	铁拐		4	4	4		2			
+109	滴血穿肠		4	3	4		2			
+110	神木令　		4	7	4		2			
+121	逍遥扇	15204	1	7	3		1	0		
+153	雪魄精		4	8	4		2			
+154	避水珠		4	8	4		2			
+155	天心石		4	8	4		2			
+156	天山雪莲		4	8	4		2			
+157	忆神丹		4	8	4		2			
+158	白玉美人		4	8	4		2			
+159	地脉紫芝		4	8	4		2			
+160	地龙血宝		4	8	4		2			
+161	灵石仙乳		4	8	4		2			
+162	通天草		4	8	4		2			
+163	黄仙露		4	8	4		2			
+164	雪参冰果琼浆露		4	8	4		2			
+165	眼儿媚		4	8	4		2			
+166	率意帖		4	8	4		2			
+167	紫凤钗		4	8	4		2			
+168	绿玉佛		4	8	4		2			
+181	夜行衣		2	1	3	fwz_cloth_181	1			special_func_type=1 effect_id=fwz_cloth_duanye
+210	三八单剑	14046	1	1	2		1			
+215	寻音衫		2	1	3		1			special_effect_flag=1
+223	二星棋盘	14057	1	8	3		1			special_func_type=4
+256	伞中刀	14079	1	3	2	fwz_weapon_bladesan,fwz_s024_001	1	0		
+310	飞鱼服		2	1	3	fwz_cloth_310	1			
+333	逍遥玉衣（小）		2	1	3		1	0		body_type=1
+379	逍遥玉衣		2	1	3	fwz_cloth_179	1			cant_show=1
+401	左手剑鞘	14218	1	1	2	fwz_weapon_401a	1			
+435	墨染玉尘衫		2	1	3		1			
+452	柳花青拂裳		2	1	3	fwz_cloth_452	1			special_effect_flag=1 effect_change_type=1
+468	傲天神行马		3	5	2		1			
+469	绛云金绫裳		2	1	3		1			
+487	兰薰半锦		2	1	3	fwz_cloth_487	1			
+512	背部		5	3	3		1			
+514	背部		5	3	3		1			
+522	背部		5	3	3		1			
+525	背部		5	3	3		1			
+569	背饰		5	3	3		1			
+587	十周年背饰		5	3	3		1			
+597	号角		5	3	3		1			
+600	扇子		5	3	3		1			
+606	腰部		5	2	3		1			
+607	腰部		5	2	3		1			
+626	藏锋剑		5	2	3		1			
+713	披风		5	4	3		1			
+742	披风		5	4	3		1			
+754	面具		5	5	3		1			FemaleFaceBuffEffectID=buf_fwz_g_face04 MaleFaceBuffEffectID=buf_fwz_b_face04
+756	面具		5	5	3		1	0		FemaleFaceBuffEffectID=buf_fwz_g_face06 MaleFaceBuffEffectID=buf_fwz_b_face06
+762	面具		5	5	3		1			FemaleFaceBuffEffectID=buf_fwz_g_face12 MaleFaceBuffEffectID=buf_fwz_b_face12
+775	猴脸面具		5	5	3		1			FemaleFaceBuffEffectID=buf_fwz_g_face25 MaleFaceBuffEffectID=buf_fwz_b_face25
+789	披风		5	4	3		1			
+804	柳花青拂裳（小）		2	1	3	fwz_cloth_452	1			special_effect_flag=1 effect_change_type=1 body_type=1
+806	兰薰半锦（小）		2	1	3	fwz_cloth_487	1			body_type=1
+807	飞鱼服（小）		2	1	3	fwz_cloth_310	1			body_type=1
+846	重野剑	14295	1	1	3		1			
+900	载月云间		2	1	3	fwz_cloth_900	1	0	fwz_cloth_900	
+905	周年庆琴	14331	1	10	2		1	0		
+939	十周年马		3	5	2		1			
+965	龙霄双锏（双剑）	14364	1	2	2		1	0		
+980	单剑	14380	1	1	2	fwz_weapon_980	1	0	fwz_weapon_980	
+1004	武道风物志-青鸾雪柳裳		2	1	3	fwz_cloth_831	1			special_effect_flag=1 effect_change_type=2 IsWuDao=1 WuDaoProp=WuDaoCardPoint WuDaoPoint=200 WuDaoDesc=ui_wudao_card_1004
+1005	武道风物志-春风烛夜裳		2	1	3	fwz_cloth_509	1			special_effect_flag=1 effect_change_type=2 IsWuDao=1 WuDaoProp=WuDaoCardPoint WuDaoPoint=200 WuDaoDesc=ui_wudao_card_1005
+1084	逍遥玉衣		2	1	3	fwz_cloth_179	1			IsWuDao=1 WuDaoProp=WuDaoCardPoint WuDaoPoint=400 WuDaoDesc=ui_wudao_card_1002
+1115	夜行衣		2	1	3	fwz_cloth_181	1			special_func_type=1 effect_id=fwz_cloth_duanye IsWuDao=1 WuDaoProp=WuDaoCardPoint WuDaoPoint=400 WuDaoDesc=ui_wudao_card_1002
+1117	逐月销金袍		2	1	3		1			special_effect_flag=1 IsWuDao=1 WuDaoProp=WuDaoCardPoint WuDaoPoint=400 WuDaoDesc=ui_wudao_card_1002
+1121	寻音衫		2	1	3		1			special_effect_flag=1 IsWuDao=1 WuDaoProp=WuDaoCardPoint WuDaoPoint=400 WuDaoDesc=ui_wudao_card_1002
+1166	万影境天-武道风物志		2	1	3		1			IsWuDao=1 WuDaoProp= WuDaoDesc=ui_wudao_card_1002
+1169	万影境天-武道风物志		2	1	3		1	0		IsWuDao=1 WuDaoProp= WuDaoDesc=ui_wudao_card_1002
+1171	万影境天-武道风物志		2	1	3		1			IsWuDao=1 WuDaoProp= WuDaoDesc=ui_wudao_card_1002
+1401	回城动作1		7		3		1	0		
+1405	蹴鞠回城		7		3		1			
+1561	山海长念（服饰）		2	1	3		1			
+1574	尘外游（面具）		5	5	3		1			FemaleFaceBuffEffectID=buf_fwz_g_face53 MaleFaceBuffEffectID=buf_fwz_b_face53
+1579	山海长念（披风）		5	4	3		1			
+1580	山海长念（腰饰）		5	2	3		1			
+1582	慑魔		5	4	3		1			
+1614	夜魇金缚-金		5	1	3		1			
+1615	夜魇金缚-翠		5	1	3		1			
+1616	夜魇金缚-清		5	1	3		1			
+1617	夜魇金缚-赤		5	1	3		1			
+1618	夜魇金缚-魅		5	1	3		1			
+1627	骋夜无痕		2	1	3		1			
+1651	青萝留香		5	2	3		1			
+1653	粉玉兽纹仪盘腰饰		5	2	3		1			
+1671	巫阳叹	14491	1	1	2		1			
+1684	携趣筒		5	2	3		1			
+1686	唐僧面具		5	5	3		1			FemaleFaceBuffEffectID=buf_fwz_g_face71 MaleFaceBuffEffectID=buf_fwz_b_face71
+1687	八戒面具		5	5	3		1			FemaleFaceBuffEffectID=buf_fwz_g_face72 MaleFaceBuffEffectID=buf_fwz_b_face72
+1688	沙僧面具		5	5	3		1			FemaleFaceBuffEffectID=buf_fwz_g_face73 MaleFaceBuffEffectID=buf_fwz_b_face73
+1711	蕴武玉珏（26年4月禁地腰饰）		5	2	3		1			
+1712	蕴武玉珏（26年4月禁地腰饰）		5	2	3		1			
+1713	蕴武玉珏（26年4月禁地腰饰）		5	2	3		1			
+1714	蕴武玉珏（26年4月禁地腰饰）		5	2	3		1			
+1715	蕴武玉珏（26年4月禁地腰饰）		5	2	3		1			
+1720	4月禁地		2	1	3		1			

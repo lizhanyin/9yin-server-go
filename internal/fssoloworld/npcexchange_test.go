@@ -23,10 +23,10 @@ const exchangeTestShop = "Shop_test_exchange"
 // exchangeFixTables 三张夹具表（店铺 / 兑换 / 物品目录）挂到 env 并重置进程级
 // 缓存；用例收尾再重置一遍，免得夹具目录留给后面的用例。
 //
-// 货架（货架序，客户端回传的格号＝货架序+1）：0 medal_x(兑换 5001) 1 medal_gold
-// (5002) 2 medal_bind(5003) 3 medal_free(5004) 4 medal_unmodeled(5005)
-// 5 token_silver(碎银 50) 6 token_gold(黄金 7) 7 token_card(官银 9)。表里的
-// page / position 列故意写乱。
+// 货架（官服口径：位号＝页×500+页内格+1，都在第 0 页、页内格 0–7，客户端回传
+// (页, 页内格+1)）：0 medal_x(兑换 5001) 1 medal_gold(5002) 2 medal_bind(5003)
+// 3 medal_free(5004) 4 medal_unmodeled(5005) 5 token_silver(碎银 50)
+// 6 token_gold(黄金 7) 7 token_card(官银 9)。第 5 列官服表里另有含义，这里写乱。
 func exchangeFixTables(t *testing.T) {
 	t.Helper()
 	dir := t.TempDir()
@@ -36,13 +36,13 @@ func exchangeFixTables(t *testing.T) {
 			"NameID=兑换测试",
 			"Type=1",
 			"0=medal_x,1,3,0,0,1,0,5001,0",
-			"0=medal_gold,1,3,0,0,2,0,5002,0",
-			"0=medal_bind,1,3,0,0,0,0,5003,0",
-			"0=medal_free,1,3,0,0,1,5,5004,0",
-			"0=medal_unmodeled,1,3,0,0,1,9,5005,0",
-			"0=token_silver,1,1,50,0,1,1,0",
-			"0=token_gold,1,0,7,0,1,2,0",
-			"0=token_card,1,2,9,0,1,3,0",
+			"0=medal_gold,1,3,0,0,2,1,5002,0",
+			"0=medal_bind,1,3,0,0,0,2,5003,0",
+			"0=medal_free,1,3,0,0,1,3,5004,0",
+			"0=medal_unmodeled,1,3,0,0,1,4,5005,0",
+			"0=token_silver,1,1,50,0,1,5,0",
+			"0=token_gold,1,0,7,0,1,6,0",
+			"0=token_card,1,2,9,0,1,7,0",
 			"",
 		}, "\n"),
 		"exchangeitem.ini": strings.Join([]string{
@@ -431,13 +431,13 @@ func TestNPCShopGMCommand(t *testing.T) {
 	exchangeFixTables(t)
 	_, _, frames, gm := newGmDebugFixture(t)
 	info := gm("shop", "acct", "info", exchangeTestShop)
-	for _, want := range []string{"8 品 1 页 type=1", "1｜页 0 格 1｜medal_x ×1｜币种 3｜价 0｜兑换 5001",
-		"6｜页 0 格 6｜token_silver ×1｜碎银｜价 50｜兑换 0"} {
+	for _, want := range []string{"8 品 1 页 type=1", "1｜位号 1（页 0 格 1）｜medal_x ×1｜币种 3｜价 0｜兑换 5001",
+		"6｜位号 6（页 0 格 6）｜token_silver ×1｜碎银｜价 50｜兑换 0"} {
 		if !strings.Contains(info, want) {
 			t.Fatalf("info 缺 %q:\n%s", want, info)
 		}
 	}
-	if got := gm("shop", "acct", "find", "medal_"); !strings.Contains(got, "共 5 条") || !strings.Contains(got, exchangeTestShop+"｜页 0 格 2｜medal_gold") {
+	if got := gm("shop", "acct", "find", "medal_"); !strings.Contains(got, "共 5 条") || !strings.Contains(got, exchangeTestShop+"｜位号 2（页 0 格 2）｜medal_gold") {
 		t.Fatalf("find = %q", got)
 	}
 	got := gm("shop", "acct", "exchange", "5003")

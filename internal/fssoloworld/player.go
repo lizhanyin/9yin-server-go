@@ -91,6 +91,9 @@ type Player struct {
 	// taskMu 串行化任务进度变更（taskrecord.go：消息线程与占位/影像定时
 	// 器都会写 roleState 的任务字段）。
 	taskMu sync.Mutex
+	// teamFacMu 团练运行态（teamfaculty.go：消息线程与节拍线程都会读写；teamFac=nil 不在团练）。
+	teamFacMu sync.Mutex
+	teamFac   *teamPractice
 	// taskMarks 已下发的 NPC 任务标记（taskrecord.go；objectID → state，
 	// npcMu 保护）：只发与上次不同的 NPC；换场景时清空。
 	taskMarks map[uint32]uint32

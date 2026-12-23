@@ -1,0 +1,8 @@
+包	时间	帧号	ShopID	页	位号	商品	数量	兑换条件(m557)	结果
+记录1	2604.176	184817	Shop_xlg_qd	0	1	box_yqd_xlg_ma	1	0||0|item_xw_qd_001,1|1|0|0||||	80326 兑换成功！
+记录2	8835.975	131716	Shop_xm_exchange	1	508	equip_tihuan_601	1	0||0|equip_tihuan_601_suipian,20|1|0|0||||	80326 兑换成功！
+记录2	8840.477	131821	Shop_xm_exchange	1	508	equip_tihuan_601	1	0||0|equip_tihuan_601_suipian,20|1|0|0||||	80326 兑换成功！
+记录2	9022.486	134702	shop_jhngcj_luck_001	4	2002	item_mind_jieao_001	1	0||0|item_mind_guanjian_001,1|1|0|0||||	80326 兑换成功！
+记录2	9032.210	134767	shop_jhngcj_luck_001	4	2002	item_mind_jieao_001	3	0||0|item_mind_guanjian_001,1|1|0|0||||	80326 兑换成功！
+记录2	9056.009	135200	shop_jhngcj_luck_001	4	2002	item_mind_jieao_001	10	0||0|item_mind_guanjian_001,1|1|0|0||||	80326 兑换成功！
+记录2	9067.060	135294	shop_jhngcj_luck_001	4	2002	item_mind_jieao_001	50	0||0|item_mind_guanjian_001,1|1|0|0||||	80326 兑换成功！

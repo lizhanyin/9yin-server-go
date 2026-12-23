@@ -24,6 +24,7 @@ import (
 	"sync"
 
 	"github.com/lizhanyin/9yin-server-go/internal/mpq/res"
+	"github.com/lizhanyin/9yin-server-go/internal/sharedata"
 	"golang.org/x/text/encoding/simplifiedchinese"
 	"golang.org/x/text/transform"
 )
@@ -169,4 +170,56 @@ func SceneResourceOfBase(base string) string {
 		}
 	}
 	return lower
+}
+
+// sceneNameOverrides 官服 0x0B 的场景名与客户端字表对不上的场景（配置串小写 →
+// 名）：新手本 born_single_01 官服叫「单人新手场景」（初始账号登陆-完整引导-女
+// #476），字表里它是暮色之村。
+var sceneNameOverrides = map[string]string{`ini\scene\born_single_01`: "单人新手场景"}
+
+const sceneNamePrefix = `ini\scene\`
+
+var (
+	sceneNameMu    sync.Mutex
+	sceneNameRoots = map[string]map[string]string{}
+)
+
+// SceneDisplayName 0x0B 进场帧 Name 的场景显示名：客户端字表 text/chineses/
+// stringname.idres 的 ini\scene\<配置名>（官服成都 0x0B 实证：city05_ChengDu=成都，
+// 大小写不敏感），sceneNameOverrides 优先。config＝存档场景配置；字表缺席或没登＝空。
+// 字表按数据根读一次（只留 ini\scene\ 前缀的约 770 项），读不到缓存空表。
+func SceneDisplayName(root, config string) string {
+	key := sceneNameKey(config)
+	if name, ok := sceneNameOverrides[key]; ok {
+		return name
+	}
+	sceneNameMu.Lock()
+	defer sceneNameMu.Unlock()
+	names, ok := sceneNameRoots[root]
+	if !ok {
+		names = sceneNames(filepath.Join(root, "text", "chineses", "stringname.idres"))
+		sceneNameRoots[root] = names
+	}
+	return names[key]
+}
+
+func sceneNameKey(config string) string {
+	return strings.ToLower(strings.ReplaceAll(strings.TrimSpace(config), "/", `\`))
+}
+
+// sceneNames 字表里 ini\scene\ 前缀的条目（键小写）；读不到＝空表。
+func sceneNames(path string) map[string]string {
+	data, err := sharedata.ReadTextFile(path)
+	if err != nil {
+		return map[string]string{}
+	}
+	all := map[string]string{}
+	sharedata.MergeIDresLines(data, all, nil)
+	names := make(map[string]string, 800)
+	for key, value := range all {
+		if key = strings.ToLower(key); strings.HasPrefix(key, sceneNamePrefix) {
+			names[key] = value
+		}
+	}
+	return names
 }

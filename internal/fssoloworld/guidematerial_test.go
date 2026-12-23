@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/lizhanyin/9yin-server-go/internal/entergen"
+	"github.com/lizhanyin/9yin-server-go/internal/rolestate"
 )
 
 // storeEnterPayload 0x02 load 回执 {client=7, serial=1, ok=1}（RST1 缺席保留预置
@@ -138,4 +139,26 @@ func TestSceneSwitchPushesGuidePropertiesWithoutSync(t *testing.T) {
 	if materialAt < 0 || !after {
 		t.Fatalf("切图重入后未补推 HelpStepID: 0x0D=%d after=%v ops=% x", materialAt, after, opOf(*frames))
 	}
+}
+
+// TestEnterSceneFrameCarriesSceneName 登录簇的 0x0B 带场景显示名：新手本是 4 项（官服
+// 完整引导-女 #476）、名字是官服的「单人新手场景」（服务端另给，不靠客户端字表）。
+// roleContext → Context.SceneName → EntrySceneFrame 这一段只有这里钉着——去掉
+// roleContext 里那一行，名字就静默变空。
+func TestEnterSceneFrameCarriesSceneName(t *testing.T) {
+	s, pl := newCustomTestServer(t)
+	pl.roleState.Scene, pl.roleState.Resource = `ini\scene\born_single_01`, rolestate.GuideScene
+	frames := captureFrames(t)
+	s.storeLoadEnter(0, storeEnterPayload(pl))
+	for _, frame := range *frames {
+		if frame[0] != 0x0B {
+			continue
+		}
+		props := decodePropsAt(t, frame, 13, 15)
+		if props["Name"] != "单人新手场景" || len(props) != 4 {
+			t.Fatalf("0x0B = %v", props)
+		}
+		return
+	}
+	t.Fatal("登录簇里没有 0x0B")
 }

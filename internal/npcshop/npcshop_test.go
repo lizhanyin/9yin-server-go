@@ -16,15 +16,15 @@ const sampleShopINI = `[Shop_yaopin_00101]
 NameID=药堂
 PageInfo=Page1,Page2
 Type=0
-0=drug_hp_small,99,0,500,0,1,0,0,0,
-0=drug_mp_small,99,1,800,0,1,1,0,0,
-1=exchange_token,1,3,0,0,2,0,13094,543,,
+0=drug_hp_small,99,0,500,0,0,0,0,0,
+0=drug_mp_small,99,1,800,0,0,1,0,0,
+1=exchange_token,1,3,0,0,0,0,13094,543,
 
 [Shop_weapon_00401]
 NameID=铁匠铺
 Type=1
 // 注释行跳过
-0=sword_iron_001,1,0,2500,0,1,0,,
+0=sword_iron_001,1,0,2500,0,0,3,,
 `
 
 func TestParseShopINI(t *testing.T) {
@@ -42,7 +42,7 @@ func TestParseShopINI(t *testing.T) {
 	if sec.NameID != "药堂" || sec.Type != 0 {
 		t.Fatalf("元数据异常: %+v", sec)
 	}
-	if sec.Pages != 2 { // 货架 3 行＝1 页，PageInfo 2 个页签取大
+	if sec.Pages != 2 { // 页号 0、1 两页，PageInfo 也是 2 个页签
 		t.Fatalf("页数 = %d, want 2", sec.Pages)
 	}
 	if len(sec.Items) != 3 {
@@ -50,39 +50,54 @@ func TestParseShopINI(t *testing.T) {
 	}
 	first := sec.Items[0]
 	if first.ConfigID != "drug_hp_small" || first.Amount != 99 || first.CapitalType != 0 ||
-		first.Price != 500 || first.Page != 1 || first.Position != 0 {
+		first.Price != 500 || first.Page != 0 || first.Position != 0 || first.Slot() != 1 {
 		t.Fatalf("行 0 解析异常: %+v", first)
 	}
 	second := sec.Items[1]
-	if second.Position != 1 || second.CapitalType != 1 || second.Price != 800 {
+	if second.Position != 1 || second.Slot() != 2 || second.CapitalType != 1 || second.Price != 800 {
 		t.Fatalf("行 1 解析异常: %+v", second)
 	}
 	third := sec.Items[2]
-	if third.Page != 2 || third.Position != 0 || third.CapitalType != 3 ||
+	if third.Page != 1 || third.Position != 0 || third.Slot() != 501 || third.CapitalType != 3 ||
 		third.ExchangeID != 13094 || third.ConditionID != 543 {
 		t.Fatalf("兑换行解析异常: %+v", third)
 	}
 	wpn, ok := catalog.Section("Shop_weapon_00401")
-	if !ok || wpn.Pages != 1 || len(wpn.Items) != 1 || wpn.Type != 1 {
+	if !ok || wpn.Pages != 1 || len(wpn.Items) != 1 || wpn.Type != 1 || wpn.Items[0].Slot() != 4 {
 		t.Fatalf("武器店异常: %+v", wpn)
 	}
-	// 货位坐标＝货架序：第 3 行在货架第 0 页第 3 格（表列写的是 page 2 pos 0）。
-	if listing, ok := sec.Listing(0, 3); !ok || listing != &sec.Items[2] {
-		t.Fatalf("Listing(0,3) = %v ok=%v", listing, ok)
+	// 货位坐标＝官服口径：位号 = 页×500 + 页内格 + 1，中间留空号；回传 (页, 页内格+1)。
+	if listing, ok := sec.Listing(1, 1); !ok || listing != &sec.Items[2] {
+		t.Fatalf("Listing(1,1) = %v ok=%v", listing, ok)
 	}
-	if _, ok := sec.Listing(0, 4); ok {
-		t.Fatal("第 4 格是空的")
+	if listing, ok := sec.Listing(0, 2); !ok || listing != &sec.Items[1] {
+		t.Fatalf("Listing(0,2) = %v ok=%v", listing, ok)
 	}
-	if _, ok := sec.Listing(1, 1); ok {
-		t.Fatal("货架只有 1 页")
+	if _, ok := sec.Listing(0, 3); ok {
+		t.Fatal("第 0 页第 3 格是空的")
 	}
-	// 11 行＝2 页；PageInfo 缺席。
-	wide, err := Parse([]byte("[W]\n" + strings.Repeat("0=item,1,1,10,0,1,0,,\n", 11)))
+	if _, ok := sec.Listing(1, 2); ok {
+		t.Fatal("第 1 页只有第 1 格")
+	}
+	for _, bad := range [][2]int32{{-1, 1}, {2, 1}, {0, 0}, {0, 501}} {
+		if _, ok := sec.Listing(bad[0], bad[1]); ok {
+			t.Fatalf("Listing(%d,%d) 不该命中", bad[0], bad[1])
+		}
+	}
+	// 11 行都在页号 0＝1 页（不再按行数摊页）；页号跳到 3 就有 4 页；PageInfo 缺席。
+	wide, err := Parse([]byte("[W]\n" + strings.Repeat("0=item,1,1,10,0,0,0,,\n", 11)))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if w, _ := wide.Section("W"); w.Pages != 2 {
-		t.Fatalf("11 行页数 = %d, want 2", w.Pages)
+	if w, _ := wide.Section("W"); w.Pages != 1 || len(w.Items) != 11 {
+		t.Fatalf("11 行同页页数 = %d, want 1", w.Pages)
+	}
+	jump, err := Parse([]byte("[J]\n0=a,1,1,10,0,0,0,,\n3=b,1,1,10,0,0,4,,\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if j, _ := jump.Section("J"); j.Pages != 4 || j.Items[1].Slot() != 1505 {
+		t.Fatalf("跳页: %+v", j)
 	}
 	// 缺节/空档。
 	if _, ok := catalog.Section("nope"); ok {
@@ -93,6 +108,9 @@ func TestParseShopINI(t *testing.T) {
 	}
 	if _, err := Parse([]byte("[S]\n0=a,1\n")); err == nil {
 		t.Fatal("列数不足应报错")
+	}
+	if _, err := Parse([]byte("[S]\n0=a,1,1,10,0,0,500,,\n")); err == nil {
+		t.Fatal("页内格 ≥ 每页格数应报错")
 	}
 }
 

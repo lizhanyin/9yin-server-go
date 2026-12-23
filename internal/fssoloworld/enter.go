@@ -110,6 +110,8 @@ func (s *Server) roleContext(pl *Player) entergen.Context {
 		State:      pl.roleState,
 		Tasks:      s.npcTaskCatalogOf(),                        // 任务三表行推的任务目录（taskrecords.go）
 		SceneIndex: s.sceneGlobalIndexOf(pl.roleState.Resource), // 开图位图/迷雾行（-1=scenes.ini 缺席）
+		// 0x0B 进场帧的 Name（场景显示名；客户端字表缺席为空）。
+		SceneName: npcdata.SceneDisplayName(npcfeed.ResolveRoot(), pl.roleState.Scene),
 		// 引导阶段簇（guide.go）：m655 后、0x0B 前下发——黑幕窗弹出时机，
 		// 迟到不弹（真机实证）。值=已定档值或待选性别默认。
 		GuideStep: guideEntryStep(pl),

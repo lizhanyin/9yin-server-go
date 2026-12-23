@@ -5,6 +5,7 @@ package npcdata
 // ——与外服 OpenMapRec 行 11 bit14 互证）。
 
 import (
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -122,5 +123,32 @@ func TestSceneResourceOfBase(t *testing.T) {
 		if got := SceneResourceOfBase(base); got != want {
 			t.Fatalf("%s=%q want %q", base, got, want)
 		}
+	}
+}
+
+// TestSceneDisplayName 0x0B Name：字表 ini\\scene\\<配置名> 大小写不敏感、新手本用
+// 官服名、没登或没字表回空。
+func TestSceneDisplayName(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, "text", "chineses")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// 带 BOM 的 UTF-8、CRLF 行尾、键的小写与配置串的大小写不同。
+	body := "\ufeffini\\scene\\city05_ChengDu = 成都\r\nini\\scene\\clone003=暮色之村\r\nui_x=别处\r\n"
+	if err := os.WriteFile(filepath.Join(dir, "stringname.idres"), []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := SceneDisplayName(root, `ini\scene\city05_chengdu`); got != "成都" {
+		t.Fatalf("city = %q", got)
+	}
+	if got := SceneDisplayName(root, `ini\scene\born_single_01`); got != "单人新手场景" {
+		t.Fatalf("guide = %q", got)
+	}
+	if got := SceneDisplayName(root, `ini\scene\nowhere`); got != "" {
+		t.Fatalf("unknown = %q", got)
+	}
+	if got := SceneDisplayName(filepath.Join(root, "nope"), `ini\scene\city05_ChengDu`); got != "" {
+		t.Fatalf("missing table = %q", got)
 	}
 }

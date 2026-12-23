@@ -609,7 +609,8 @@ func (s *Server) sendStorySegment(pl *Player, menu *npcActiveMenu, taskID, segme
 }
 
 // refreshNPCTalkMenu 重发主窗帧族（接取后任务行即时翻转；选中帧无需
-// 重发——选中态未变）。
+// 重发——选中态未变）。服务行与点击开窗同一口径（npcRootServices），并同步
+// 回菜单簿记（商店「返回」后菜单行的 funcid 匹配用）。
 func (s *Server) refreshNPCTalkMenu(pl *Player, menu *npcActiveMenu) {
 	if menu == nil {
 		return
@@ -618,7 +619,8 @@ func (s *Server) refreshNPCTalkMenu(pl *Player, menu *npcActiveMenu) {
 	if !ok {
 		return
 	}
-	s.sendNPCTalkMenu(pl, spawn, npcServicesOf(spawn.Template))
+	menu.services = s.npcRootServices(pl, spawn)
+	s.sendNPCTalkMenu(pl, spawn, menu.services)
 }
 
 // taskAcceptedContains 已接判定。

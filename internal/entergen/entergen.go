@@ -68,6 +68,7 @@ type Context struct {
 	Keybind    string   // 存档键位串（0x28 档案 ShortcutKey；空=省略）
 	NPCFrames  [][]byte // 场景 NPC 物化帧族（npcfeed 预生成；0x28 官方言默认）
 	SceneIndex int      // 客户端 scenes.ini 全局段号（开图位图/迷雾行；-1=表缺席降级）
+	SceneName  string   // 0x0B 进场帧的 Name（场景显示名，npcdata.SceneDisplayName；空＝字表缺席）
 	// Tasks 任务目录（Task_Accepted / Task_Record 行的任务主表列来源）；
 	// nil＝没有任务目录，已接行除任务号外各列为空、不下发目标行。
 	Tasks *taskdata.Catalog

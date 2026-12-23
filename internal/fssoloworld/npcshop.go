@@ -1,18 +1,20 @@
 package fssoloworld
 
-// npcshop.go 商店/仓库 View 受理（菜单 mark 805000000/807000000）：
+// npcshop.go 商店/仓库 View 受理（菜单 mark 805000000+seq / 807000000）：
 //
-//	商店  关对话（m8×2）→ 0x15 建 View61（ShopID/PageNum/PageCount/
-//	     ShopType 四属性）→ 0x18 逐物品行（ConfigID/Amount/MaxAmount/
-//	     SellPrice0..2 按币种入槽、ExchangeData）——2433 openShopLocked 帧
-//	     配方移植，属性索引按名解析（clientdata 0x09 表）。货位坐标＝货架序
-//	     （每页 10 格；npcshop 包注释）；兑换位走 npcexchange.go。
+//	商店  选菜单行（官服帧序，新号三包定版）→ m616 [2] · m4 · m6 [2,"ui_return"] ·
+//	     m7（菜单换成「返回」）→ 0x15 建 View61（ShopID/PageNum=500/PageCount/
+//	     ShopType 四属性，容量=页数×500）→ 0x18 逐物品行（行号=位号 页×500+
+//	     页内格+1；ConfigID/Amount/MaxAmount/SellPrice0..2 按币种入槽、
+//	     ExchangeData）——属性索引按名解析（clientdata 0x09 表）。点「返回」
+//	     （功能号 2）→ m616 [2] · 0x16 删视图 61 · 回 NPC 主菜单。兑换位走
+//	     npcexchange.go。
 //	仓库  关对话 → 0x15 建 View4（容量 18；form_depot 无 Lua 层接收器，
 //	     表单由客户端对 SERVER_CREATE_VIEW 原生处理打开——2433 定案）。
 //
-// 数据链：商店目录 share/trade/shop.ini（npcshop 包，GBK）；ShopID 来自
-// NpcConfig 模板行业务列（npcgen 2026-11-23 折叠：商店ID/仓库ID 等七列
-// 直通）与 NpcType 结构域回落（npcinteract.go 两级提取）。
+// 数据链：商店目录 share/trade/shop.ini（npcshop 包，GBK）；ShopID 来自官服
+// 定版的 NPC 商店服务表（npcShopServices，npcinteract.go）或 NpcConfig 模板行
+// 商店ID 列（npcinteract.go）。
 
 import (
 	"os"
@@ -32,7 +34,6 @@ import (
 
 const (
 	npcShopViewport  uint16 = 61 // form_shop.lua 从 View61 createview 回调取商店设置
-	npcShopCapacity  uint16 = 100
 	npcDepotViewport uint16 = 4
 	npcDepotCapacity uint16 = 18 // share/Rule/depotbox.ini StartCap（2433 同值）
 )
@@ -76,21 +77,77 @@ func (s *Server) shopCatalogOf() *npcshop.Catalog {
 	return npcShopCatalog
 }
 
-// openNPCShopView 商店开窗（mark 805000000）。返回是否成功开窗。
-func (s *Server) openNPCShopView(pl *Player, shopID string) bool {
+// npcShopFuncID 商店行的菜单功能号域：805000000+seq（单商店 NPC seq=0，多商店
+// NPC 每个商店一个号——官服 35 次开窗实证，如 NpcCloneshop_xm 的 …004/…005/…008、
+// EventNpcClone019043 的 …4919；整个 805 段都是商店，806 起是别的服务）。
+func npcShopFuncID(funcID int32) bool {
+	return funcID >= 805000000 && funcID < 806000000
+}
+
+// npcShopSingleShopInfo m616 [2]（on_single_shop_info 关限购商店窗；官服出商店
+// 菜单、开窗、关窗前都先发一条）。
+func npcShopSingleShopInfo() ([]byte, error) {
+	return entergen.CustomMessageFrame(616, entergen.CustomInt(2))
+}
+
+// npcShopViewOf 商店视口帧族（目录缺席 / 缺节 / 编码失败都已 trace，ok=false）。
+func (s *Server) npcShopViewOf(shopID string) ([][]byte, *npcshop.Section, bool) {
 	catalog := s.shopCatalogOf()
 	if catalog == nil {
 		s.trace("npc shop: 商店目录缺席（NINEYIN_SHOP_INI / share/trade/shop.ini），ShopID=%s 不开窗", shopID)
-		return false
+		return nil, nil, false
 	}
 	section, ok := catalog.Section(shopID)
 	if !ok {
 		s.trace("npc shop: ShopID=%s 无目录节（%d 节），不开窗", shopID, catalog.Count())
-		return false
+		return nil, nil, false
 	}
 	frames, err := npcShopViewFrames(shopID, section)
 	if err != nil {
 		s.trace("npc shop: %s 帧编码失败: %v", shopID, err)
+		return nil, nil, false
+	}
+	return frames, section, true
+}
+
+// selectNPCShop 选商店行（官服帧序）：m616 [2] → 菜单换成「返回」→ 0x15/0x18 开窗。
+// 菜单簿记保留（返回行 funcid 2 路由用），标 shop=true。
+func (s *Server) selectNPCShop(pl *Player, menu *npcActiveMenu, svc npcService) {
+	view, section, ok := s.npcShopViewOf(svc.value)
+	if !ok {
+		return
+	}
+	talk, err := npcMenuNodeFrames(menu.objectID, menu.ownerID,
+		npcMenuNode{rows: []npcService{{funcID: 2, textID: "ui_return"}}})
+	if err != nil {
+		s.trace("npc shop: %s 返回菜单帧编码失败: %v", svc.value, err)
+		return
+	}
+	for _, frame := range talk {
+		s.sendToClient(pl, frame)
+	}
+	for _, frame := range view {
+		s.sendToClient(pl, frame)
+	}
+	menu.shop = true
+	s.trace("npc shop: %s 开窗（%d 品，%d 页，type=%d）client=%d",
+		svc.value, len(section.Items), section.Pages, section.Type, pl.Conn1)
+}
+
+// closeNPCShop 商店「返回」行（funcid 2）：m616 [2] → 0x16 删视图 61（随后调用方
+// 重发 NPC 主菜单——官服帧序）。
+func (s *Server) closeNPCShop(pl *Player) {
+	if info, err := npcShopSingleShopInfo(); err == nil {
+		s.sendToClient(pl, info)
+	}
+	s.sendToClient(pl, entergen.DeleteViewFrame(npcShopViewport))
+	s.trace("npc shop: 关窗 client=%d", pl.Conn1)
+}
+
+// openNPCShopView 商店开窗（不含菜单帧；测试面）。返回是否成功开窗。
+func (s *Server) openNPCShopView(pl *Player, shopID string) bool {
+	frames, section, ok := s.npcShopViewOf(shopID)
+	if !ok {
 		return false
 	}
 	for _, frame := range frames {
@@ -113,15 +170,15 @@ func (s *Server) openNPCDepotView(pl *Player) {
 }
 
 // npcShopViewFrames 商店视口帧族（纯函数，测试面）：0x15 建视图带四
-// 属性 + 每物品一条 0x18。货位坐标＝货架序（npcshop 包注释）：第 i 行的
-// objectIndex=i+1，客户端按它分页（每页 10 格）、回购时回 (页-1, 格+1)。
+// 属性 + 每物品一条 0x18。货位坐标＝官服口径（新号三包 35 次开窗定版）：视图头
+// PageNum=500（每页格数）、PageCount=页数、容量=页数×500，行号＝位号
+// 页×500+页内格+1（Item.Slot，中间留空号）。
 // capitalType 3=兑换类三价全 0，行上带 ExchangeData=兑换号——form_shop 见
 // ExchangeData>0 走兑换窗（C2S 64 → S2C 557 → C2S 79，npcexchange.go）而不走
 // 购买确认框。
 func npcShopViewFrames(shopID string, section *npcshop.Section) ([][]byte, error) {
 	propIdx := func(name string) uint16 { return clientdata.MustPlayerProperty(name).Index }
-	// 视图容量盖得住货架（2026-12-09 真表最大的店 164 行），不小于 100。
-	capacity := uint16(max(int(npcShopCapacity), (len(section.Items)+int(npcshop.ShopPageSize)-1)/int(npcshop.ShopPageSize)*int(npcshop.ShopPageSize)))
+	capacity := uint16(min(section.Pages*npcshop.ShopPageSize, 0xffff))
 	create, err := entergen.CreateViewFrame(npcShopViewport, capacity, []entergen.ViewProperty{
 		{Index: propIdx("ShopID"), Value: entergen.StringValue(shopID)},
 		{Index: propIdx("PageNum"), Value: entergen.Int32Value(npcshop.ShopPageSize)},
@@ -159,7 +216,7 @@ func npcShopViewFrames(shopID string, section *npcshop.Section) ([][]byte, error
 		case item.CapitalType == 2:
 			props[4].Value = entergen.Int32Value(item.Price)
 		}
-		row, err := entergen.ViewAddFrame(npcShopViewport, uint16(i+1), props)
+		row, err := entergen.ViewAddFrame(npcShopViewport, uint16(item.Slot()), props)
 		if err != nil {
 			return nil, err
 		}
@@ -196,8 +253,8 @@ func (s *Server) shopSellUnit(configID string) int64 {
 
 // 物品目录解析见 itemcatalog.go（ini/Item 构建产物优先，设计态 ini 回退）。
 
-// handleShopBuy msg70 [70, shopId str, page, pos, count]：货架序货位
-// （section.Listing：第 page*10+pos-1 行，与开窗 objectIndex 同坐标系）→
+// handleShopBuy msg70 [70, shopId str, page, pos, count]：货位坐标
+// （section.Listing：page 是 0 起的页、pos 是页内格+1，与开窗行号同坐标系）→
 // 按 capitalType 验资扣款（0 黄金 Gold / 1 碎银 Money / 2 官银
 // OfficialSilver；npcexchange.go 三币面）→ 入包（同类同页行内叠堆优先，否则
 // 新行）→ 该币种余额帧 → 落档。兑换位（带兑换号，Item.Exchange）只认 msg79。

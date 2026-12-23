@@ -1,0 +1,1042 @@
+ShopID	位号	名称	兑换消耗(exchangeitem.ini)	Type	ConfigID	Amount	ExchangeData	BindStatus	ColorLevel	ItemType	TextureType	ViewID	MaxAmount	SellCount	UniqueID	LogicPack	SellLimit	BuyLimit	IsCanConsign	IsMarketItem	FuncPack	ValidTime	SellPrice0	SellPrice1	SellPrice2	ExpiredTime	LearnSkillPack	SkillMaxLevel	PropModifyPack	MaxCount	XueweiID	CostFac	CoolEffectType	CoolDownTime	CardID	ArtPack	IsCarryItem	Hardiness	MaxHardiness	NeedSex	EquipType	VipRebate	jingmai	propadd	useprice
+Shop_201904_syjqjl_001	1	开光材料三品·毒师防具	Item=item_kaiguan_duihuan_001,1	8	box_kaiguan_3pin_dushifangju	1	11647	1	4	2102	6	1	1		7100037-014-1797475102-4106	2					103																								
+Shop_201904_syjqjl_001	2	开光材料三品·饰品	Item=item_kaiguan_duihuan_001,1	8	box_kaiguan_3pin_shipin	1	11647	1	4	2102	6	1	1		7100037-014-1797475102-4107	2					103																								
+Shop_201904_syjqjl_001	3	开光材料三品·武器	Item=item_kaiguan_duihuan_001,1	8	box_kaiguan_3pin_wuqi	1	11647	1	4	2102	6	1	1		7100037-014-1797475102-4108	2					103																								
+Shop_201904_syjqjl_001	4	开光材料三品·铁匠防具	Item=item_kaiguan_duihuan_001,1	8	box_kaiguan_3pin_tiejiangfangju	1	11647	1	4	2102	6	1	1		7100037-014-1797475102-4109	2					103																								
+Shop_201904_syjqjl_001	7	开光材料四品·毒师防具	Item=item_kaiguan_duihuan_002,1	8	box_kaiguan_4pin_dushifangju	1	11648	1	4	2102	6	1	1		7100037-014-1797475102-4110	2					103																								
+Shop_201904_syjqjl_001	8	开光材料四品·饰品	Item=item_kaiguan_duihuan_002,1	8	box_kaiguan_4pin_shipin	1	11648	1	4	2102	6	1	1		7100037-014-1797475102-4111	2					103																								
+Shop_201904_syjqjl_001	9	开光材料四品·武器	Item=item_kaiguan_duihuan_002,1	8	box_kaiguan_4pin_wuqi	1	11648	1	4	2102	6	1	1		7100037-014-1797475102-4112	2					103																								
+Shop_201904_syjqjl_001	10	开光材料四品·铁匠防具	Item=item_kaiguan_duihuan_002,1	8	box_kaiguan_4pin_tiejiangfangju	1	11648	1	4	2102	6	1	1		7100037-014-1797475102-4113	2					103																								
+Shop_201904_syjqjl_001	13	开光材料五品·毒师防具	Item=item_kaiguan_duihuan_003,1	8	box_kaiguan_5pin_dushifangju	1	11649	1	4	2102	6	1	1		7100037-014-1797475102-4114	2					103																								
+Shop_201904_syjqjl_001	14	开光材料五品·饰品	Item=item_kaiguan_duihuan_003,1	8	box_kaiguan_5pin_shipin	1	11649	1	4	2102	6	1	1		7100037-014-1797475102-4115	2					103																								
+Shop_201904_syjqjl_001	15	开光材料五品·武器	Item=item_kaiguan_duihuan_003,1	8	box_kaiguan_5pin_wuqi	1	11649	1	4	2102	6	1	1		7100037-014-1797475102-4116	2					103																								
+Shop_201904_syjqjl_001	16	开光材料五品·铁匠防具	Item=item_kaiguan_duihuan_003,1	8	box_kaiguan_5pin_tiejiangfangju	1	11649	1	4	2102	6	1	1		7100037-014-1797475102-4117	2					103																								
+Shop_20190501_shp_001	1	汇气丹（1天时效）	Item=item_shp_20200427_1,1	8	zhenqi_match_002_1d	1	12503	1	3	2009	6	1	1000		7100037-014-1797468614-1676	2					6088	1							3255																
+Shop_20190501_shp_001	2	惟吾德馨兑换包	Item=item_shp_20200427_1,10	8	box_20200427_shp_002	1	12504	1	4	2102	6	1	1		7100037-014-1797468614-1677	2					103	1																							
+Shop_20190501_shp_001	7	隐世内功兑换令（达摩派）	Item=item_ysng_001,1 ; Condition2=119003 ; Condition=118564	8	item_ysng_dmp	1	14411	1	5	1200	6	4	2000		7100037-014-1797468614-1678	1				1	1																								
+Shop_20190501_shp_001	8	隐世内功兑换令（星渺阁）	Item=item_ysng_001,1 ; Condition2=119003	8	item_ysng_xmg	1	14412	1	5	1200	6	4	2000		7100037-014-1797468614-1679	1				1	1																								
+Shop_20190501_shp_001	9	隐世内功兑换令（天涯海阁）	Item=item_ysng_001,1 ; Condition2=119003	8	item_ysng_tyhg	1	14413	1	5	1200	6	4	2000		7100037-014-1797468614-1680	1				1	1																								
+Shop_20190501_shp_001	10	隐世内功兑换令（五仙教）	Item=item_ysng_001,1 ; Condition2=119003	8	item_ysng_wxj	1	14414	1	5	1200	6	4	2000		7100037-014-1797468614-1681	1				1	1																								
+Shop_20190501_shp_001	11	隐世内功兑换令（神机营）	Item=item_ysng_001,1 ; Condition2=119003	8	item_ysng_sjy	1	14415	1	5	1200	6	4	2000		7100037-014-1797468614-1682	1				1	1																								
+Shop_20190501_shp_001	12	隐世内功兑换令（血刀堂）	Item=item_ysng_001,1 ; Condition2=119003	8	item_ysng_xdt	1	14416	1	5	1200	6	4	2000		7100037-014-1797468614-1683	1				1	1																								
+Shop_20190501_shp_001	13	银曜环（西山古墓）	Item=item_ysng_001,1 ; Condition2=119003	8	item_ysng_gm	1	14417	1	5	1200	6	4	2000		7100037-014-1797468614-1684	1				1	1																								
+Shop_20190501_shp_001	14	银曜环（长风镖局）	Item=item_ysng_001,1 ; Condition2=119003	8	item_ysng_cf	1	14418	1	5	1200	6	4	2000		7100037-014-1797468614-1685	1				1	1																								
+Shop_20190501_shp_001	15	银曜环（念萝坝）	Item=item_ysng_001,1 ; Condition2=119003	8	item_ysng_nlb	1	14419	1	5	1200	6	4	2000		7100037-014-1797468614-1686	1				1	1																								
+Shop_20190501_shp_001	16	银曜环（神水宫）	Item=item_ysng_001,1 ; Condition2=119003 ; Condition=118565	8	item_ysng_ssg	1	14420	1	5	1200	6	4	2000		7100037-014-1797468614-1687	1				1	1																								
+Shop_20190501_shp_001	17	银曜环（华山派）	Item=item_ysng_001,1 ; Condition2=119003	8	item_ysng_hsp	1	14421	1	5	1200	6	4	2000		7100037-014-1797468614-1688	1				1	1																								
+Shop_20190501_shp_001	18	隐世内功兑换令（望辉洲）	Item=item_ysng_001,1 ; Condition2=119003	8	item_ysng_whz	1	14422	1	5	1200	6	4	2000		7100037-014-1797468614-1689	1				1	1																								
+Shop_20190501_shp_001	19	银曜环（百工神技会）	Item=item_ysng_001,1 ; Condition2=119003	8	item_ysng_bg	1	14422	1	5	1200	6	4	2000		7100037-014-1797468614-1690	1				1	1																								
+Shop_20190501_shp_001	25	秘学：经脉逆行		8	book_CS_change_1	1	15369	1	4	2017	6	1	20		7100037-014-1797468614-1691	1				1	118						5190	1																	
+Shop_20190501_shp_001	26	秘学：经脉逆行		8	book_CS_change_2	1	15369	1	4	2017	6	1	20		7100037-014-1797468614-1692	1				1	118						5191	1																	
+Shop_20190501_shp_001	27	秘学：经脉逆行		8	book_CS_change_258	1	15369	1	4	2017	6	1	20		7100037-014-1797468614-1693	1				1	118						5194	1																	
+Shop_20190501_shp_001	28	秘学：经脉逆行		8	book_CS_change_259	1	15369	1	4	2017	6	1	20		7100037-014-1797468614-1694	1				1	118						5195	1																	
+Shop_20190501_shp_001	29	秘学：经脉逆行		8	book_CS_change_260	1	15369	1	4	2017	6	1	20		7100037-014-1797468614-1695	1				1	118						5196	1																	
+Shop_20190501_shp_001	30	秘学：经脉逆行		8	book_CS_change_3	1	15369	1	4	2017	6	1	20		7100037-014-1797468614-1696	1				1	118						5192	1																	
+Shop_20190501_shp_001	31	秘学：经脉逆行		8	book_CS_change_4	1	15369	1	4	2017	6	1	20		7100037-014-1797468614-1697	1				1	118						5193	1																	
+Shop_20190501_shp_001	32	秘学：经脉逆行		8	book_CS_change_515	1	15369	1	4	2017	6	1	20		7100037-014-1797468614-1698	1				1	118						5197	1																	
+Shop_20190501_shp_001	33	秘学：经脉逆行		8	book_CS_change_516	1	15369	1	4	2017	6	1	20		7100037-014-1797468614-1699	1				1	118						5198	1																	
+Shop_20190501_shp_001	34	秘学：经脉逆行		8	book_CS_change_772	1	15369	1	4	2017	6	1	20		7100037-014-1797468614-1700	1				1	118						5199	1																	
+Shop_20190501_shp_001	501	混元功(36~75)传承心法	Prop=ActivityReward_point202504,90 ; Condition2=202970 ; Condition=202969,115904	8	pro_ng_jh_108_d_36_to_75	1	14692	1	4	2019	6	1	30		7100037-014-1797468614-1701	2			1	1	118					2027.6.18.0.0	5262																		
+Shop_20190501_shp_001	502	冰心诀(36~75)传承心法	Prop=ActivityReward_point202504,90 ; Condition2=202970 ; Condition=202969,115904	8	pro_ng_jh_209_d_36_to_75	1	14692	1	4	2019	6	1	30		7100037-014-1797468614-1702	2			1	1	118					2027.6.18.0.0	5263																		
+Shop_20190501_shp_001	503	蛤蟆功(36~75)传承心法	Prop=ActivityReward_point202504,90 ; Condition2=202970 ; Condition=202969,115904	8	pro_ng_jh_205_d_36_to_75	1	14692	1	4	2019	6	1	30		7100037-014-1797468614-1703	2			1	1	118					2027.6.18.0.0	5264																		
+Shop_20190501_shp_001	504	血刀经(36~75)传承心法	Prop=ActivityReward_point202504,90 ; Condition2=202970 ; Condition=202969,115904	8	pro_ng_jh_307_d_36_to_75	1	14692	1	4	2019	6	1	30		7100037-014-1797468614-1704	2			1	1	118					2027.6.18.0.0	5265																		
+Shop_20190501_shp_001	505	五行心法(36~75)传承心法	Prop=ActivityReward_point202504,90 ; Condition2=202970 ; Condition=202969,115904	8	pro_ng_jh_203_d_36_to_75	1	14692	1	4	2019	6	1	30		7100037-014-1797468614-1705	2			1	1	118					2027.6.18.0.0	3995																		
+Shop_20190501_shp_001	506	紫霞功(36~75)传承心法	Prop=ActivityReward_point202504,90 ; Condition2=202970 ; Condition=202969,115904	8	pro_ng_jh_204_d_36_to_75	1	14692	1	4	2019	6	1	30		7100037-014-1797468614-1706	2			1	1	118					2027.6.18.0.0	3996																		
+Shop_20190501_shp_001	507	心斋秘篆(36~75)传承心法	Prop=ActivityReward_point202504,90 ; Condition2=202970 ; Condition=202969,115904	8	pro_ng_jh_214_d_36_to_75	1	14692	1	4	2019	6	1	30		7100037-014-1797468614-1707	2			1	1	118					2027.6.18.0.0	3999																		
+Shop_20190501_shp_001	513		Prop=ActivityReward_point202504,950 ; Condition2=202970 ; Condition=202969,115904	8	box_drop_books_ng_book_gm_73_81	1	14693	1	4	2102	6	1	1		7100037-014-1797468614-1708	2					8103					2027.6.18.0.0																			
+Shop_20190501_shp_001	514		Prop=ActivityReward_point202504,950 ; Condition2=202970 ; Condition=202969,115904	8	box_drop_books_ng_book_xd_73_81	1	14693	1	4	2102	6	1	1		7100037-014-1797468614-1709	2					8103					2027.6.18.0.0																			
+Shop_20190501_shp_001	515		Prop=ActivityReward_point202504,950 ; Condition2=202970 ; Condition=202969,115904	8	box_drop_books_ng_book_nl_73_81	1	14693	1	4	2102	6	1	1		7100037-014-1797468614-1710	2					8103					2027.6.18.0.0																			
+Shop_20190501_shp_001	516		Prop=ActivityReward_point202504,950 ; Condition2=202970 ; Condition=202969,115904	8	box_drop_books_ng_book_cf_73_81	1	14693	1	4	2102	6	1	1		7100037-014-1797468614-1711	2					8103					2027.6.18.0.0																			
+Shop_20190501_shp_001	517		Prop=ActivityReward_point202504,950 ; Condition2=202970 ; Condition=660,202969,115904	8	box_drop_books_ng_book_ssg_73_81	1	14695	1	4	2102	6	1	1		7100037-014-1797468614-1712	2					8103					2027.6.18.0.0																			
+Shop_20190501_shp_001	518		Prop=ActivityReward_point202504,950 ; Condition2=202970 ; Condition=202969,115904	8	box_drop_books_ng_book_hs_73_81	1	14693	1	4	2102	6	1	1		7100037-014-1797468614-1713	2					8103					2027.6.18.0.0																			
+Shop_20190501_shp_001	519		Prop=ActivityReward_point202504,950 ; Condition2=202970 ; Condition=202969,115904	8	box_drop_books_ng_book_wx_73_81	1	14693	1	4	2102	6	1	1		7100037-014-1797468614-1714	2					8103					2027.6.18.0.0																			
+Shop_20190501_shp_001	520		Prop=ActivityReward_point202504,950 ; Condition2=202970 ; Condition=659,202969,115904	8	box_drop_books_ng_book_dm_73_81	1	14694	1	4	2102	6	1	1		7100037-014-1797468614-1715	2					8103					2027.6.18.0.0																			
+Shop_20190501_shp_001	521		Prop=ActivityReward_point202504,950 ; Condition2=202970 ; Condition=202969,115904	8	box_drop_books_ng_book_sjy_73_81	1	14693	1	4	2102	6	1	1		7100037-014-1797468614-1716	2					8103					2027.6.18.0.0																			
+Shop_20190501_shp_001	522		Prop=ActivityReward_point202504,950 ; Condition2=202970 ; Condition=202969,115904	8	box_drop_books_ng_book_xmg_73_81	1	14693	1	4	2102	6	1	1		7100037-014-1797468614-1717	2					8103					2027.6.18.0.0																			
+Shop_20190501_shp_001	523		Prop=ActivityReward_point202504,950 ; Condition2=202970 ; Condition=202969,115904	8	box_drop_books_ng_book_tyhg_73_81	1	14693	1	4	2102	6	1	1		7100037-014-1797468614-1718	2					8103					2027.6.18.0.0																			
+Shop_20190501_shp_001	524		Prop=ActivityReward_point202504,950 ; Condition2=202970 ; Condition=202969,115904	8	box_drop_books_ng_book_whz_73_81	1	14693	1	4	2102	6	1	1		7100037-014-1797468614-1719	2					8103					2027.6.18.0.0																			
+shop_20201105_fc_nxjm_001	1	【峨眉逆修经脉】礼包	Item=item_20201105_nmzl_fc_001,1 ; Condition2=119200,119201	8	box_fc_nxjm_em_216	1	12314	1	4	2102	6	1	1		7100037-014-1797468614-2925	2					103					2020.11.30.0.0																			
+shop_20201105_fc_nxjm_001	2	【丐帮逆修经脉】礼包	Item=item_20201105_nmzl_fc_001,1 ; Condition2=119200,119201	8	box_fc_nxjm_gb_216	1	12314	1	4	2102	6	1	1		7100037-014-1797468614-2926	2					103					2020.11.30.0.0																			
+shop_20201105_fc_nxjm_001	3	【武当逆修经脉】礼包	Item=item_20201105_nmzl_fc_001,1 ; Condition2=119200,119201	8	box_fc_nxjm_wd_216	1	12314	1	4	2102	6	1	1		7100037-014-1797468614-2927	2					103					2020.11.30.0.0																			
+shop_20201105_fc_nxjm_001	4	【君子逆修经脉】礼包	Item=item_20201105_nmzl_fc_001,1 ; Condition2=119200,119201	8	box_fc_nxjm_jz_216	1	12314	1	4	2102	6	1	1		7100037-014-1797468614-2928	2					103					2020.11.30.0.0																			
+shop_20201105_fc_nxjm_001	5	【唐门逆修经脉】礼包	Item=item_20201105_nmzl_fc_001,1 ; Condition2=119200,119201	8	box_fc_nxjm_tm_216	1	12314	1	4	2102	6	1	1		7100037-014-1797468614-2929	2					103					2020.11.30.0.0																			
+shop_20201105_fc_nxjm_001	6	【锦衣卫逆修经脉】礼包	Item=item_20201105_nmzl_fc_001,1 ; Condition2=119200,119201	8	box_fc_nxjm_jy_216	1	12314	1	4	2102	6	1	1		7100037-014-1797468614-2930	2					103					2020.11.30.0.0																			
+shop_20201105_fc_nxjm_001	7	【极乐逆修经脉】礼包	Item=item_20201105_nmzl_fc_001,1 ; Condition2=119200,119201	8	box_fc_nxjm_jl_216	1	12314	1	4	2102	6	1	1		7100037-014-1797468614-2931	2					103					2020.11.30.0.0																			
+shop_20201105_fc_nxjm_001	8	【少林逆修经脉】礼包	Item=item_20201105_nmzl_fc_001,1 ; Condition2=119200,119201	8	box_fc_nxjm_sl_216	1	12314	1	4	2102	6	1	1		7100037-014-1797468614-2932	2					103					2020.11.30.0.0																			
+shop_20201105_fc_nxjm_001	9	【明教逆修经脉】礼包	Item=item_20201105_nmzl_fc_001,1 ; Condition2=119200,119201	8	box_fc_nxjm_mj_216	1	12314	1	4	2102	6	1	1		7100037-014-1797468614-2933	2					103					2020.11.30.0.0																			
+shop_20201105_fc_nxjm_001	10	【天山逆修经脉】礼包	Item=item_20201105_nmzl_fc_001,1 ; Condition2=119200,119201	8	box_fc_nxjm_ts_216	1	12314	1	4	2102	6	1	1		7100037-014-1797468614-2934	2					103					2020.11.30.0.0																			
+Shop_cs_shejian_01	1	佳肴·煎饼卷大葱烹饪法		8	hcitem_cs_shejian_1001	1			1	35	6	1	1		7100037-014-1797468614-2476	1				1	115				10000																				
+Shop_cs_shejian_01	2	佳肴·乐山嫩豆花烹饪法		8	hcitem_cs_shejian_1002	1			1	35	6	1	1		7100037-014-1797468614-2477	1				1	115				10000																				
+Shop_cs_shejian_01	3	佳肴·苏式船点烹饪法		8	hcitem_cs_shejian_1003	1			1	35	6	1	1		7100037-014-1797468614-2478	1				1	115				10000																				
+Shop_cs_shejian_01	4	佳肴·扣三丝烹饪法		8	hcitem_cs_shejian_1004	1			1	35	6	1	1		7100037-014-1797468614-2479	1				1	115				10000																				
+Shop_cs_shejian_01	5	佳肴·油焖春笋烹饪法		8	hcitem_cs_shejian_1005	1			1	35	6	1	1		7100037-014-1797468614-2480	1				1	115				10000																				
+Shop_cs_shejian_01	6	佳肴·羊肉手抓饭烹饪法		8	hcitem_cs_shejian_1006	1			1	35	6	1	1		7100037-014-1797468614-2481	1				1	115				10000																				
+Shop_cs_shejian_01	7	佳肴·红烧肉烹饪法		8	hcitem_cs_shejian_1007	1			1	35	6	1	1		7100037-014-1797468614-2482	1				1	115				10000																				
+Shop_cs_shejian_01	8	佳肴·茭白烧肉烹饪法		8	hcitem_cs_shejian_1008	1			1	35	6	1	1		7100037-014-1797468614-2483	1				1	115				10000																				
+Shop_cs_shejian_01	9	佳肴·烩南北烹饪法		8	hcitem_cs_shejian_1009	1			1	35	6	1	1		7100037-014-1797468614-2484	1				1	115				10000																				
+Shop_cs_shejian_01	503	灵枢遗策·脑空	Item=cs_shejian_1001,100;cs_shejian_1002,100 ; Condition2=17146	8	xueweitool_1003	1	6942	1	5	1701	6	1	10		7100037-014-1797468614-2495	1				1	136										xw_1003	1500000													
+Shop_cs_shejian_01	504	灵枢遗策·日月	Item=cs_shejian_1001,150;cs_shejian_1002,150 ; Condition2=101380	8	xueweitool_1004	1	6943	1	5	1701	6	1	10		7100037-014-1797468614-2496	1				1	136										xw_1004	2000000													
+Shop_cs_shejian_01	505	灵枢遗策·承泣	Item=cs_shejian_1003,30;cs_shejian_1004,30	8	xueweitool_1101	1	6944	1	5	1701	6	1	10		7100037-014-1797468614-2497	1				1	136										xw_1101	500000													
+Shop_cs_shejian_01	506	灵枢遗策·大迎	Item=cs_shejian_1003,50;cs_shejian_1004,50 ; Condition2=17119	8	xueweitool_1102	1	6945	1	5	1701	6	1	10		7100037-014-1797468614-2498	1				1	136										xw_1102	1000000													
+Shop_cs_shejian_01	507	灵枢遗策·水突	Item=cs_shejian_1003,100;cs_shejian_1004,100 ; Condition2=17146	8	xueweitool_1103	1	6946	1	5	1701	6	1	10		7100037-014-1797468614-2499	1				1	136										xw_1103	1500000													
+Shop_cs_shejian_01	508	灵枢遗策·乳中	Item=cs_shejian_1003,150;cs_shejian_1004,150 ; Condition2=101380	8	xueweitool_1104	1	6947	1	5	1701	6	1	10		7100037-014-1797468614-2500	1				1	136										xw_1104	2000000													
+Shop_cs_shejian_01	509	灵枢遗策·涌泉	Item=cs_shejian_1005,30;cs_shejian_1006,30	8	xueweitool_0701	1	6948	1	5	1701	6	1	10		7100037-014-1797468614-2501	1				1	136										xw_0701	500000													
+Shop_cs_shejian_01	510	灵枢遗策·然谷	Item=cs_shejian_1005,50;cs_shejian_1006,50 ; Condition2=17119	8	xueweitool_0702	1	6949	1	5	1701	6	1	10		7100037-014-1797468614-2502	1				1	136										xw_0702	1000000													
+Shop_cs_shejian_01	511	灵枢遗策·太溪	Item=cs_shejian_1005,100;cs_shejian_1006,100 ; Condition2=17146	8	xueweitool_0703	1	6950	1	5	1701	6	1	10		7100037-014-1797468614-2503	1				1	136										xw_0703	1500000													
+Shop_cs_shejian_01	512	灵枢遗策·水泉	Item=cs_shejian_1005,150;cs_shejian_1006,150 ; Condition2=101380	8	xueweitool_0704	1	6951	1	5	1701	6	1	10		7100037-014-1797468614-2504	1				1	136										xw_0704	2000000													
+Shop_cs_shejian_01	513	灵枢遗策·中府	Item=cs_shejian_1007,30;cs_shejian_1008,30	8	xueweitool_0301	1	6952	1	5	1701	6	1	10		7100037-014-1797468614-2505	1				1	136										xw_0301	500000													
+Shop_cs_shejian_01	514	灵枢遗策·云门	Item=cs_shejian_1007,50;cs_shejian_1008,50 ; Condition2=17119	8	xueweitool_0302	1	6953	1	5	1701	6	1	10		7100037-014-1797468614-2506	1				1	136										xw_0302	1000000													
+Shop_cs_shejian_01	515	灵枢遗策·天府	Item=cs_shejian_1007,100;cs_shejian_1008,100 ; Condition2=17146	8	xueweitool_0303	1	6954	1	5	1701	6	1	10		7100037-014-1797468614-2507	1				1	136										xw_0303	1500000													
+Shop_cs_shejian_01	516	灵枢遗策·侠白	Item=cs_shejian_1007,150;cs_shejian_1008,150 ; Condition2=101380	8	xueweitool_0304	1	6955	1	5	1701	6	1	10		7100037-014-1797468614-2508	1				1	136										xw_0304	2000000													
+Shop_cs_shejian_01	517	灵枢遗策·少泽	Item=cs_shejian_1009,30;cs_shejian_1010,30	8	xueweitool_0601	1	6956	1	5	1701	6	1	10		7100037-014-1797468614-2509	1				1	136										xw_0601	500000													
+Shop_cs_shejian_01	518	灵枢遗策·后溪	Item=cs_shejian_1009,50;cs_shejian_1010,50 ; Condition2=17119	8	xueweitool_0602	1	6957	1	5	1701	6	1	10		7100037-014-1797468614-2510	1				1	136										xw_0602	1000000													
+Shop_cs_shejian_01	519	灵枢遗策·养老	Item=cs_shejian_1009,100;cs_shejian_1010,100 ; Condition2=17146	8	xueweitool_0603	1	6958	1	5	1701	6	1	10		7100037-014-1797468614-2511	1				1	136										xw_0603	1500000													
+Shop_cs_shejian_01	520	灵枢遗策·小海	Item=cs_shejian_1009,150;cs_shejian_1010,150 ; Condition2=101380	8	xueweitool_0604	1	6959	1	5	1701	6	1	10		7100037-014-1797468614-2512	1				1	136										xw_0604	2000000													
+Shop_cs_shejian_01	530	灵枢遗策·太白	Item=cs_shejian_1015,50;cs_shejian_1016,50 ; Condition2=17119	8	xueweitool_0902	1	6969	1	5	1701	6	1	10		7100037-014-1797468614-2522	1				1	136										xw_0902	1000000													
+Shop_cs_shejian_01	531	灵枢遗策·公孙	Item=cs_shejian_1015,100;cs_shejian_1016,100 ; Condition2=17146	8	xueweitool_0903	1	6970	1	5	1701	6	1	10		7100037-014-1797468614-2523	1				1	136										xw_0903	1500000													
+Shop_cs_shejian_01	532	灵枢遗策·商丘	Item=cs_shejian_1015,150;cs_shejian_1016,150 ; Condition2=101380	8	xueweitool_0904	1	6971	1	5	1701	6	1	10		7100037-014-1797468614-2524	1				1	136										xw_0904	2000000													
+Shop_cs_shejian_01	1001	4000修为	Item=cs_shejian_1001,5;cs_shejian_1002,5	8	cs_shejian_xw_1001	1	6972	1	6	8	6	1	200		7100037-014-1797468614-2525	1				1	101								4032				2	500											
+Shop_cs_shejian_01	1002	4000修为	Item=cs_shejian_1003,5;cs_shejian_1004,5	8	cs_shejian_xw_1002	1	6973	1	6	8	6	1	200		7100037-014-1797468614-2526	1				1	101								4032				2	500											
+Shop_cs_shejian_01	1003	4000修为	Item=cs_shejian_1005,5;cs_shejian_1006,5	8	cs_shejian_xw_1003	1	6974	1	6	8	6	1	200		7100037-014-1797468614-2527	1				1	101								4032				2	500											
+Shop_cs_shejian_01	1004	4000修为	Item=cs_shejian_1007,5;cs_shejian_1008,5	8	cs_shejian_xw_1004	1	6975	1	6	8	6	1	200		7100037-014-1797468614-2528	1				1	101								4032				2	500											
+Shop_cs_shejian_01	1005	4000修为	Item=cs_shejian_1009,5;cs_shejian_1010,5	8	cs_shejian_xw_1005	1	6976	1	6	8	6	1	200		7100037-014-1797468614-2529	1				1	101								4032				2	500											
+Shop_cs_shejian_01	1006	4000修为	Item=cs_shejian_1011,5;cs_shejian_1012,5	8	cs_shejian_xw_1006	1	6977	1	6	8	6	1	200		7100037-014-1797468614-2530	1				1	101								4032				2	500											
+Shop_cs_shejian_01	521	灵枢遗策·大敦	Item=cs_shejian_1011,30;cs_shejian_1012,30	8	xueweitool_0801	1	6960	1	5	1701	6	1	10		7100037-014-1797468614-2513	1				1	136										xw_0801	500000													
+Shop_cs_shejian_01	522	灵枢遗策·行间	Item=cs_shejian_1011,50;cs_shejian_1012,50 ; Condition2=17119	8	xueweitool_0802	1	6961	1	5	1701	6	1	10		7100037-014-1797468614-2514	1				1	136										xw_0802	1000000													
+Shop_cs_shejian_01	523	灵枢遗策·太冲	Item=cs_shejian_1011,100;cs_shejian_1012,100 ; Condition2=17146	8	xueweitool_0803	1	6962	1	5	1701	6	1	10		7100037-014-1797468614-2515	1				1	136										xw_0803	1500000													
+Shop_cs_shejian_01	524	灵枢遗策·中封	Item=cs_shejian_1011,150;cs_shejian_1012,150 ; Condition2=101380	8	xueweitool_0804	1	6963	1	5	1701	6	1	10		7100037-014-1797468614-2516	1				1	136										xw_0804	2000000													
+Shop_cs_shejian_01	525	灵枢遗策·关冲	Item=cs_shejian_1013,30;cs_shejian_1014,30	8	xueweitool_0401	1	6964	1	5	1701	6	1	10		7100037-014-1797468614-2517	1				1	136										xw_0401	500000													
+Shop_cs_shejian_01	526	灵枢遗策·阳池	Item=cs_shejian_1013,50;cs_shejian_1014,50 ; Condition2=17119	8	xueweitool_0402	1	6965	1	5	1701	6	1	10		7100037-014-1797468614-2518	1				1	136										xw_0402	1000000													
+Shop_cs_shejian_01	527	灵枢遗策·会宗	Item=cs_shejian_1013,100;cs_shejian_1014,100 ; Condition2=17146	8	xueweitool_0403	1	6966	1	5	1701	6	1	10		7100037-014-1797468614-2519	1				1	136										xw_0403	1500000													
+Shop_cs_shejian_01	528	灵枢遗策·天井	Item=cs_shejian_1013,150;cs_shejian_1014,150 ; Condition2=101380	8	xueweitool_0404	1	6967	1	5	1701	6	1	10		7100037-014-1797468614-2520	1				1	136										xw_0404	2000000													
+Shop_cs_shejian_01	529	灵枢遗策·隐白	Item=cs_shejian_1015,30;cs_shejian_1016,30	8	xueweitool_0901	1	6968	1	5	1701	6	1	10		7100037-014-1797468614-2521	1				1	136										xw_0901	500000													
+Shop_cs_shejian_01	1007	4000修为	Item=cs_shejian_1013,5;cs_shejian_1014,5	8	cs_shejian_xw_1007	1	6978	1	6	8	6	1	200		7100037-014-1797468614-2531	1				1	101								4032				2	500											
+Shop_cs_shejian_01	1008	4000修为	Item=cs_shejian_1015,5;cs_shejian_1016,5	8	cs_shejian_xw_1008	1	6979	1	6	8	6	1	200		7100037-014-1797468614-2532	1				1	101								4032				2	500											
+Shop_cs_shejian_01	1501	灵枢遗策·肩髎	Item=cs_shejian_1001,250;cs_shejian_1002,250 ; Condition2=107656	8	xueweitool_1005	1	6980	1	5	1701	6	1	10		7100037-014-1797468614-2533	1				1	136										xw_1005	2500000													
+Shop_cs_shejian_01	1502	灵枢遗策·天枢	Item=cs_shejian_1003,250;cs_shejian_1004,250 ; Condition2=107656	8	xueweitool_1105	1	6981	1	5	1701	6	1	10		7100037-014-1797468614-2534	1				1	136										xw_1105	2500000													
+Shop_cs_shejian_01	1503	灵枢遗策·三阴交	Item=cs_shejian_1005,250;cs_shejian_1006,250 ; Condition2=107656	8	xueweitool_0705	1	6982	1	5	1701	6	1	10		7100037-014-1797468614-2535	1				1	136										xw_0705	2500000													
+Shop_cs_shejian_01	1504	灵枢遗策·尺泽	Item=cs_shejian_1007,250;cs_shejian_1008,250 ; Condition2=107656	8	xueweitool_0305	1	6983	1	5	1701	6	1	10		7100037-014-1797468614-2536	1				1	136										xw_0305	2500000													
+Shop_cs_shejian_01	1505	灵枢遗策·肩贞	Item=cs_shejian_1009,250;cs_shejian_1010,250 ; Condition2=107656	8	xueweitool_0605	1	6984	1	5	1701	6	1	10		7100037-014-1797468614-2537	1				1	136										xw_0605	2500000													
+Shop_cs_shejian_01	1506	灵枢遗策·中都	Item=cs_shejian_1011,250;cs_shejian_1012,250 ; Condition2=107656	8	xueweitool_0805	1	6985	1	5	1701	6	1	10		7100037-014-1797468614-2538	1				1	136										xw_0805	2500000													
+Shop_cs_shejian_01	1507	灵枢遗策·清冷渊	Item=cs_shejian_1013,250;cs_shejian_1014,250 ; Condition2=107656	8	xueweitool_0405	1	6986	1	5	1701	6	1	10		7100037-014-1797468614-2539	1				1	136										xw_0405	2500000													
+Shop_cs_shejian_01	1508	灵枢遗策·地机	Item=cs_shejian_1015,250;cs_shejian_1016,250 ; Condition2=107656	8	xueweitool_0905	1	6987	1	5	1701	6	1	10		7100037-014-1797468614-2540	1				1	136										xw_0905	2500000													
+shop_dazaotai_01	1	海龟4	Condition=204307	8	ride_turtle_0204a	1	15311	1	4	200	6	1	1		7100037-014-1797468614-3416	2		1															2	20000		9657	1								
+Shop_dy_20216	1	赤炼秘药	Item=duyao90004,2 ; BindStatus=1	8	box_newduyao90004	1	12556		4	2102	6	1	200		7100037-017-1797493630-3815	1				1	103																								
+Shop_dy_20216	2	肠青秘药	Item=duyao10283,2 ; BindStatus=1	8	box_newduyao10283	1	12557		4	2102	6	1	200		7100037-017-1797493630-3816	1				1	103																								
+Shop_dy_20216	3	金蚕秘药	Item=duyao90009,2 ; BindStatus=1	8	box_newduyao90009	1	12558		4	2102	6	1	200		7100037-017-1797493630-3817	1				1	103																								
+Shop_dy_20216	4	天虫秘药	Item=duyao10033,2 ; BindStatus=1	8	box_newduyao10033	1	12559		4	2102	6	1	200		7100037-017-1797493630-3818	1				1	103																								
+Shop_dy_20216	5	毒功奇应秘药	Item=duyao10298,2 ; BindStatus=1	8	box_newduyao10298	1	12560		4	2102	6	1	200		7100037-017-1797493630-3819	1				1	103																								
+Shop_dy_20216	6	龙飞凤舞秘药	Item=duyao90019,1 ; BindStatus=1	8	box_newduyao90019	1	12561		4	2102	6	1	200		7100037-017-1797493630-3820	1				1	103																								
+Shop_dy_20216	7	精炼金蛇狂舞秘药	Item=duyao91003,1 ; BindStatus=1	8	box_newduyao91003	1	12562		4	2102	6	1	200		7100037-017-1797493630-3821	1				1	103																								
+Shop_dy_20216	8	断筋腐骨秘药	Item=duyao10285,2 ; BindStatus=1	8	box_newduyao10285	1	12563		4	2102	6	1	200		7100037-017-1797493630-3822	1				1	103																								
+Shop_dy_20216	35	定神护心丹	Item=item_wgm_huxindan,2 ; BindStatus=1	8	box_newitem_wgm_huxindan	1	12630		4	2102	6	1	200		7100037-017-1797493630-3823	1				1	103																								
+Shop_dy_20216	36	十香返生丸	Item=item_wgm_fanshenwan,2 ; BindStatus=1	8	box_newitem_wgm_fanshenwan	1	12631		4	2102	6	1	200		7100037-017-1797493630-3824	1				1	103																								
+Shop_dy_20216	501	佳肴·煎饼卷大葱	Item=cs_shejian_1001,1 ; BindStatus=1	8	box_newcs_shejian_1001	1	12564		4	2102	6	1	200		7100037-017-1797493630-3825	1				1	103																								
+Shop_dy_20216	502	佳肴·乐山嫩豆花	Item=cs_shejian_1002,1 ; BindStatus=1	8	box_newcs_shejian_1002	1	12565		4	2102	6	1	200		7100037-017-1797493630-3826	1				1	103																								
+Shop_dy_20216	503	板栗烧鸡	Item=caiyao10169,5 ; BindStatus=1	8	box_newcaiyao10169	1	12566		4	2102	6	1	200		7100037-017-1797493630-3827	1				1	103																								
+Shop_dy_20216	504	酸辣鱼	Item=caiyao10120,5 ; BindStatus=1	8	box_newcaiyao10120	1	12567		4	2102	6	1	200		7100037-017-1797493630-3828	1				1	103																								
+Shop_dy_20216	505	川味棒棒鸡	Item=caiyao10130,5 ; BindStatus=1	8	box_newcaiyao10130	1	12568		4	2102	6	1	200		7100037-017-1797493630-3829	1				1	103																								
+Shop_dy_20216	506	过桥米线	Item=caiyao10134,5 ; BindStatus=1	8	box_newcaiyao10134	1	12569		4	2102	6	1	200		7100037-017-1797493630-3830	1				1	103																								
+Shop_dy_20216	507	麻婆豆腐	Item=caiyao10131,5 ; BindStatus=1	8	box_newcaiyao10131	1	12570		4	2102	6	1	200		7100037-017-1797493630-3831	1				1	103																								
+Shop_dy_20216	508	锅烧羊肉	Item=caiyao10166,5 ; BindStatus=1	8	box_newcaiyao10166	1	12571		4	2102	6	1	200		7100037-017-1797493630-3832	1				1	103																								
+Shop_dy_20216	509	酥锅鱼冻	Item=caiyao10171,5 ; BindStatus=1	8	box_newcaiyao10171	1	12572		4	2102	6	1	200		7100037-017-1797493630-3833	1				1	103																								
+Shop_dy_20216	510	黑椒银鱼	Item=caiyao10172,5 ; BindStatus=1	8	box_newcaiyao10172	1	12573		4	2102	6	1	200		7100037-017-1797493630-3834	1				1	103																								
+Shop_dy_20216	511	剁椒鱼头	Item=caiyao10132,5 ; BindStatus=1	8	box_newcaiyao10132	1	12574		4	2102	6	1	200		7100037-017-1797493630-3835	1				1	103																								
+Shop_dy_20216	512	牛肉藏面	Item=caiyao10138,5 ; BindStatus=1	8	box_newcaiyao10138	1	12575		4	2102	6	1	200		7100037-017-1797493630-3836	1				1	103																								
+Shop_dy_20216	513	裂腹鱼	Item=caiyao10140,5 ; BindStatus=1	8	box_newcaiyao10140	1	12576		4	2102	6	1	200		7100037-017-1797493630-3837	1				1	103																								
+Shop_dy_20216	514	红汤爆鱼面	Item=caiyao10197,5 ; BindStatus=1	8	box_newcaiyao10197	1	12577		4	2102	6	1	200		7100037-017-1797493630-3838	1				1	103																								
+Shop_dy_20216	515	醉槽乌骨鸡	Item=caiyao10187,5 ; BindStatus=1	8	box_newcaiyao10187	1	12578		4	2102	6	1	200		7100037-017-1797493630-3839	1				1	103																								
+Shop_dy_20216	516	武当大曲鸭	Item=caiyao10148,5 ; BindStatus=1	8	box_newcaiyao10148	1	12579		4	2102	6	1	200		7100037-017-1797493630-3840	1				1	103																								
+Shop_dy_20216	517	杭州酱鸭	Item=caiyao10184,5 ; BindStatus=1	8	box_newcaiyao10184	1	12580		4	2102	6	1	200		7100037-017-1797493630-3841	1				1	103																								
+Shop_dy_20216	518	腊肉烤方	Item=caiyao10135,5 ; BindStatus=1	8	box_newcaiyao10135	1	12581		4	2102	6	1	200		7100037-017-1797493630-3842	1				1	103																								
+Shop_dy_20216	519	冰糖八宝粥	Item=caiyao10136,5 ; BindStatus=1	8	box_newcaiyao10136	1	12582		4	2102	6	1	200		7100037-017-1797493630-3843	1				1	103																								
+Shop_dy_20216	520	撒尿牛丸	Item=caiyao10200,5 ; BindStatus=1	8	box_newcaiyao10200	1	12583		4	2102	6	1	200		7100037-017-1797493630-3844	1				1	103																								
+Shop_dy_20216	521	朝阳羊宴	Item=caiyao10175,5 ; BindStatus=1	8	box_newcaiyao10175	1	12584		4	2102	6	1	200		7100037-017-1797493630-3845	1				1	103																								
+Shop_dy_20216	522	小葱拌豆腐	Item=caiyao10208,5 ; BindStatus=1	8	box_newcaiyao10208	1	12585		4	2102	6	1	200		7100037-017-1797493630-3846	1				1	103																								
+Shop_dy_20216	523	桂花粥	Item=caiyao10209,5 ; BindStatus=1	8	box_newcaiyao10209	1	12586		4	2102	6	1	200		7100037-017-1797493630-3847	1				1	103																								
+Shop_dy_20216	524	木耳炒山药	Item=caiyao10210,5 ; BindStatus=1	8	box_newcaiyao10210	1	12587		4	2102	6	1	200		7100037-017-1797493630-3848	1				1	103																								
+Shop_dy_20216	525	红烧牛腩	Item=caiyao10211,5 ; BindStatus=1	8	box_newcaiyao10211	1	12588		4	2102	6	1	200		7100037-017-1797493630-3849	1				1	103																								
+Shop_dy_20216	526	油焖茄子	Item=caiyao10212,5 ; BindStatus=1	8	box_newcaiyao10212	1	12589		4	2102	6	1	200		7100037-017-1797493630-3850	1				1	103																								
+Shop_dy_20216	527	琅琊酥糖	Item=caiyao10213,5 ; BindStatus=1	8	box_newcaiyao10213	1	12590		4	2102	6	1	200		7100037-017-1797493630-3851	1				1	103																								
+Shop_dy_20216	528	葱油莴笋丝	Item=caiyao10214,5 ; BindStatus=1	8	box_newcaiyao10214	1	12591		4	2102	6	1	200		7100037-017-1797493630-3852	1				1	103																								
+Shop_dy_20216	529	酸辣白菜	Item=caiyao10215,5 ; BindStatus=1	8	box_newcaiyao10215	1	12592		4	2102	6	1	200		7100037-017-1797493630-3853	1				1	103																								
+Shop_fc_pjcl_exchange01	1	五蕴伏魔品	Item=item_exchange_xm_mark_01,2 ; Condition2=106646	8	item_exchange_xm_mark	1	2297	1	4	1200		4	9999		7100037-014-1797468614-3483	1				1																									
+Shop_fc_pjcl_exchange01	2	【纯阳符剑】宝匣	Item=item_exchange_xm_mark_02,1;item_exchange_xm_mark,5 ; Condition2=106646	8	box_xmqy_cyfj	1	3454	1	4	2102	6	1	1		7100037-014-1797468614-3484	2					103																								
+Shop_fc_pjcl_exchange01	7	【璞砂】宝匣	Item=item_exchange_xm_mark_02,1;item_exchange_xm_mark,60 ; Condition2=111403	8	box_box_xmqy_ps_fc	1	9005	1	4	2102	6	1	1		7100037-014-1797468614-3485	2					103																								
+Shop_fc_pjcl_exchange01	8	【璞缎】宝匣	Item=item_exchange_xm_mark_02,1;item_exchange_xm_mark,60 ; Condition2=111403	8	box_box_xmqy_pdu_fc	1	9005	1	4	2102	6	1	1		7100037-014-1797468614-3486	2					103																								
+Shop_fc_pjcl_exchange01	9	【璞锭】宝匣	Item=item_exchange_xm_mark_02,1;item_exchange_xm_mark,60 ; Condition2=111403	8	box_box_xmqy_pdi_fc	1	9005	1	4	2102	6	1	1		7100037-014-1797468614-3487	2					103																								
+Shop_fc_pjcl_exchange01	10	体型礼盒	Item=item_exchange_xm_mark_02,1;item_exchange_xm_mark,100 ; Condition2=106646	8	box_20160603_txlh_fc_001	1	9077	1	4	2000	6	1	1		7100037-014-1797468614-3488	2					103																								
+shop_hd_wyhd_001	1	回天再造丹	Item=item_exchange_xm_mark,30	8	size_normal_1	1	12840	1	5	2621	4	1	1		7100037-014-1797468614-2604	6					116	1											2	7000											
+shop_hd_wyhd_001	2	打狗棒法残卷	Item=cjbook_cs_gb_dgbf,1	8	cjbook_CS_gb_dgbf	1	14949	1	6	20	6	1	100		7100037-014-1797468614-2605	1			1	1	101																								
+shop_hd_wyhd_001	3	聚神符	Item=item_exchange_xm_mark,5 ; Condition2=203089,17545	8	item_shp_2022513_1	1	14849	1	3	1304	6	1	100		7100037-014-1797468614-2606	2					1					2026.11.19.0.0							2												
+shop_hd_wyhd_001	7	修为丹	Item=item_20220901_xbl_fc_001,1	8	additem_0010	1	14495	1	6	8	6	1	1000		7100037-014-1797468614-2607	2					101								1202																
+shop_hd_wyhd_001	8	势力通用声望券礼包（1万）	Item=item_20220901_xbl_fc_001,14	8	box_tyswlb_1wyjsl_fc_001	1	14496	1	4	2102	6	1	10		7100037-014-1797468614-2608	2					103																								
+shop_hd_wyhd_001	9	糖葫芦单剑（7天）	Item=item_20220901_xbl_fc_001,7	8	card_item_10567	1	14497	1	4	88	6	1	1		7100037-014-1797468614-2609	7			1	1	118	3								200					567										
+shop_hd_wyhd_001	10	糖葫芦单刀（7天）	Item=item_20220901_xbl_fc_001,7	8	card_item_10566	1	14497	1	4	88	6	1	1		7100037-014-1797468614-2610	7			1	1	118	3								200					566										
+shop_hd_wyhd_001	11	糖葫芦双剑（7天）	Item=item_20220901_xbl_fc_001,7	8	card_item_10974	1	14497	1	4	88	6	1	1		7100037-014-1797468614-2611	7			1	1	118	3								200					974										
+shop_hd_wyhd_001	504	您重新研习了《采矿要略》，您的采矿特权有效时间延长{@0:num}天	Item=baipei_duihuan_shp_2086_d,1	8	cloth_60301	1	12158	1	6	141		2	1		7100037-014-1797468614-2620	3			1	1																1504	1	100	100	2	Cloth				
+shop_hd_wyhd_001	505	灵玉·三品	Item=item_shp_exchange_20201130_3a,1	8	equip_tihuan_601_replace_3level	1	12406	1	6	1206	6	3	200		7100037-014-1797468614-2621	1				1	1																								
+shop_hd_wyhd_001	506	精炼秘法·入门	Item=item_shp_exchange_20201130_3b,1	8	equip_newshop_601_replace_3level	1	12407	1	6	1206	6	3	200		7100037-014-1797468614-2622	1				1	1																								
+shop_hd_wyhd_001	507	灵玉·四品	Item=item_shp_exchange_20201130_4a,1	8	equip_tihuan_601_replace_4level	1	12408	1	6	1206	6	3	200		7100037-014-1797468614-2623	1				1	1																								
+shop_hd_wyhd_001	508	精炼秘法·进阶	Item=item_shp_exchange_20201130_4b,1	8	equip_newshop_601_replace_4level	1	12409	1	6	1206	6	3	200		7100037-014-1797468614-2624	1				1	1																								
+shop_hd_wyhd_001	509	灵玉·五品	Item=item_shp_exchange_20201130_5a,1	8	equip_tihuan_601_replace_5level	1	12410	1	6	1206	6	3	200		7100037-014-1797468614-2625	1				1	1																								
+shop_hd_wyhd_001	510	精炼秘法·中阶	Item=item_shp_exchange_20201130_5b,1	8	equip_newshop_601_replace_5level	1	12411	1	6	1206	6	3	200		7100037-014-1797468614-2626	1				1	1																								
+shop_hd_wyhd_001	511	灵玉·六品	Item=item_shp_exchange_20201130_6a,1	8	equip_tihuan_601_replace_6level	1	12412	1	6	1206	6	3	200		7100037-014-1797468614-2627	1				1	1																								
+shop_hd_wyhd_001	512	精炼秘法·高阶	Item=item_shp_exchange_20201130_6b,1	8	equip_newshop_601_replace_6level	1	12413	1	6	1206	6	3	200		7100037-014-1797468614-2628	1				1	1																								
+shop_hd_wyhd_001	12	糖葫芦双刀（7天）	Item=item_20220901_xbl_fc_001,7	8	card_item_10973	1	14497	1	4	88	6	1	1		7100037-014-1797468614-2612	7			1	1	118	3								200					973										
+shop_hd_wyhd_001	13	糖葫芦单剑	Item=item_20220901_xbl_fc_001,1 ; Prop=CapitalType2,1111000	8	card_item_10253	1	14498	1	4	88	6	1	1		7100037-014-1797468614-2613	7				1	118									100					253										
+shop_hd_wyhd_001	14	糖葫芦单刀	Item=item_20220901_xbl_fc_001,1 ; Prop=CapitalType2,1111000	8	card_item_10252	1	14498	1	4	88	6	1	1		7100037-014-1797468614-2614	7			1	1	118									100					252										
+shop_hd_wyhd_001	15	糖葫芦双剑	Item=item_20220901_xbl_fc_001,1 ; Prop=CapitalType2,1111000	8	card_item_10255	1	14498	1	4	88	6	1	1		7100037-014-1797468614-2615	7				1	118									100					255										
+shop_hd_wyhd_001	16	糖葫芦双刀	Item=item_20220901_xbl_fc_001,1 ; Prop=CapitalType2,1111000	8	card_item_10254	1	14498	1	4	88	6	1	1		7100037-014-1797468614-2616	7			1	1	118									100					254										
+shop_hd_wyhd_001	501	您重新研习了《采矿要略》，您的采矿特权有效时间延长{@0:num}天	Item=baipei_duihuan_shp_2086_a,1	8	ring_60301	1	12155	1	6	162		2	1		7100037-014-1797468614-2617	3			1	1																2812	1	100	100	2	Fingerring				
+shop_hd_wyhd_001	502	您重新研习了《采矿要略》，您的采矿特权有效时间延长{@0:num}天	Item=baipei_duihuan_shp_2086_b,1	8	ear_60301	1	12156	1	6	161		2	1		7100037-014-1797468614-2618	3			1	1																2612	1	100	100	2	Earring				
+shop_hd_wyhd_001	503	您重新研习了《采矿要略》，您的采矿特权有效时间延长{@0:num}天	Item=baipei_duihuan_shp_2086_c,1	8	pants_60301	1	12157	1	6	142		2	1		7100037-014-1797468614-2619	3			1	1																1704	1	100	100	2	Pants				
+shop_hd_wyhd_001	513	二内成长助力宝物（内功）	Item=item_duihuan_shp_2021126_2a,1 ; Condition2=106669	8	box_hdbw_shenyb_001	1	12811	1	5	2102	6	1	1		7100037-014-1797468614-2629	2					103																								
+shop_hd_wyhd_001	514	二内成长助力宝物（外功）	Item=item_duihuan_shp_2021126_2a,1 ; Condition2=106669	8	box_hdbw_shenyb_002	1	12811	1	5	2102	6	1	1		7100037-014-1797468614-2630	2					103																								
+shop_hd_wyhd_001	515	三内成长助力宝物（内功）	Item=item_duihuan_shp_2021126_3a,1 ; Condition2=106670	8	box_hdbw_shenyb_003	1	12812	1	5	2102	6	1	1		7100037-014-1797468614-2631	2					103																								
+shop_hd_wyhd_001	516	三内成长助力宝物（外功）	Item=item_duihuan_shp_2021126_3a,1 ; Condition2=106670	8	box_hdbw_shenyb_004	1	12812	1	5	2102	6	1	1		7100037-014-1797468614-2632	2					103																								
+shop_hd_wyhd_001	517	四内成长助力宝物（内功）	Item=item_duihuan_shp_2021126_4a,1 ; Condition2=106672	8	box_hdbw_shenyb_005	1	12813	1	5	2102	6	1	1		7100037-014-1797468614-2633	2					103																								
+shop_hd_wyhd_001	518	四内成长助力宝物（外功）	Item=item_duihuan_shp_2021126_4a,1 ; Condition2=106672	8	box_hdbw_shenyb_006	1	12813	1	5	2102	6	1	1		7100037-014-1797468614-2634	2					103																								
+shop_hd_wyhd_001	519	翡翠娃娃随机包56（气血恢复速率）	Item=item_shp_duihuan_2021123,1 ; Condition2=106670	8	box_newtreasure_grow_6_01	1	12808	1	6	2102	6	1	1		7100037-014-1797468614-2635	2					41																								
+shop_hd_wyhd_001	520	翡翠娃娃随机包56（内力恢复速率）	Item=item_shp_duihuan_2021123,1 ; Condition2=106670	8	box_newtreasure_grow_6_02	1	12808	1	6	2102	6	1	1		7100037-014-1797468614-2636	2					41																								
+shop_hd_wyhd_001	521	翡翠娃娃随机包56（每秒招架耐力恢复）	Item=item_shp_duihuan_2021123,1 ; Condition2=106670	8	box_newtreasure_grow_6_03	1	12808	1	6	2102	6	1	1		7100037-014-1797468614-2637	2					41																								
+shop_hd_wyhd_001	522	翡翠娃娃随机包56（轻功值上限）	Item=item_shp_duihuan_2021123,1 ; Condition2=106670	8	box_newtreasure_grow_6_04	1	12808	1	6	2102	6	1	1		7100037-014-1797468614-2638	2					41																								
+shop_hd_wyhd_001	523	翡翠娃娃随机包56（近身威力）	Item=item_shp_duihuan_2021123,1 ; Condition2=106670	8	box_newtreasure_grow_6_05	1	12808	1	6	2102	6	1	1		7100037-014-1797468614-2639	2					41																								
+shop_hd_wyhd_001	524	翡翠娃娃随机包56（远程威力）	Item=item_shp_duihuan_2021123,1 ; Condition2=106670	8	box_newtreasure_grow_6_06	1	12808	1	6	2102	6	1	1		7100037-014-1797468614-2640	2					41																								
+shop_hd_wyhd_001	525	翡翠娃娃随机包56（内功威力）	Item=item_shp_duihuan_2021123,1 ; Condition2=106670	8	box_newtreasure_grow_6_07	1	12808	1	6	2102	6	1	1		7100037-014-1797468614-2641	2					41																								
+shop_hd_wyhd_001	526	翡翠娃娃随机包56（封劲）	Item=item_shp_duihuan_2021123,1 ; Condition2=106670	8	box_newtreasure_grow_6_08	1	12808	1	6	2102	6	1	1		7100037-014-1797468614-2642	2					41																								
+shop_hd_wyhd_001	527	翡翠娃娃随机包56（闪避）	Item=item_shp_duihuan_2021123,1 ; Condition2=106670	8	box_newtreasure_grow_6_09	1	12808	1	6	2102	6	1	1		7100037-014-1797468614-2643	2					41																								
+shop_hd_wyhd_001	528	翡翠娃娃随机包56（外功暴击）	Item=item_shp_duihuan_2021123,1 ; Condition2=106670	8	box_newtreasure_grow_6_10	1	12808	1	6	2102	6	1	1		7100037-014-1797468614-2644	2					41																								
+shop_hd_wyhd_001	529	翡翠娃娃随机包56（内功暴击）	Item=item_shp_duihuan_2021123,1 ; Condition2=106670	8	box_newtreasure_grow_6_11	1	12808	1	6	2102	6	1	1		7100037-014-1797468614-2645	2					41																								
+shop_hd_wyhd_001	530	翡翠娃娃随机包56（外功命中）	Item=item_shp_duihuan_2021123,1 ; Condition2=106670	8	box_newtreasure_grow_6_12	1	12808	1	6	2102	6	1	1		7100037-014-1797468614-2646	2					41																								
+shop_hd_wyhd_001	531	翡翠娃娃随机包56（内功命中）	Item=item_shp_duihuan_2021123,1 ; Condition2=106670	8	box_newtreasure_grow_6_13	1	12808	1	6	2102	6	1	1		7100037-014-1797468614-2647	2					41																								
+shop_hd_wyhd_001	1001	蔽月（套装）	Item=item_lzy_20260417hd_fsq,1 ; Condition=660	8	haiwai_FASHION_SUIT_G005	1	15265	1	5	141		2	1		7100037-014-1797468614-2648	17			1	1																3405	1	100	100	1	FashionCoat				
+shop_hd_wyhd_001	1002	黛螺（套装）	Item=item_lzy_20260417hd_fsq,1 ; Condition=660	8	haiwai_FASHION_SUIT_G004	1	15265	1	5	141		2	1		7100037-014-1797468614-2649	17			1	1																3404	1	100	100	1	FashionCoat				
+shop_hd_wyhd_001	1003	伊人（套装）	Item=item_lzy_20260417hd_fsq,1 ; Condition=660	8	haiwai_FASHION_SUIT_G003	1	15265	1	5	141		2	1		7100037-014-1797468614-2650	17			1	1																3403	1	100	100	1	FashionCoat				
+shop_hd_wyhd_001	1004	翻墨（套装）	Item=item_lzy_20260417hd_fsq,1 ; Condition=660	8	haiwai_FASHION_SUIT_G002	1	15265	1	5	141		2	1		7100037-014-1797468614-2651	17			1	1																3402	1	100	100	1	FashionCoat				
+shop_hd_wyhd_001	1005	落雁（套装）	Item=item_lzy_20260417hd_fsq,1 ; Condition=660	8	haiwai_FASHION_SUIT_G001	1	15265	1	5	141		2	1		7100037-014-1797468614-2652	17			1	1																3401	1	100	100	1	FashionCoat				
+shop_hd_wyhd_001	1007	醉梦（套装）	Item=item_lzy_20260417hd_fsq,1 ; Condition=659	8	haiwai_FASHION_SUIT_B005	1	15266	1	5	141		2	1		7100037-014-1797468614-2653	17			1	1																3255	1	100	100		FashionCoat				
+shop_hd_wyhd_001	1008	归魂（套装）	Item=item_lzy_20260417hd_fsq,1 ; Condition=659	8	haiwai_FASHION_SUIT_B004	1	15266	1	5	141		2	1		7100037-014-1797468614-2654	17			1	1																3254	1	100	100		FashionCoat				
+shop_hd_wyhd_001	1009	归尘（套装）	Item=item_lzy_20260417hd_fsq,1 ; Condition=659	8	haiwai_FASHION_SUIT_B003	1	15266	1	5	141		2	1		7100037-014-1797468614-2655	17			1	1																3253	1	100	100		FashionCoat				
+shop_hd_wyhd_001	1010	降龙（套装）	Item=item_lzy_20260417hd_fsq,1 ; Condition=659	8	haiwai_FASHION_SUIT_B002	1	15266	1	5	141		2	1		7100037-014-1797468614-2656	17			1	1																3252	1	100	100		FashionCoat				
+shop_hd_wyhd_001	1011	天涯（套装）	Item=item_lzy_20260417hd_fsq,1 ; Condition=659	8	haiwai_FASHION_SUIT_B001	1	15266	1	5	141		2	1		7100037-014-1797468614-2657	17			1	1																3251	1	100	100		FashionCoat				
+shop_hd_wyhd_001	1019	将军行1，2，3层	Item=item_cwl_swl_001,1	8	box_drop_jjx_swl_001	1	14948		4	2102	6	1	1		7100037-014-1797468614-2658	2					103					2027.4.1.0.0																			
+shop_hd_wyhd_001	1020	岳家枪法1，2层	Item=item_cwl_swl_001,1	8	box_drop_yjqf_swl_001	1	14948		4	2102	6	1	1		7100037-014-1797468614-2659	2					103					2027.4.1.0.0																			
+shop_hd_wyhd_001	1021	傲雪凌霜掌1，2，3层	Item=item_cwl_swl_001,1	8	box_drop_axlsz_swl_001	1	14948		4	2102	6	1	1		7100037-014-1797468614-2660	2					103					2027.4.1.0.0																			
+shop_hd_wyhd_001	1022	流沙1，2，3层	Item=item_cwl_swl_001,1	8	box_drop_ls_swl_001	1	14948		4	2102	6	1	1		7100037-014-1797468614-2661	2					103					2027.4.1.0.0																			
+shop_hd_wyhd_001	1023	金刚魔吟杵1，2，3层	Item=item_cwl_swl_001,1	8	box_drop_jgmyc_swl_001	1	14948		4	2102	6	1	1		7100037-014-1797468614-2662	2					103					2027.4.1.0.0																			
+shop_hd_wyhd_001	1024	乱势八谋1，2，3层	Item=item_cwl_swl_001,1	8	box_drop_lsbm_swl_001	1	14948		4	2102	6	1	1		7100037-014-1797468614-2663	2					103					2027.4.1.0.0																			
+shop_hd_wyhd_001	1025	广武征霸刀1，2，3层	Item=item_cwl_swl_001,1	8	box_drop_gwzbd_swl_001	1	14948		4	2102	6	1	1		7100037-014-1797468614-2664	2					103					2027.4.1.0.0																			
+shop_hd_wyhd_001	1026	游龙剑法1，2层	Item=item_cwl_swl_001,1	8	box_drop_yljf_swl_001	1	14948		4	2102	6	1	1		7100037-014-1797468614-2665	2					103					2027.4.1.0.0																			
+shop_hd_wyhd_001	1028	旭日剑法1，2，3层	Item=item_cwl_swl_001,1	8	box_drop_xrjf_swl_001	1	14948		4	2102	6	1	1		7100037-014-1797468614-2666	2					103					2027.4.1.0.0																			
+shop_hd_wyhd_001	1029	醉八仙1，2，3层	Item=item_cwl_swl_001,1	8	box_drop_zbx_swl_001	1	14948		4	2102	6	1	1		7100037-014-1797468614-2667	2					103					2027.4.1.0.0																			
+shop_hd_wyhd_001	1030	留云借月笈1，2，3层	Item=item_cwl_swl_001,1	8	box_drop_lyjyj_swl_001	1	14948		4	2102	6	1	1		7100037-014-1797468614-2668	2					103					2027.4.1.0.0																			
+shop_hd_wyhd_001	1031	赤煞独武棍1，2，3层	Item=item_cwl_swl_001,1	8	box_drop_csdwg_swl_001	1	14948		4	2102	6	1	1		7100037-014-1797468614-2669	2					103					2027.4.1.0.0																			
+shop_hd_wyhd_001	1033	缠魂擒拿手1，2，3层	Item=item_cwl_swl_001,1	8	box_drop_chqns_swl_001	1	14948		4	2102	6	1	1		7100037-014-1797468614-2670	2					103					2027.4.1.0.0																			
+shop_hd_wyhd_001	1501	魔髓丹多用途	Item=box_shp_20230803_001,1	8	item_shp_20230803_001	1	13439	1	4	2082	6	1	100		7100037-014-1797468614-2671	2					101	1								100			2	30000											
+shop_hd_wyhd_001	1502	魔髓丹多用途	Item=box_shp_20230803_002,1	8	item_shp_20230803_001	1	13440	1	4	2082	6	1	100		7100037-014-1797468614-2672	2					101	1								100			2	30000											
+shop_hd_wyhd_001	1503	魔髓丹多用途	Item=box_shp_20230803_003,1	8	item_shp_20230803_001	1	13441	1	4	2082	6	1	100		7100037-014-1797468614-2673	2					101	1								100			2	30000											
+shop_hd_wyhd_001	1504	魔髓丹多用途	Item=box_shp_20230803_004,1	8	item_shp_20230803_001	1	13442	1	4	2082	6	1	100		7100037-014-1797468614-2674	2					101	1								100			2	30000											
+shop_hd_wyhd_001	1505	魔髓丹多用途	Item=box_shp_20230803_005,1	8	item_shp_20230803_001	1	13443	1	4	2082	6	1	100		7100037-014-1797468614-2675	2					101	1								100			2	30000											
+shop_hd_wyhd_001	1506	魔髓丹多用途	Item=box_shp_20230803_006,1	8	item_shp_20230803_001	1	13444	1	4	2082	6	1	100		7100037-014-1797468614-2676	2					101	1								100			2	30000											
+shop_hd_wyhd_001	1507	魔髓丹多用途	Item=box_shp_20230803_007,1	8	item_shp_20230803_001	1	13445	1	4	2082	6	1	100		7100037-014-1797468614-2677	2					101	1								100			2	30000											
+shop_hd_wyhd_001	1508	魔髓丹多用途	Item=box_shp_20230803_008,1	8	item_shp_20230803_001	1	13446	1	4	2082	6	1	100		7100037-014-1797468614-2678	2					101	1								100			2	30000											
+shop_hd_wyhd_001	1509	魔髓丹多用途	Item=box_shp_20230803_009,1	8	item_shp_20230803_001	1	13447	1	4	2082	6	1	100		7100037-014-1797468614-2679	2					101	1								100			2	30000											
+shop_hd_wyhd_001	1510	魔髓丹多用途	Item=box_shp_20230803_010,1	8	item_shp_20230803_001	1	13448	1	4	2082	6	1	100		7100037-014-1797468614-2680	2					101	1								100			2	30000											
+shop_hd_wyhd_001	1511	魔髓丹多用途	Item=box_shp_20230803_011,1	8	item_shp_20230803_001	1	13449	1	4	2082	6	1	100		7100037-014-1797468614-2681	2					101	1								100			2	30000											
+shop_hd_wyhd_001	1512	魔髓丹多用途	Item=box_shp_20230803_012,1	8	item_shp_20230803_001	1	13450	1	4	2082	6	1	100		7100037-014-1797468614-2682	2					101	1								100			2	30000											
+shop_hd_wyhd_001	1513	至宝复刻	Prop=CapitalType2,100000 ; Condition2=204189	8	box_shp_2025521_001	1	13438	1	4	1150	6	1	100		7100037-014-1797468614-2683	2					1	1																							
+shop_hd_wyhd_001	2001	青竹枝	Item=item_20241001_yzc_001,1	8	card_item_10123	1	14448	1	4	88	6	1	1		7100037-014-1797468614-2684	7				1	118									100					123										
+shop_hd_wyhd_001	2002	虎头礼花	Item=item_20241001_yzc_001,1	8	box_card_025_bangding	1	14448	1	4	2102	6	1	1		7100037-014-1797468614-2685	7					103																								
+shop_hd_wyhd_001	2003	熊猫衣礼花	Item=item_20241001_yzc_001,1	8	box_card_085_bangding	1	14448	1	4	2102	6	1	1		7100037-014-1797468614-2686	7					103																								
+shop_hd_wyhd_001	2004	萌兔衣礼花	Item=item_20241001_yzc_001,1	8	box_card_237_bangding	1	14448	1	4	2102	6	1	1		7100037-014-1797468614-2687	7					103																								
+shop_hd_wyhd_001	2007	鳞翅刀鞘	Item=item_20241001_yzc_002,1	8	card_item_10848	1	14449	1	5	88	6	1	1		7100037-014-1797468614-2688	7			1	1	118									200					848										
+shop_hd_wyhd_001	2008	齐光剑	Item=item_20241001_yzc_002,1	8	card_item_10950	1	14449	1	5	88	6	1	1		7100037-014-1797468614-2689	7			1	1	118									200					950										
+shop_hd_wyhd_001	2009	辟命	Item=item_20241001_yzc_002,1	8	card_item_10964	1	14449	1	5	88	6	1	1		7100037-014-1797468614-2690	7			1	1	118									200					964										
+shop_hd_wyhd_001	2010	空溅	Item=item_20241001_yzc_002,1	8	card_item_10948	1	14449	1	5	88	6	1	1		7100037-014-1797468614-2691	7			1	1	118									200					948										
+shop_hd_wyhd_001	2011	双斧	Item=item_20241001_yzc_002,1	8	card_item_10689	1	14449	1	5	88	6	1	1		7100037-014-1797468614-2692	7			1	1	118									200					689										
+shop_hd_wyhd_001	2012	楚山裂	Item=item_20241001_yzc_002,1	8	card_item_11513	1	14449	1	5	88	6	1	1		7100037-014-1797468614-2693	7			1	1	118									200					1513										
+shop_hd_wyhd_001	2013	百胜刀升级版	Item=item_20241001_yzc_003,1	8	card_item_10880	1	14450	1	5	88	6	1	1		7100037-014-1797468614-2694	7			1	1	118									200					880										
+shop_hd_wyhd_001	2014	天阙刀	Item=item_20241001_yzc_003,1	8	card_item_10963	1	14450	1	5	88	6	1	1		7100037-014-1797468614-2695	7			1	1	118									200					963										
+shop_hd_wyhd_001	2015	飙星	Item=item_20241001_yzc_003,1	8	card_item_10895	1	14450	1	5	88	6	1	1		7100037-014-1797468614-2696	7			1	1	118									200					895										
+shop_hd_wyhd_001	2016	梧凰	Item=item_20241001_yzc_003,1	8	card_item_10997	1	14450	1	5	88	6	1	1		7100037-014-1797468614-2697	7			1	1	118									200					997										
+shop_hd_wyhd_001	2017	皓风	Item=item_20241001_yzc_003,1	8	card_item_10676	1	14450	1	5	88	6	1	1		7100037-014-1797468614-2698	7			1	1	118									200					676										
+shop_hd_wyhd_001	2018	蓝色单剑	Item=item_20241001_yzc_003,1	8	card_item_10883	1	14450	1	5	88	6	1	1		7100037-014-1797468614-2699	7			1	1	118									200					883										
+shop_hd_wyhd_001	2019	碧骨弓	Item=item_20241001_yzc_003,1	8	card_item_11553	1	14450	1	5	88	6	1	1		7100037-014-1797468614-2700	7			1	1	118									200					1553										
+shop_hd_wyhd_001	2020	龙阙	Item=item_20241001_yzc_003,1	8	card_item_10672	1	14450	1	5	88	6	1	1		7100037-014-1797468614-2701	7			1	1	118									200					672										
+shop_hd_wyhd_001	2031	雪鹿2	Item=ride_deer_0101,1	8	ride_deer_0102	1	12466	1	6	200	6	1	1		7100037-014-1797468614-2702	41				1													2	20000		9564	1								
+shop_hd_wyhd_001	2032	单剑	Prop=CapitalType2,5000000 ; Condition=201788	8	book_fwz_CS_xd_xsd2020	1	15208	1	6	33	6	1	1		7100037-014-1797468614-2703	2					118																								
+shop_hd_wyhd_001	2033	单剑	Prop=CapitalType2,5000000 ; Condition=201791	8	book_fwz_CS_mj_sjjc2019	1	15209	1	6	33	6	1	1		7100037-014-1797468614-2704	2					118																								
+shop_jhngcj_luck_001	1	冰心诀残卷	Item=item_hgym_xyd_003,150 ; Condition2=113133	8	ng_cjbook_jh_209	1	12870		6	20	6	1	100	1	7100037-016-1797468618-2736	1	1	1	1	1	101																								
+shop_jhngcj_luck_001	2	血刀经残卷	Item=item_hgym_xyd_003,150 ; Condition2=113133	8	ng_cjbook_jh_307	1	12871		6	20	6	1	100	1	7100037-016-1797468618-2737	1	1	1	1	1	101																								
+shop_jhngcj_luck_001	3	五行心法残卷	Item=item_hgym_xyd_003,150 ; Condition2=113133	8	ng_cjbook_jh_203	1	12872		6	20	6	1	100	1	7100037-016-1797468618-2738	1	1	1	1	1	101																								
+shop_jhngcj_luck_001	4	混元功残卷	Item=item_hgym_xyd_003,200 ; Condition2=113133	8	ng_cjbook_jh_108	1	12873		6	20	6	1	100	1	7100037-016-1797468618-2739	1	1	1	1	1	101																								
+shop_jhngcj_luck_001	5	无妄神功残卷	Item=item_hgym_xyd_003,250 ; Condition2=113133	8	ng_cjbook_jh_201	1	12874		6	20	6	1	100	1	7100037-016-1797468618-2740	1	1	1	1	1	101																								
+shop_jhngcj_luck_001	6	逆天邪功残卷	Item=item_hgym_xyd_003,250 ; Condition2=113133	8	ng_cjbook_jh_208	1	12875		6	20	6	1	100	1	7100037-016-1797468618-2741	1	1	1	1	1	101																								
+shop_jhngcj_luck_001	7	蛤蟆功残卷	Item=item_hgym_xyd_003,200 ; Condition2=113133	8	ng_cjbook_jh_205	1	12876		6	20	6	1	100	1	7100037-016-1797468618-2742	1	1	1	1	1	101																								
+shop_jhngcj_luck_001	8	紫霞功残卷	Item=item_hgym_xyd_003,200 ; Condition2=113133	8	ng_cjbook_jh_204	1	12877		6	20	6	1	100	1	7100037-016-1797468618-2743	1	1	1	1	1	101																								
+shop_jhngcj_luck_001	9	若水神典残卷	Item=item_hgym_xyd_003,250 ; Condition2=113133	8	ng_cjbook_jh_216	1	12912		6	20	6	1	100	1	7100037-016-1797468618-2744	1	1	1	1	1	101																								
+shop_jhngcj_luck_001	13	幸运包（【冰心诀】残卷）	Item=item_gupucanjuan_guanjian_001,1 ; Condition2=113133	8	box_tongyong_lucky_003	1	12878	1	4	2102	6	1	1		7100037-016-1797468618-2745	2					103	1																							
+shop_jhngcj_luck_001	14	幸运包（【血海刀罡】残卷）	Item=item_gupucanjuan_guanjian_001,1 ; Condition2=113133	8	box_tongyong_lucky_004	1	12878	1	4	2102	6	1	1		7100037-016-1797468618-2746	2					103	1																							
+shop_jhngcj_luck_001	15	幸运包（【五行心法】残卷）	Item=item_gupucanjuan_guanjian_001,1 ; Condition2=113133	8	box_tongyong_lucky_005	1	12878	1	4	2102	6	1	1		7100037-016-1797468618-2747	2					103	1																							
+shop_jhngcj_luck_001	16	幸运包（【混元功】残卷）	Item=item_gupucanjuan_guanjian_001,1 ; Condition2=113133	8	box_tongyong_lucky_006	1	12878	1	4	2102	6	1	1		7100037-016-1797468618-2748	2					103	1																							
+shop_jhngcj_luck_001	17	幸运包（【无妄神功】残卷）	Item=item_gupucanjuan_guanjian_001,1 ; Condition2=113133	8	box_tongyong_lucky_007	1	12878	1	4	2102	6	1	1		7100037-016-1797468618-2749	2					103	1																							
+shop_jhngcj_luck_001	18	幸运包（【逆天邪功】残卷）	Item=item_gupucanjuan_guanjian_001,1 ; Condition2=113133	8	box_tongyong_lucky_008	1	12878	1	4	2102	6	1	1		7100037-016-1797468618-2750	2					103	1																							
+shop_jhngcj_luck_001	19	幸运包（【毒哈功】残卷）	Item=item_gupucanjuan_guanjian_001,1 ; Condition2=113133	8	box_tongyong_lucky_009	1	12878	1	4	2102	6	1	1		7100037-016-1797468618-2751	2					103	1																							
+shop_jhngcj_luck_001	20	幸运包（【紫瑞心经】残卷）	Item=item_gupucanjuan_guanjian_001,1 ; Condition2=113133	8	box_tongyong_lucky_010	1	12878	1	4	2102	6	1	1		7100037-016-1797468618-2752	2					103	1																							
+shop_jhngcj_luck_001	21	幸运包（【若水神典】残卷）	Item=item_gupucanjuan_guanjian_001,1 ; Condition2=113133	8	box_tongyong_lucky_012	1	12878	1	4	2102	6	1	1		7100037-016-1797468618-2753	2					103	1																							
+shop_jhngcj_luck_001	25	幸运包上等胭脂（焚天令）	Item=item_gupushengji_guanjian_001,1 ; Condition2=113133	8	box_tongyong_lucky_013	1	13190	1	4	2102	6	1	1		7100037-016-1797468618-2754	2					103	1																							
+shop_jhngcj_luck_001	26	幸运包高丽参（血海魔刀）	Item=item_gupushengji_guanjian_001,1 ; Condition2=113133	8	box_tongyong_lucky_014	1	13190	1	4	2102	6	1	1		7100037-016-1797468618-2755	2					103	1																							
+shop_jhngcj_luck_001	27	幸运包女儿红（捻花功）	Item=item_gupushengji_guanjian_001,1 ; Condition2=113133	8	box_tongyong_lucky_015	1	13190	1	4	2102	6	1	1		7100037-016-1797468618-2756	2					103	1																							
+shop_jhngcj_luck_001	28	幸运包叫花鸡（打狗八绝）	Item=item_gupushengji_guanjian_001,1 ; Condition2=113133	8	box_tongyong_lucky_016	1	13190	1	4	2102	6	1	1		7100037-016-1797468618-2757	2					103	1																							
+shop_jhngcj_luck_001	29	幸运包噬魔散（太极拳）	Item=item_gupushengji_guanjian_001,1 ; Condition2=113133	8	box_tongyong_lucky_017	1	13190	1	4	2102	6	1	1		7100037-016-1797468618-2758	2					103	1																							
+shop_jhngcj_luck_001	30	幸运包（大力金刚指）	Item=item_gupushengji_guanjian_001,1 ; Condition2=113133	8	box_tongyong_lucky_018	1	13190	1	4	2102	6	1	1		7100037-016-1797468618-2759	2					103	1																							
+shop_jhngcj_luck_001	501	西洋击剑第1层	Item=ticket_jhwx_001,1 ; Condition2=103294	8	box_gujxyjj_1	1	13164	1	4	2102	6	1	1		7100037-016-1797468618-2760	2					103	1																							
+shop_jhngcj_luck_001	502	西洋击剑第2层	Item=ticket_jhwx_001,1 ; Condition2=103294	8	box_gujxyjj_2	1	13165	1	4	2102	6	1	1		7100037-016-1797468618-2761	2					103	1																							
+shop_jhngcj_luck_001	503	西洋击剑第3层	Item=ticket_jhwx_001,1 ; Condition2=103294	8	box_gujxyjj_3	1	13166	1	4	2102	6	1	1		7100037-016-1797468618-2762	2					103	1																							
+shop_jhngcj_luck_001	504	西洋击剑第4层	Item=ticket_jhwx_001,2 ; Condition2=113133	8	box_gujxyjj_4	1	13167	1	4	2102	6	1	1		7100037-016-1797468618-2763	2					103	1																							
+shop_jhngcj_luck_001	505	西洋击剑第5层	Item=ticket_jhwx_001,2 ; Condition2=113133	8	box_gujxyjj_5	1	13168	1	4	2102	6	1	1		7100037-016-1797468618-2764	2					103	1																							
+shop_jhngcj_luck_001	506	西洋击剑第6层	Item=ticket_jhwx_001,2 ; Condition2=113133	8	box_gujxyjj_6	1	13169	1	4	2102	6	1	1		7100037-016-1797468618-2765	2					103	1																							
+shop_jhngcj_luck_001	507	西洋击剑第7层	Item=ticket_jhwx_001,4 ; Condition2=113135	8	box_gujxyjj_7	1	13170	1	4	2102	6	1	1		7100037-016-1797468618-2766	2					103	1																							
+shop_jhngcj_luck_001	508	西洋击剑第8层	Item=ticket_jhwx_001,4 ; Condition2=113135	8	box_gujxyjj_8	1	13171	1	4	2102	6	1	1		7100037-016-1797468618-2767	2					103	1																							
+shop_jhngcj_luck_001	509	西洋击剑第9层	Item=ticket_jhwx_001,6 ; Condition2=113136	8	box_gujxyjj_9	1	13172	1	4	2102	6	1	1		7100037-016-1797468618-2768	2					103	1																							
+shop_jhngcj_luck_001	510	西洋击剑第10层	Item=ticket_jhwx_001,6 ; Condition2=113136	8	box_gujxyjj_10	1	13173	1	4	2102	6	1	1		7100037-016-1797468618-2769	2					103	1																							
+shop_jhngcj_luck_001	511	西洋击剑第11层	Item=ticket_jhwx_001,8 ; Condition2=113137	8	box_gujxyjj_11	1	13174	1	4	2102	6	1	1		7100037-016-1797468618-2770	2					103	1																							
+shop_jhngcj_luck_001	512	西洋击剑第12层	Item=ticket_jhwx_001,8 ; Condition2=113137	8	box_gujxyjj_12	1	13175	1	4	2102	6	1	1		7100037-016-1797468618-2771	2					103	1																							
+shop_jhngcj_luck_001	523	太玄镶华剑谱第11层	Item=ticket_jhwx_001,8 ; Condition2=113137	8	box_gujtxxhjp_11	1	13174	1	4	2102	6	1	1		7100037-016-1797468618-2772	2					103	1																							
+shop_jhngcj_luck_001	524	太玄镶华剑谱第12层	Item=ticket_jhwx_001,8 ; Condition2=113137	8	box_gujtxxhjp_12	1	13175	1	4	2102	6	1	1		7100037-016-1797468618-2773	2					103	1																							
+shop_jhngcj_luck_001	525	姑洗刺诀第1层	Item=ticket_jhwx_001,1 ; Condition2=103294	8	box_gujgxcj_1	1	13164	1	4	2102	6	1	1		7100037-016-1797468618-2774	2					103	1																							
+shop_jhngcj_luck_001	526	姑洗刺诀第2层	Item=ticket_jhwx_001,1 ; Condition2=103294	8	box_gujgxcj_2	1	13165	1	4	2102	6	1	1		7100037-016-1797468618-2775	2					103	1																							
+shop_jhngcj_luck_001	527	姑洗刺诀第3层	Item=ticket_jhwx_001,1 ; Condition2=103294	8	box_gujgxcj_3	1	13166	1	4	2102	6	1	1		7100037-016-1797468618-2776	2					103	1																							
+shop_jhngcj_luck_001	528	姑洗刺诀第4层	Item=ticket_jhwx_001,2 ; Condition2=113133	8	box_gujgxcj_4	1	13167	1	4	2102	6	1	1		7100037-016-1797468618-2777	2					103	1																							
+shop_jhngcj_luck_001	529	姑洗刺诀第5层	Item=ticket_jhwx_001,2 ; Condition2=113133	8	box_gujgxcj_5	1	13168	1	4	2102	6	1	1		7100037-016-1797468618-2778	2					103	1																							
+shop_jhngcj_luck_001	530	姑洗刺诀第6层	Item=ticket_jhwx_001,2 ; Condition2=113133	8	box_gujgxcj_6	1	13169	1	4	2102	6	1	1		7100037-016-1797468618-2779	2					103	1																							
+shop_jhngcj_luck_001	531	姑洗刺诀第7层	Item=ticket_jhwx_001,4 ; Condition2=113135	8	box_gujgxcj_7	1	13170	1	4	2102	6	1	1		7100037-016-1797468618-2780	2					103	1																							
+shop_jhngcj_luck_001	532	姑洗刺诀第8层	Item=ticket_jhwx_001,4 ; Condition2=113135	8	box_gujgxcj_8	1	13171	1	4	2102	6	1	1		7100037-016-1797468618-2781	2					103	1																							
+shop_jhngcj_luck_001	533	姑洗刺诀第9层	Item=ticket_jhwx_001,6 ; Condition2=113136	8	box_gujgxcj_9	1	13172	1	4	2102	6	1	1		7100037-016-1797468618-2782	2					103	1																							
+shop_jhngcj_luck_001	534	姑洗刺诀第10层	Item=ticket_jhwx_001,6 ; Condition2=113136	8	box_gujgxcj_10	1	13173	1	4	2102	6	1	1		7100037-016-1797468618-2783	2					103	1																							
+shop_jhngcj_luck_001	535	姑洗刺诀第11层	Item=ticket_jhwx_001,8 ; Condition2=113137	8	box_gujgxcj_11	1	13174	1	4	2102	6	1	1		7100037-016-1797468618-2784	2					103	1																							
+shop_jhngcj_luck_001	536	姑洗刺诀第12层	Item=ticket_jhwx_001,8 ; Condition2=113137	8	box_gujgxcj_12	1	13175	1	4	2102	6	1	1		7100037-016-1797468618-2785	2					103	1																							
+shop_jhngcj_luck_001	1001	圆月弯刀第1层	Item=ticket_jhwx_001,1 ; Condition2=103294	8	box_gujyywd_1	1	13164	1	4	2102	6	1	1		7100037-016-1797468618-2786	2					103	1																							
+shop_jhngcj_luck_001	1002	圆月弯刀第2层	Item=ticket_jhwx_001,1 ; Condition2=103294	8	box_gujyywd_2	1	13165	1	4	2102	6	1	1		7100037-016-1797468618-2787	2					103	1																							
+shop_jhngcj_luck_001	1003	圆月弯刀第3层	Item=ticket_jhwx_001,1 ; Condition2=103294	8	box_gujyywd_3	1	13166	1	4	2102	6	1	1		7100037-016-1797468618-2788	2					103	1																							
+shop_jhngcj_luck_001	1004	圆月弯刀第4层	Item=ticket_jhwx_001,2 ; Condition2=113133	8	box_gujyywd_4	1	13167	1	4	2102	6	1	1		7100037-016-1797468618-2789	2					103	1																							
+shop_jhngcj_luck_001	1005	圆月弯刀第5层	Item=ticket_jhwx_001,2 ; Condition2=113133	8	box_gujyywd_5	1	13168	1	4	2102	6	1	1		7100037-016-1797468618-2790	2					103	1																							
+shop_jhngcj_luck_001	1006	圆月弯刀第6层	Item=ticket_jhwx_001,2 ; Condition2=113133	8	box_gujyywd_6	1	13169	1	4	2102	6	1	1		7100037-016-1797468618-2791	2					103	1																							
+shop_jhngcj_luck_001	1007	圆月弯刀第7层	Item=ticket_jhwx_001,4 ; Condition2=113135	8	box_gujyywd_7	1	13170	1	4	2102	6	1	1		7100037-016-1797468618-2792	2					103	1																							
+shop_jhngcj_luck_001	1008	圆月弯刀第8层	Item=ticket_jhwx_001,4 ; Condition2=113135	8	box_gujyywd_8	1	13171	1	4	2102	6	1	1		7100037-016-1797468618-2793	2					103	1																							
+shop_jhngcj_luck_001	1009	圆月弯刀第9层	Item=ticket_jhwx_001,6 ; Condition2=113136	8	box_gujyywd_9	1	13172	1	4	2102	6	1	1		7100037-016-1797468618-2794	2					103	1																							
+shop_jhngcj_luck_001	1010	圆月弯刀第10层	Item=ticket_jhwx_001,6 ; Condition2=113136	8	box_gujyywd_10	1	13173	1	4	2102	6	1	1		7100037-016-1797468618-2795	2					103	1																							
+shop_jhngcj_luck_001	1011	圆月弯刀第11层	Item=ticket_jhwx_001,8 ; Condition2=113137	8	box_gujyywd_11	1	13174	1	4	2102	6	1	1		7100037-016-1797468618-2796	2					103	1																							
+shop_jhngcj_luck_001	1012	圆月弯刀第12层	Item=ticket_jhwx_001,8 ; Condition2=113137	8	box_gujyywd_12	1	13175	1	4	2102	6	1	1		7100037-016-1797468618-2797	2					103	1																							
+shop_jhngcj_luck_001	1013	天魔刺诀第1层	Item=ticket_jhwx_001,1 ; Condition2=103294	8	box_gujtmcj_1	1	13164	1	4	2102	6	1	1		7100037-016-1797468618-2798	2					103	1																							
+shop_jhngcj_luck_001	1014	天魔刺诀第2层	Item=ticket_jhwx_001,1 ; Condition2=103294	8	box_gujtmcj_2	1	13165	1	4	2102	6	1	1		7100037-016-1797468618-2799	2					103	1																							
+shop_jhngcj_luck_001	1015	天魔刺诀第3层	Item=ticket_jhwx_001,1 ; Condition2=103294	8	box_gujtmcj_3	1	13166	1	4	2102	6	1	1		7100037-016-1797468618-2800	2					103	1																							
+shop_jhngcj_luck_001	1016	天魔刺诀第4层	Item=ticket_jhwx_001,2 ; Condition2=113133	8	box_gujtmcj_4	1	13167	1	4	2102	6	1	1		7100037-016-1797468618-2801	2					103	1																							
+shop_jhngcj_luck_001	1017	天魔刺诀第5层	Item=ticket_jhwx_001,2 ; Condition2=113133	8	box_gujtmcj_5	1	13168	1	4	2102	6	1	1		7100037-016-1797468618-2802	2					103	1																							
+shop_jhngcj_luck_001	1018	天魔刺诀第6层	Item=ticket_jhwx_001,2 ; Condition2=113133	8	box_gujtmcj_6	1	13169	1	4	2102	6	1	1		7100037-016-1797468618-2803	2					103	1																							
+shop_jhngcj_luck_001	1019	天魔刺诀第7层	Item=ticket_jhwx_001,4 ; Condition2=113135	8	box_gujtmcj_7	1	13170	1	4	2102	6	1	1		7100037-016-1797468618-2804	2					103	1																							
+shop_jhngcj_luck_001	1020	天魔刺诀第8层	Item=ticket_jhwx_001,4 ; Condition2=113135	8	box_gujtmcj_8	1	13171	1	4	2102	6	1	1		7100037-016-1797468618-2805	2					103	1																							
+shop_jhngcj_luck_001	1021	天魔刺诀第9层	Item=ticket_jhwx_001,6 ; Condition2=113136	8	box_gujtmcj_9	1	13172	1	4	2102	6	1	1		7100037-016-1797468618-2806	2					103	1																							
+shop_jhngcj_luck_001	1022	天魔刺诀第10层	Item=ticket_jhwx_001,6 ; Condition2=113136	8	box_gujtmcj_10	1	13173	1	4	2102	6	1	1		7100037-016-1797468618-2807	2					103	1																							
+shop_jhngcj_luck_001	1023	天魔刺诀第11层	Item=ticket_jhwx_001,8 ; Condition2=113137	8	box_gujtmcj_11	1	13174	1	4	2102	6	1	1		7100037-016-1797468618-2808	2					103	1																							
+shop_jhngcj_luck_001	1024	天魔刺诀第12层	Item=ticket_jhwx_001,8 ; Condition2=113137	8	box_gujtmcj_12	1	13175	1	4	2102	6	1	1		7100037-016-1797468618-2809	2					103	1																							
+shop_jhngcj_luck_001	1025	一阳碑帖棒法第1层	Item=ticket_jhwx_001,1 ; Condition2=103294	8	box_gujyybtbf_1	1	13164	1	4	2102	6	1	1		7100037-016-1797468618-2810	2					103	1																							
+shop_jhngcj_luck_001	1026	一阳碑帖棒法第2层	Item=ticket_jhwx_001,1 ; Condition2=103294	8	box_gujyybtbf_2	1	13165	1	4	2102	6	1	1		7100037-016-1797468618-2811	2					103	1																							
+shop_jhngcj_luck_001	1027	一阳碑帖棒法第3层	Item=ticket_jhwx_001,1 ; Condition2=103294	8	box_gujyybtbf_3	1	13166	1	4	2102	6	1	1		7100037-016-1797468618-2812	2					103	1																							
+shop_jhngcj_luck_001	1028	一阳碑帖棒法第4层	Item=ticket_jhwx_001,2 ; Condition2=113133	8	box_gujyybtbf_4	1	13167	1	4	2102	6	1	1		7100037-016-1797468618-2813	2					103	1																							
+shop_jhngcj_luck_001	1029	一阳碑帖棒法第5层	Item=ticket_jhwx_001,2 ; Condition2=113133	8	box_gujyybtbf_5	1	13168	1	4	2102	6	1	1		7100037-016-1797468618-2814	2					103	1																							
+shop_jhngcj_luck_001	1030	一阳碑帖棒法第6层	Item=ticket_jhwx_001,2 ; Condition2=113133	8	box_gujyybtbf_6	1	13169	1	4	2102	6	1	1		7100037-016-1797468618-2815	2					103	1																							
+shop_jhngcj_luck_001	1031	一阳碑帖棒法第7层	Item=ticket_jhwx_001,4 ; Condition2=113135	8	box_gujyybtbf_7	1	13170	1	4	2102	6	1	1		7100037-016-1797468618-2816	2					103	1																							
+shop_jhngcj_luck_001	1032	一阳碑帖棒法第8层	Item=ticket_jhwx_001,4 ; Condition2=113135	8	box_gujyybtbf_8	1	13171	1	4	2102	6	1	1		7100037-016-1797468618-2817	2					103	1																							
+shop_jhngcj_luck_001	1033	一阳碑帖棒法第9层	Item=ticket_jhwx_001,6 ; Condition2=113136	8	box_gujyybtbf_9	1	13172	1	4	2102	6	1	1		7100037-016-1797468618-2818	2					103	1																							
+shop_jhngcj_luck_001	1034	一阳碑帖棒法第10层	Item=ticket_jhwx_001,6 ; Condition2=113136	8	box_gujyybtbf_10	1	13173	1	4	2102	6	1	1		7100037-016-1797468618-2819	2					103	1																							
+shop_jhngcj_luck_001	1035	一阳碑帖棒法第11层	Item=ticket_jhwx_001,8 ; Condition2=113137	8	box_gujyybtbf_11	1	13174	1	4	2102	6	1	1		7100037-016-1797468618-2820	2					103	1																							
+shop_jhngcj_luck_001	1036	一阳碑帖棒法第12层	Item=ticket_jhwx_001,8 ; Condition2=113137	8	box_gujyybtbf_12	1	13175	1	4	2102	6	1	1		7100037-016-1797468618-2821	2					103	1																							
+shop_jhngcj_luck_001	1501	天然理心流第1页一套	Item=ticket_jhjx_001,1 ; Condition2=19672	8	box_drop_trlxl_001	1	13176	1	4	2102	6	1	1		7100037-016-1797468618-2822	2					103																								
+shop_jhngcj_luck_001	1502	天然理心流第2页一套	Item=ticket_jhjx_001,1 ; Condition2=19672	8	box_drop_trlxl_002	1	13177	1	4	2102	6	1	1		7100037-016-1797468618-2823	2					103																								
+shop_jhngcj_luck_001	1503	天然理心流第3页一套	Item=ticket_jhjx_001,1 ; Condition2=19672	8	box_drop_trlxl_003	1	13178	1	4	2102	6	1	1		7100037-016-1797468618-2824	2					103																								
+shop_jhngcj_luck_001	1504	天然理心流第4页一套	Item=ticket_jhjx_001,2 ; Condition2=19672	8	box_drop_trlxl_004	1	13179	1	4	2102	6	1	1		7100037-016-1797468618-2825	2					103																								
+shop_jhngcj_luck_001	1505	天然理心流第5页一套	Item=ticket_jhjx_001,2 ; Condition2=19672	8	box_drop_trlxl_005	1	13180	1	4	2102	6	1	1		7100037-016-1797468618-2826	2					103																								
+shop_jhngcj_luck_001	1506	天然理心流第6页一套	Item=ticket_jhjx_001,2 ; Condition2=19672	8	box_drop_trlxl_006	1	13181	1	4	2102	6	1	1		7100037-016-1797468618-2827	2					103																								
+shop_jhngcj_luck_001	1507	天然理心流第7页一套	Item=ticket_jhjx_001,4 ; Condition2=113135	8	box_drop_trlxl_007	1	13182	1	4	2102	6	1	1		7100037-016-1797468618-2828	2					103																								
+shop_jhngcj_luck_001	1508	天然理心流第8页一套	Item=ticket_jhjx_001,4 ; Condition2=113135	8	box_drop_trlxl_008	1	13183	1	4	2102	6	1	1		7100037-016-1797468618-2829	2					103																								
+shop_jhngcj_luck_001	1509	天然理心流第9页一套	Item=ticket_jhjx_001,6 ; Condition2=113136	8	box_drop_trlxl_009	1	13184	1	4	2102	6	1	1		7100037-016-1797468618-2830	2					103																								
+shop_jhngcj_luck_001	1510	天然理心流第10页一套	Item=ticket_jhjx_001,6 ; Condition2=113136	8	box_drop_trlxl_010	1	13185	1	4	2102	6	1	1		7100037-016-1797468618-2831	2					103																								
+shop_jhngcj_luck_001	1511	天然理心流第11页一套	Item=ticket_jhjx_001,8 ; Condition2=113137	8	box_drop_trlxl_011	1	13186	1	4	2102	6	1	1		7100037-016-1797468618-2832	2					103																								
+shop_jhngcj_luck_001	1512	天然理心流第12页一套	Item=ticket_jhjx_001,8 ; Condition2=113137	8	box_drop_trlxl_012	1	13187	1	4	2102	6	1	1		7100037-016-1797468618-2833	2					103																								
+shop_jhngcj_luck_001	1513	四象剑诀第1页一套	Item=ticket_jhjx_001,1 ; Condition2=19672	8	box_drop_sxjj_001	1	13176	1	4	2102	6	1	1		7100037-016-1797468618-2834	2					103																								
+shop_jhngcj_luck_001	1514	四象剑诀第2页一套	Item=ticket_jhjx_001,1 ; Condition2=19672	8	box_drop_sxjj_002	1	13177	1	4	2102	6	1	1		7100037-016-1797468618-2835	2					103																								
+shop_jhngcj_luck_001	1515	四象剑诀第3页一套	Item=ticket_jhjx_001,1 ; Condition2=19672	8	box_drop_sxjj_003	1	13178	1	4	2102	6	1	1		7100037-016-1797468618-2836	2					103																								
+shop_jhngcj_luck_001	1516	四象剑诀第4页一套	Item=ticket_jhjx_001,2 ; Condition2=19672	8	box_drop_sxjj_004	1	13179	1	4	2102	6	1	1		7100037-016-1797468618-2837	2					103																								
+shop_jhngcj_luck_001	1517	四象剑诀第5页一套	Item=ticket_jhjx_001,2 ; Condition2=19672	8	box_drop_sxjj_005	1	13180	1	4	2102	6	1	1		7100037-016-1797468618-2838	2					103																								
+shop_jhngcj_luck_001	1518	四象剑诀第6页一套	Item=ticket_jhjx_001,2 ; Condition2=19672	8	box_drop_sxjj_006	1	13181	1	4	2102	6	1	1		7100037-016-1797468618-2839	2					103																								
+shop_jhngcj_luck_001	1519	四象剑诀第7页一套	Item=ticket_jhjx_001,4 ; Condition2=113135	8	box_drop_sxjj_007	1	13182	1	4	2102	6	1	1		7100037-016-1797468618-2840	2					103																								
+shop_jhngcj_luck_001	1520	四象剑诀第8页一套	Item=ticket_jhjx_001,4 ; Condition2=113135	8	box_drop_sxjj_008	1	13183	1	4	2102	6	1	1		7100037-016-1797468618-2841	2					103																								
+shop_jhngcj_luck_001	1521	四象剑诀第9页一套	Item=ticket_jhjx_001,6 ; Condition2=113136	8	box_drop_sxjj_009	1	13184	1	4	2102	6	1	1		7100037-016-1797468618-2842	2					103																								
+shop_jhngcj_luck_001	1522	四象剑诀第10页一套	Item=ticket_jhjx_001,6 ; Condition2=113136	8	box_drop_sxjj_010	1	13185	1	4	2102	6	1	1		7100037-016-1797468618-2843	2					103																								
+shop_jhngcj_luck_001	1523	四象剑诀第11页一套	Item=ticket_jhjx_001,8 ; Condition2=113137	8	box_drop_sxjj_011	1	13186	1	4	2102	6	1	1		7100037-016-1797468618-2844	2					103																								
+shop_jhngcj_luck_001	1524	四象剑诀第12页一套	Item=ticket_jhjx_001,8 ; Condition2=113137	8	box_drop_sxjj_012	1	13187	1	4	2102	6	1	1		7100037-016-1797468618-2845	2					103																								
+shop_jhngcj_luck_001	1525	玲珑骰第1~3页一套	Item=ticket_jhjx_001,20 ; Condition2=19672	8	box_drop_llt_001	1	13188	1	4	2102	6	1	1		7100037-016-1797468618-2846	2					103																								
+shop_jhngcj_luck_001	2001	恶行值10点	Item=item_mind_guanjian_001,1	8	item_mind_exing_001	1	13189	1	4	2695	6	1	100		7100037-016-1797468618-2847	2					1	5								100															
+shop_jhngcj_luck_001	2002	桀骜之10点	Item=item_mind_guanjian_001,1	8	item_mind_jieao_001	1	13189	1	4	2696	6	1	100		7100037-016-1797468618-2848	2					1	5								100															
+shop_jhngcj_luck_001	2003	侠义值10点	Item=item_mind_guanjian_001,1	8	item_mind_xiayi_001	1	13189	1	4	2694	6	1	100		7100037-016-1797468618-2849	2					1	5								100															
+shop_jhngcj_luck_001	2004	擂台旗帜	Item=item_shp_qizhi_exchange_001,1 ; Condition2=113133	8	item_shp_qizhi_20221018_001	1	13198	1	4	2299	6	1	1		7100037-016-1797468618-2850	2					101																								
+Shop_jindi_001	1	图夷单刀包	Item=item_jindi_jin_001,10	8	box_blade_jindi_50301	1	13325	1	5	2102	6	1	100		7100037-014-1797468614-2959	2					103																								
+Shop_jindi_001	2	止戈单刀包	Item=item_jindi_jin_001,20 ; Condition2=19672	8	box_blade_jindi_50401	1	13326	1	5	2102	6	1	100		7100037-014-1797468614-2960	2					103																								
+Shop_jindi_001	3	乱星单刀包	Item=item_jindi_jin_001,30 ; Condition2=101379	8	box_blade_jindi_50501	1	13327	1	5	2102	6	1	100		7100037-014-1797468614-2961	2					103																								
+Shop_jindi_001	4	风禾单刀包	Item=item_jindi_jin_001,40 ; Condition2=106646	8	box_blade_jindi_50601	1	13328	1	5	2102	6	1	100		7100037-014-1797468614-2962	2					103																								
+Shop_jindi_001	5	神会单刀包	Item=item_jindi_jin_001,50 ; Condition2=111403	8	box_blade_jindi_50701	1	13329	1	5	2102	6	1	100		7100037-014-1797468614-2963	2					103																								
+Shop_jindi_001	7	图夷双刀包	Item=item_jindi_jin_001,10	8	box_sblade_jindi_50301	1	13325	1	5	2102	6	1	100		7100037-014-1797468614-2964	2					103																								
+Shop_jindi_001	8	止戈双刀包	Item=item_jindi_jin_001,20 ; Condition2=19672	8	box_sblade_jindi_50401	1	13326	1	5	2102	6	1	100		7100037-014-1797468614-2965	2					103																								
+Shop_jindi_001	9	乱星双刀包	Item=item_jindi_jin_001,30 ; Condition2=101379	8	box_sblade_jindi_50501	1	13327	1	5	2102	6	1	100		7100037-014-1797468614-2966	2					103																								
+Shop_jindi_001	10	风禾双刀包	Item=item_jindi_jin_001,40 ; Condition2=106646	8	box_sblade_jindi_50601	1	13328	1	5	2102	6	1	100		7100037-014-1797468614-2967	2					103																								
+Shop_jindi_001	25	图夷匕首包	Item=item_jindi_jin_001,10	8	box_thorn_jindi_50301	1	13325	1	5	2102	6	1	100		7100037-014-1797468614-2979	2					103																								
+Shop_jindi_001	26	止戈匕首包	Item=item_jindi_jin_001,20 ; Condition2=19672	8	box_thorn_jindi_50401	1	13326	1	5	2102	6	1	100		7100037-014-1797468614-2980	2					103																								
+Shop_jindi_001	27	乱星匕首包	Item=item_jindi_jin_001,30 ; Condition2=101379	8	box_thorn_jindi_50501	1	13327	1	5	2102	6	1	100		7100037-014-1797468614-2981	2					103																								
+Shop_jindi_001	28	风禾匕首包	Item=item_jindi_jin_001,40 ; Condition2=106646	8	box_thorn_jindi_50601	1	13328	1	5	2102	6	1	100		7100037-014-1797468614-2982	2					103																								
+Shop_jindi_001	29	神会匕首包	Item=item_jindi_jin_001,50 ; Condition2=111403	8	box_thorn_jindi_50701	1	13329	1	5	2102	6	1	100		7100037-014-1797468614-2983	2					103																								
+Shop_jindi_001	31	图夷双刺包	Item=item_jindi_jin_001,10	8	box_sthorn_jindi_50301	1	13325	1	5	2102	6	1	100		7100037-014-1797468614-2984	2					103																								
+Shop_jindi_001	32	止戈双刺包	Item=item_jindi_jin_001,20 ; Condition2=19672	8	box_sthorn_jindi_50401	1	13326	1	5	2102	6	1	100		7100037-014-1797468614-2985	2					103																								
+Shop_jindi_001	33	乱星双刺包	Item=item_jindi_jin_001,30 ; Condition2=101379	8	box_sthorn_jindi_50501	1	13327	1	5	2102	6	1	100		7100037-014-1797468614-2986	2					103																								
+Shop_jindi_001	34	风禾双刺包	Item=item_jindi_jin_001,40 ; Condition2=106646	8	box_sthorn_jindi_50601	1	13328	1	5	2102	6	1	100		7100037-014-1797468614-2987	2					103																								
+Shop_jindi_001	35	神会双刺包	Item=item_jindi_jin_001,50 ; Condition2=111403	8	box_sthorn_jindi_50701	1	13329	1	5	2102	6	1	100		7100037-014-1797468614-2988	2					103																								
+Shop_jindi_001	514	止戈弓包	Item=item_jindi_jin_001,20 ; Condition2=19672	8	box_bow_jindi_50401	1	13326	1	5	2102	6	1	100		7100037-014-1797468614-3000	2					103																								
+Shop_jindi_001	515	乱星弓包	Item=item_jindi_jin_001,30 ; Condition2=101379	8	box_bow_jindi_50501	1	13327	1	5	2102	6	1	100		7100037-014-1797468614-3001	2					103																								
+Shop_jindi_001	516	风禾弓包	Item=item_jindi_jin_001,40 ; Condition2=106646	8	box_bow_jindi_50601	1	13328	1	5	2102	6	1	100		7100037-014-1797468614-3002	2					103																								
+Shop_jindi_001	517	神会弓包	Item=item_jindi_jin_001,50 ; Condition2=111403	8	box_bow_jindi_50701	1	13329	1	5	2102	6	1	100		7100037-014-1797468614-3003	2					103																								
+Shop_jindi_001	519	图夷琴包	Item=item_jindi_jin_001,10	8	box_zither_jindi_50301	1	13325	1	5	2102	6	1	100		7100037-014-1797468614-3004	2					103																								
+Shop_jindi_001	520	止戈琴包	Item=item_jindi_jin_001,20 ; Condition2=19672	8	box_zither_jindi_50401	1	13326	1	5	2102	6	1	100		7100037-014-1797468614-3005	2					103																								
+Shop_jindi_001	521	乱星琴包	Item=item_jindi_jin_001,30 ; Condition2=101379	8	box_zither_jindi_50501	1	13327	1	5	2102	6	1	100		7100037-014-1797468614-3006	2					103																								
+Shop_jindi_001	522	风禾琴包	Item=item_jindi_jin_001,40 ; Condition2=106646	8	box_zither_jindi_50601	1	13328	1	5	2102	6	1	100		7100037-014-1797468614-3007	2					103																								
+Shop_jindi_001	523	神会琴包	Item=item_jindi_jin_001,50 ; Condition2=111403	8	box_zither_jindi_50701	1	13329	1	5	2102	6	1	100		7100037-014-1797468614-3008	2					103																								
+Shop_jindi_001	525	图夷长斧包	Item=item_jindi_jin_001,10	8	box_axe_jindi_50301	1	13325	1	5	2102	6	1	100		7100037-014-1797468614-3009	2					103																								
+Shop_jindi_001	526	止戈长斧包	Item=item_jindi_jin_001,20 ; Condition2=19672	8	box_axe_jindi_50401	1	13326	1	5	2102	6	1	100		7100037-014-1797468614-3010	2					103																								
+Shop_jindi_001	527	乱星长斧包	Item=item_jindi_jin_001,30 ; Condition2=101379	8	box_axe_jindi_50501	1	13327	1	5	2102	6	1	100		7100037-014-1797468614-3011	2					103																								
+Shop_jindi_001	528	风禾长斧包	Item=item_jindi_jin_001,40 ; Condition2=106646	8	box_axe_jindi_50601	1	13328	1	5	2102	6	1	100		7100037-014-1797468614-3012	2					103																								
+Shop_jindi_001	529	神会长斧包	Item=item_jindi_jin_001,50 ; Condition2=111403	8	box_axe_jindi_50701	1	13329	1	5	2102	6	1	100		7100037-014-1797468614-3013	2					103																								
+Shop_jindi_001	1001	黯道单刀包	Item=item_jindi_yu_001,10	8	box_blade_jindi_60301	1	13330	1	6	2102	6	1	100		7100037-014-1797468614-3014	2					103																								
+Shop_jindi_001	1002	武罗单刀包	Item=item_jindi_yu_001,20 ; Condition2=19672	8	box_blade_jindi_60401	1	13331	1	6	2102	6	1	100		7100037-014-1797468614-3015	2					103																								
+Shop_jindi_001	1003	雪合单刀包	Item=item_jindi_yu_001,30 ; Condition2=101379	8	box_blade_jindi_60501	1	13332	1	6	2102	6	1	100		7100037-014-1797468614-3016	2					103																								
+Shop_jindi_001	1004	独谷单刀包	Item=item_jindi_yu_001,40 ; Condition2=106646	8	box_blade_jindi_60601	1	13333	1	6	2102	6	1	100		7100037-014-1797468614-3017	2					103																								
+Shop_jindi_001	1005	清绝单刀包	Item=item_jindi_yu_001,50 ; Condition2=111403	8	box_blade_jindi_60701	1	13334	1	6	2102	6	1	100		7100037-014-1797468614-3018	2					103																								
+Shop_jindi_001	1007	黯道双刀包	Item=item_jindi_yu_001,10	8	box_sblade_jindi_60301	1	13330	1	6	2102	6	1	100		7100037-014-1797468614-3019	2					103																								
+Shop_jindi_001	1008	武罗双刀包	Item=item_jindi_yu_001,20 ; Condition2=19672	8	box_sblade_jindi_60401	1	13331	1	6	2102	6	1	100		7100037-014-1797468614-3020	2					103																								
+Shop_jindi_001	1009	雪合双刀包	Item=item_jindi_yu_001,30 ; Condition2=101379	8	box_sblade_jindi_60501	1	13332	1	6	2102	6	1	100		7100037-014-1797468614-3021	2					103																								
+Shop_jindi_001	1010	独谷双刀包	Item=item_jindi_yu_001,40 ; Condition2=106646	8	box_sblade_jindi_60601	1	13333	1	6	2102	6	1	100		7100037-014-1797468614-3022	2					103																								
+Shop_jindi_001	1011	清绝双刀包	Item=item_jindi_yu_001,50 ; Condition2=111403	8	box_sblade_jindi_60701	1	13334	1	6	2102	6	1	100		7100037-014-1797468614-3023	2					103																								
+Shop_jindi_001	1013	黯道单剑包	Item=item_jindi_yu_001,10	8	box_sword_jindi_60301	1	13330	1	6	2102	6	1	100		7100037-014-1797468614-3024	2					103																								
+Shop_jindi_001	1014	武罗单剑包	Item=item_jindi_yu_001,20 ; Condition2=19672	8	box_sword_jindi_60401	1	13331	1	6	2102	6	1	100		7100037-014-1797468614-3025	2					103																								
+Shop_jindi_001	1015	雪合单剑包	Item=item_jindi_yu_001,30 ; Condition2=101379	8	box_sword_jindi_60501	1	13332	1	6	2102	6	1	100		7100037-014-1797468614-3026	2					103																								
+Shop_jindi_001	1016	独谷单剑包	Item=item_jindi_yu_001,40 ; Condition2=106646	8	box_sword_jindi_60601	1	13333	1	6	2102	6	1	100		7100037-014-1797468614-3027	2					103																								
+Shop_jindi_001	1017	清绝单剑包	Item=item_jindi_yu_001,50 ; Condition2=111403	8	box_sword_jindi_60701	1	13334	1	6	2102	6	1	100		7100037-014-1797468614-3028	2					103																								
+Shop_jindi_001	1019	黯道双剑包	Item=item_jindi_yu_001,10	8	box_ssword_jindi_60301	1	13330	1	6	2102	6	1	100		7100037-014-1797468614-3029	2					103																								
+Shop_jindi_001	1020	武罗双剑包	Item=item_jindi_yu_001,20 ; Condition2=19672	8	box_ssword_jindi_60401	1	13331	1	6	2102	6	1	100		7100037-014-1797468614-3030	2					103																								
+Shop_jindi_001	1021	雪合双剑包	Item=item_jindi_yu_001,30 ; Condition2=101379	8	box_ssword_jindi_60501	1	13332	1	6	2102	6	1	100		7100037-014-1797468614-3031	2					103																								
+Shop_jindi_001	1022	独谷双剑包	Item=item_jindi_yu_001,40 ; Condition2=106646	8	box_ssword_jindi_60601	1	13333	1	6	2102	6	1	100		7100037-014-1797468614-3032	2					103																								
+Shop_jindi_001	1023	清绝双剑包	Item=item_jindi_yu_001,50 ; Condition2=111403	8	box_ssword_jindi_60701	1	13334	1	6	2102	6	1	100		7100037-014-1797468614-3033	2					103																								
+Shop_jindi_001	1025	黯道匕首包	Item=item_jindi_yu_001,10	8	box_thorn_jindi_60301	1	13330	1	6	2102	6	1	100		7100037-014-1797468614-3034	2					103																								
+Shop_jindi_001	1026	武罗匕首包	Item=item_jindi_yu_001,20 ; Condition2=19672	8	box_thorn_jindi_60401	1	13331	1	6	2102	6	1	100		7100037-014-1797468614-3035	2					103																								
+Shop_jindi_001	1027	雪合匕首包	Item=item_jindi_yu_001,30 ; Condition2=101379	8	box_thorn_jindi_60501	1	13332	1	6	2102	6	1	100		7100037-014-1797468614-3036	2					103																								
+Shop_jindi_001	1028	独谷匕首包	Item=item_jindi_yu_001,40 ; Condition2=106646	8	box_thorn_jindi_60601	1	13333	1	6	2102	6	1	100		7100037-014-1797468614-3037	2					103																								
+Shop_jindi_001	1029	清绝匕首包	Item=item_jindi_yu_001,50 ; Condition2=111403	8	box_thorn_jindi_60701	1	13334	1	6	2102	6	1	100		7100037-014-1797468614-3038	2					103																								
+Shop_jindi_001	1031	黯道双刺包	Item=item_jindi_yu_001,10	8	box_sthorn_jindi_60301	1	13330	1	6	2102	6	1	100		7100037-014-1797468614-3039	2					103																								
+Shop_jindi_001	1032	武罗双刺包	Item=item_jindi_yu_001,20 ; Condition2=19672	8	box_sthorn_jindi_60401	1	13331	1	6	2102	6	1	100		7100037-014-1797468614-3040	2					103																								
+Shop_jindi_001	1033	雪合双刺包	Item=item_jindi_yu_001,30 ; Condition2=101379	8	box_sthorn_jindi_60501	1	13332	1	6	2102	6	1	100		7100037-014-1797468614-3041	2					103																								
+Shop_jindi_001	1034	独谷双刺包	Item=item_jindi_yu_001,40 ; Condition2=106646	8	box_sthorn_jindi_60601	1	13333	1	6	2102	6	1	100		7100037-014-1797468614-3042	2					103																								
+Shop_jindi_001	1035	清绝双刺包	Item=item_jindi_yu_001,50 ; Condition2=111403	8	box_sthorn_jindi_60701	1	13334	1	6	2102	6	1	100		7100037-014-1797468614-3043	2					103																								
+Shop_jindi_001	1501	黯道短棍包	Item=item_jindi_yu_001,10	8	box_cosh_jindi_60301	1	13330	1	6	2102	6	1	100		7100037-014-1797468614-3044	2					103																								
+Shop_jindi_001	1502	武罗短棍包	Item=item_jindi_yu_001,20 ; Condition2=19672	8	box_cosh_jindi_60401	1	13331	1	6	2102	6	1	100		7100037-014-1797468614-3045	2					103																								
+Shop_jindi_001	1503	雪合短棍包	Item=item_jindi_yu_001,30 ; Condition2=101379	8	box_cosh_jindi_60501	1	13332	1	6	2102	6	1	100		7100037-014-1797468614-3046	2					103																								
+Shop_jindi_001	1504	独谷短棍包	Item=item_jindi_yu_001,40 ; Condition2=106646	8	box_cosh_jindi_60601	1	13333	1	6	2102	6	1	100		7100037-014-1797468614-3047	2					103																								
+Shop_jindi_001	1505	清绝短棍包	Item=item_jindi_yu_001,50 ; Condition2=111403	8	box_cosh_jindi_60701	1	13334	1	6	2102	6	1	100		7100037-014-1797468614-3048	2					103																								
+Shop_jindi_001	1507	黯道斩刃包	Item=item_jindi_yu_001,10	8	box_lstuff_jindi_60301	1	13330	1	6	2102	6	1	100		7100037-014-1797468614-3049	2					103																								
+Shop_jindi_001	1508	武罗斩刃包	Item=item_jindi_yu_001,20 ; Condition2=19672	8	box_lstuff_jindi_60401	1	13331	1	6	2102	6	1	100		7100037-014-1797468614-3050	2					103																								
+Shop_jindi_001	1509	雪合斩刃包	Item=item_jindi_yu_001,30 ; Condition2=101379	8	box_lstuff_jindi_60501	1	13332	1	6	2102	6	1	100		7100037-014-1797468614-3051	2					103																								
+Shop_jindi_001	1510	独谷斩刃包	Item=item_jindi_yu_001,40 ; Condition2=106646	8	box_lstuff_jindi_60601	1	13333	1	6	2102	6	1	100		7100037-014-1797468614-3052	2					103																								
+Shop_jindi_001	1511	清绝斩刃包	Item=item_jindi_yu_001,50 ; Condition2=111403	8	box_lstuff_jindi_60701	1	13334	1	6	2102	6	1	100		7100037-014-1797468614-3053	2					103																								
+Shop_jindi_001	1513	黯道弓包	Item=item_jindi_yu_001,10	8	box_bow_jindi_60301	1	13330	1	6	2102	6	1	100		7100037-014-1797468614-3054	2					103																								
+Shop_jindi_001	1514	武罗弓包	Item=item_jindi_yu_001,20 ; Condition2=19672	8	box_bow_jindi_60401	1	13331	1	6	2102	6	1	100		7100037-014-1797468614-3055	2					103																								
+Shop_jindi_001	1515	雪合弓包	Item=item_jindi_yu_001,30 ; Condition2=101379	8	box_bow_jindi_60501	1	13332	1	6	2102	6	1	100		7100037-014-1797468614-3056	2					103																								
+Shop_jindi_001	1516	独谷弓包	Item=item_jindi_yu_001,40 ; Condition2=106646	8	box_bow_jindi_60601	1	13333	1	6	2102	6	1	100		7100037-014-1797468614-3057	2					103																								
+Shop_jindi_001	1517	清绝弓包	Item=item_jindi_yu_001,50 ; Condition2=111403	8	box_bow_jindi_60701	1	13334	1	6	2102	6	1	100		7100037-014-1797468614-3058	2					103																								
+Shop_jindi_001	1519	黯道琴包	Item=item_jindi_yu_001,10	8	box_zither_jindi_60301	1	13330	1	6	2102	6	1	100		7100037-014-1797468614-3059	2					103																								
+Shop_jindi_001	1520	武罗琴包	Item=item_jindi_yu_001,20 ; Condition2=19672	8	box_zither_jindi_60401	1	13331	1	6	2102	6	1	100		7100037-014-1797468614-3060	2					103																								
+Shop_jindi_001	1521	雪合琴包	Item=item_jindi_yu_001,30 ; Condition2=101379	8	box_zither_jindi_60501	1	13332	1	6	2102	6	1	100		7100037-014-1797468614-3061	2					103																								
+Shop_jindi_001	1522	独谷琴包	Item=item_jindi_yu_001,40 ; Condition2=106646	8	box_zither_jindi_60601	1	13333	1	6	2102	6	1	100		7100037-014-1797468614-3062	2					103																								
+Shop_jindi_001	1523	清绝琴包	Item=item_jindi_yu_001,50 ; Condition2=111403	8	box_zither_jindi_60701	1	13334	1	6	2102	6	1	100		7100037-014-1797468614-3063	2					103																								
+Shop_jindi_001	1525	黯道长斧包	Item=item_jindi_yu_001,10	8	box_axe_jindi_60301	1	13330	1	6	2102	6	1	100		7100037-014-1797468614-3064	2					103																								
+Shop_jindi_001	1526	武罗长斧包	Item=item_jindi_yu_001,20 ; Condition2=19672	8	box_axe_jindi_60401	1	13331	1	6	2102	6	1	100		7100037-014-1797468614-3065	2					103																								
+Shop_jindi_001	1527	雪合长斧包	Item=item_jindi_yu_001,30 ; Condition2=101379	8	box_axe_jindi_60501	1	13332	1	6	2102	6	1	100		7100037-014-1797468614-3066	2					103																								
+Shop_jindi_001	1528	独谷长斧包	Item=item_jindi_yu_001,40 ; Condition2=106646	8	box_axe_jindi_60601	1	13333	1	6	2102	6	1	100		7100037-014-1797468614-3067	2					103																								
+Shop_jindi_001	1529	清绝长斧包	Item=item_jindi_yu_001,50 ; Condition2=111403	8	box_axe_jindi_60701	1	13334	1	6	2102	6	1	100		7100037-014-1797468614-3068	2					103																								
+Shop_jindi_001	2001	靡宁	Item=item_jindi_czx_fc_001,99	8	card_item_10684	1	13962	1	5	88	6	1	1		7100037-014-1797468614-3069	7			1	1	118									200					684										
+Shop_jindi_001	2007	斩虚玄罡珏·玉珏包	Item=item_clone_yupai_001,1	8	box_drop_yupai_11006	1	15013	1	4	2102	6	1	1		7100037-014-1797468614-3070	23					103	5																							
+Shop_jindi_001	2008	太乙润物珏·玉珏包	Item=item_clone_yupai_001,1	8	box_drop_yupai_11007	1	15013	1	4	2102	6	1	1		7100037-014-1797468614-3071	23					103	5																							
+Shop_jindi_001	2009	万壑不破珏·玉珏包	Item=item_clone_yupai_001,1	8	box_drop_yupai_11008	1	15013	1	4	2102	6	1	1		7100037-014-1797468614-3072	23					103	5																							
+Shop_jindi_001	2010	惊澜归元珏·玉珏包	Item=item_clone_yupai_001,1	8	box_drop_yupai_11009	1	15013	1	4	2102	6	1	1		7100037-014-1797468614-3073	23					103	5																							
+Shop_jindi_001	2011	蚀天同心珏·玉珏包	Item=item_clone_yupai_001,1	8	box_drop_yupai_11010	1	15013	1	4	2102	6	1	1		7100037-014-1797468614-3074	23					103	5																							
+Shop_jindi_002	1	图夷重剑包	Item=item_jindi_jin_001,10	8	box_claymore_jindi_50301	1	13325	1	5	2102	6	1	100		7100037-014-1797468614-3075	2					103																								
+Shop_jindi_002	2	止戈重剑包	Item=item_jindi_jin_001,20 ; Condition2=19672	8	box_claymore_jindi_50401	1	13326	1	5	2102	6	1	100		7100037-014-1797468614-3076	2					103																								
+Shop_jindi_002	3	乱星重剑包	Item=item_jindi_jin_001,30 ; Condition2=101379	8	box_claymore_jindi_50501	1	13327	1	5	2102	6	1	100		7100037-014-1797468614-3077	2					103																								
+Shop_jindi_002	4	风禾重剑包	Item=item_jindi_jin_001,40 ; Condition2=106646	8	box_claymore_jindi_50601	1	13328	1	5	2102	6	1	100		7100037-014-1797468614-3078	2					103																								
+Shop_jindi_002	5	神会重剑包	Item=item_jindi_jin_001,50 ; Condition2=111403	8	box_claymore_jindi_50701	1	13329	1	5	2102	6	1	100		7100037-014-1797468614-3079	2					103																								
+Shop_jindi_002	7	图夷扇包	Item=item_jindi_jin_001,10	8	box_fan_jindi_50301	1	13325	1	5	2102	6	1	100		7100037-014-1797468614-3080	2					103																								
+Shop_jindi_002	8	止戈扇包	Item=item_jindi_jin_001,20 ; Condition2=19672	8	box_fan_jindi_50401	1	13326	1	5	2102	6	1	100		7100037-014-1797468614-3081	2					103																								
+Shop_jindi_002	9	乱星扇包	Item=item_jindi_jin_001,30 ; Condition2=101379	8	box_fan_jindi_50501	1	13327	1	5	2102	6	1	100		7100037-014-1797468614-3082	2					103																								
+Shop_jindi_002	10	风禾扇包	Item=item_jindi_jin_001,40 ; Condition2=106646	8	box_fan_jindi_50601	1	13328	1	5	2102	6	1	100		7100037-014-1797468614-3083	2					103																								
+Shop_jindi_002	501	黯道重剑包	Item=item_jindi_yu_001,10	8	box_claymore_jindi_60301	1	13330	1	6	2102	6	1	100		7100037-014-1797468614-3095	2					103																								
+Shop_jindi_002	502	武罗重剑包	Item=item_jindi_yu_001,20 ; Condition2=19672	8	box_claymore_jindi_60401	1	13331	1	6	2102	6	1	100		7100037-014-1797468614-3096	2					103																								
+Shop_jindi_002	503	雪合重剑包	Item=item_jindi_yu_001,30 ; Condition2=101379	8	box_claymore_jindi_60501	1	13332	1	6	2102	6	1	100		7100037-014-1797468614-3097	2					103																								
+Shop_jindi_002	504	独谷重剑包	Item=item_jindi_yu_001,40 ; Condition2=106646	8	box_claymore_jindi_60601	1	13333	1	6	2102	6	1	100		7100037-014-1797468614-3098	2					103																								
+Shop_jindi_002	505	清绝重剑包	Item=item_jindi_yu_001,50 ; Condition2=111403	8	box_claymore_jindi_60701	1	13334	1	6	2102	6	1	100		7100037-014-1797468614-3099	2					103																								
+Shop_jindi_002	507	黯道扇包	Item=item_jindi_yu_001,10	8	box_fan_jindi_60301	1	13330	1	6	2102	6	1	100		7100037-014-1797468614-3100	2					103																								
+Shop_jindi_002	508	武罗扇包	Item=item_jindi_yu_001,20 ; Condition2=19672	8	box_fan_jindi_60401	1	13331	1	6	2102	6	1	100		7100037-014-1797468614-3101	2					103																								
+Shop_jindi_002	509	雪合扇包	Item=item_jindi_yu_001,30 ; Condition2=101379	8	box_fan_jindi_60501	1	13332	1	6	2102	6	1	100		7100037-014-1797468614-3102	2					103																								
+Shop_jindi_002	510	独谷扇包	Item=item_jindi_yu_001,40 ; Condition2=106646	8	box_fan_jindi_60601	1	13333	1	6	2102	6	1	100		7100037-014-1797468614-3103	2					103																								
+Shop_jindi_002	511	清绝扇包	Item=item_jindi_yu_001,50 ; Condition2=111403	8	box_fan_jindi_60701	1	13334	1	6	2102	6	1	100		7100037-014-1797468614-3104	2					103																								
+shop_qygp_hddh	1	金银花	Item=item_gphddh_01,1	8	Item_qygp_chz_000	1	8949		5	1200	6	4	1000		7100037-014-1797475102-4014	1			1	1																									
+shop_qygp_hddh	2	断指	Item=item_gphddh_01,1	8	Item_qygp_xhmd_000	1	8949		5	1200	6	4	1000		7100037-014-1797475102-4015	1			1	1																									
+shop_qygp_hddh	3	噬魔散	Item=item_gphddh_01,1	8	Item_qygp_tjq_000	1	8949		5	1200	6	4	1000		7100037-014-1797475102-4016	1			1	1																									
+shop_qygp_hddh	4	叫花鸡	Item=item_gphddh_01,1	8	Item_qygp_dgb_000	1	8949		5	1200	6	4	1000		7100037-014-1797475102-4017	1			1	1																									
+shop_qygp_hddh	5	女儿红	Item=item_gphddh_01,1	8	Item_qygp_lzs_000	1	8949		5	1200	6	4	1000		7100037-014-1797475102-4018	1			1	1																									
+shop_qygp_hddh	6	上等胭脂	Item=item_gphddh_01,1	8	Item_qygp_shl_002	1	8949		5	1200	6	4	1000		7100037-014-1797475102-4019	1			1	1																									
+shop_qygp_hddh	7	新古谱奇遇道具	Item=item_gphddh_01,1	8	Item_qygp_wjj_000	1	8949		5	1200	6	4	1000		7100037-014-1797475102-4020	1			1	1																									
+shop_qygp_hddh	13	金银花	Item=item_gphddh_02,1	8	Item_qygp_chz_000	1	11667	1	5	1200	6	4	1000		7100037-014-1797475102-4021	1			1	1																									
+shop_qygp_hddh	14	断指	Item=item_gphddh_02,1	8	Item_qygp_xhmd_000	1	11667	1	5	1200	6	4	1000		7100037-014-1797475102-4022	1			1	1																									
+shop_qygp_hddh	15	噬魔散	Item=item_gphddh_02,1	8	Item_qygp_tjq_000	1	11667	1	5	1200	6	4	1000		7100037-014-1797475102-4023	1			1	1																									
+shop_qygp_hddh	16	叫花鸡	Item=item_gphddh_02,1	8	Item_qygp_dgb_000	1	11667	1	5	1200	6	4	1000		7100037-014-1797475102-4024	1			1	1																									
+shop_qygp_hddh	17	女儿红	Item=item_gphddh_02,1	8	Item_qygp_lzs_000	1	11667	1	5	1200	6	4	1000		7100037-014-1797475102-4025	1			1	1																									
+shop_qygp_hddh	18	上等胭脂	Item=item_gphddh_02,1	8	Item_qygp_shl_002	1	11667	1	5	1200	6	4	1000		7100037-014-1797475102-4026	1			1	1																									
+shop_qygp_hddh	19	新古谱奇遇道具	Item=item_gphddh_02,1	8	Item_qygp_wjj_000	1	11667	1	5	1200	6	4	1000		7100037-014-1797475102-4027	1			1	1																									
+shop_sjh_jz	1		Item=item_sjh_jzy,28 ; Condition2=17119	8	helmet_clf_50301	1	15119	1	5	140		2	1		7100037-1221-1797468519-0379	3																				63439	1	100	100	2	Hat	50			
+shop_sjh_jz	2		Item=item_sjh_jzy,28 ; Condition2=17119	8	cloth_clf_50301	1	15119	1	5	141		2	1		7100037-1221-1797468519-0380	3																				63444	1	100	100	2	Cloth	50			
+shop_sjh_jz	3		Item=item_sjh_jzy,28 ; Condition2=17119	8	pants_clf_50301	1	15119	1	5	142		2	1		7100037-1221-1797468519-0381	3																				63449	1	100	100	2	Pants	50			
+shop_sjh_jz	4		Item=item_sjh_jzy,28 ; Condition2=17119	8	shoes_clf_50301	1	15119	1	5	143		2	1		7100037-1221-1797468519-0382	3																				63454	1	100	100	2	Shoes	50			
+shop_sjh_jz	5		Item=item_sjh_jzy,40 ; Condition2=17119	8	cosh_clf_50301	1	15120	1	5	108		2	1		7100037-1221-1797468519-0383	3																				62062	1	100	100	2	Weapon	50			
+shop_sjh_jz	7		Item=item_sjh_jzy,56 ; Condition2=200201	8	helmet_clf_50401	1	15121	1	5	140		2	1		7100037-1221-1797468519-0384	3																				63440	1	100	100	2	Hat	50			
+shop_sjh_jz	8		Item=item_sjh_jzy,56 ; Condition2=200201	8	cloth_clf_50401	1	15121	1	5	141		2	1		7100037-1221-1797468519-0385	3																				63445	1	100	100	2	Cloth	50			
+shop_sjh_jz	9		Item=item_sjh_jzy,56 ; Condition2=200201	8	pants_clf_50401	1	15121	1	5	142		2	1		7100037-1221-1797468519-0386	3																				63450	1	100	100	2	Pants	50			
+shop_sjh_jz	10		Item=item_sjh_jzy,56 ; Condition2=200201	8	shoes_clf_50401	1	15121	1	5	143		2	1		7100037-1221-1797468519-0387	3																				63455	1	100	100	2	Shoes	50			
+shop_sjh_jz	11		Item=item_sjh_jzy,82 ; Condition2=200201	8	cosh_clf_50401	1	15122	1	5	108		2	1		7100037-1221-1797468519-0388	3																				62063	1	100	100	2	Weapon	50			
+shop_sjh_jz	13		Item=item_sjh_jzy,82 ; Condition2=18809	8	helmet_clf_50501	1	15123	1	5	140		2	1		7100037-1221-1797468519-0389	3																				63441	1	100	100	2	Hat	50			
+shop_sjh_jz	14		Item=item_sjh_jzy,82 ; Condition2=18809	8	cloth_clf_50501	1	15123	1	5	141		2	1		7100037-1221-1797468519-0390	3																				63446	1	100	100	2	Cloth	50			
+shop_sjh_jz	15		Item=item_sjh_jzy,82 ; Condition2=18809	8	pants_clf_50501	1	15123	1	5	142		2	1		7100037-1221-1797468519-0391	3																				63451	1	100	100	2	Pants	50			
+shop_sjh_jz	16		Item=item_sjh_jzy,82 ; Condition2=18809	8	shoes_clf_50501	1	15123	1	5	143		2	1		7100037-1221-1797468519-0392	3																				63456	1	100	100	2	Shoes	50			
+shop_sjh_jz	17		Item=item_sjh_jzy,124 ; Condition2=18809	8	cosh_clf_50501	1	15124	1	5	108		2	1		7100037-1221-1797468519-0393	3																				62064	1	100	100	2	Weapon	50			
+shop_sjh_jz	501	长乐坊亮银台	Item=item_sjh_jzy,10 ; Condition2=200201	8	eq_up_clf_34	1	15125	1	4	1206	6	3	200		7100037-1221-1797468519-0394	2					1																					50			
+shop_sjh_jz	502	长乐坊鎏金台	Item=item_sjh_jzy,10 ; Condition2=18809	8	eq_up_clf_45	1	15126	1	5	1206	6	3	200		7100037-1221-1797468519-0395	2					1																					50			
+shop_sjh_jz	507		Item=item_sjh_jzy,10 ; Condition2=106647	8	model_helmet_clf_50601	1	15127	1	5	1920		1	50		7100037-1221-1797468519-0396	1			1	1																						50			
+shop_sjh_jz	508		Item=item_sjh_jzy,10 ; Condition2=106647	8	model_cloth_clf_50601	1	15127	1	5	1921		1	50		7100037-1221-1797468519-0397	1			1	1																						50			
+shop_sjh_jz	509		Item=item_sjh_jzy,10 ; Condition2=106647	8	model_pants_clf_50601	1	15127	1	5	1922		1	50		7100037-1221-1797468519-0398	1			1	1																						50			
+shop_sjh_jz	510		Item=item_sjh_jzy,10 ; Condition2=106647	8	model_shoes_clf_50601	1	15127	1	5	1923		1	50		7100037-1221-1797468519-0399	1			1	1																						50			
+shop_sjh_jz	511		Item=item_sjh_jzy,12 ; Condition2=106647	8	model_cosh_clf_50601	1	15128	1	5	1906		1	50		7100037-1221-1797468519-0400	1			1	1																						50			
+shop_sjh_jz	513		Item=item_sjh_jzy,18 ; Condition2=111403	8	model_helmet_clf_50701	1	15129	1	5	1920		1	50		7100037-1221-1797468519-0401	1			1	1																						50			
+shop_sjh_jz	514		Item=item_sjh_jzy,18 ; Condition2=111403	8	model_cloth_clf_50701	1	15129	1	5	1921		1	50		7100037-1221-1797468519-0402	1			1	1																						50			
+shop_sjh_jz	515		Item=item_sjh_jzy,18 ; Condition2=111403	8	model_pants_clf_50701	1	15129	1	5	1922		1	50		7100037-1221-1797468519-0403	1			1	1																						50			
+shop_sjh_jz	516		Item=item_sjh_jzy,18 ; Condition2=111403	8	model_shoes_clf_50701	1	15129	1	5	1923		1	50		7100037-1221-1797468519-0404	1			1	1																						50			
+shop_sjh_jz	517		Item=item_sjh_jzy,28 ; Condition2=111403	8	model_cosh_clf_50701	1	15130	1	5	1906		1	50		7100037-1221-1797468519-0405	1			1	1																						50			
+shop_sjh_ng	1	大巧若拙经(第1层)	Item=item_sjh_jxf,4 ; Condition=203463	8	ng_book_bg_00101	1	15063	1	4	2017		1	1		7100037-1221-1797468519-0057	2					118						7285	1														50			
+shop_sjh_ng	2	大巧若拙经(第2层)	Item=item_sjh_jxf,4 ; Condition=203463	8	ng_book_bg_00102	1	15063	1	4	2017		1	1		7100037-1221-1797468519-0058	2					118						7285	2														50			
+shop_sjh_ng	3	大巧若拙经(第3层)	Item=item_sjh_jxf,4 ; Condition=203463	8	ng_book_bg_00103	1	15063	1	4	2017		1	1		7100037-1221-1797468519-0059	2					118						7285	3														50			
+shop_sjh_ng	4	大巧若拙经(第4层)	Item=item_sjh_jxf,4 ; Condition=203463	8	ng_book_bg_00104	1	15063	1	4	2017		1	1		7100037-1221-1797468519-0060	2					118						7285	4														50			
+shop_sjh_ng	5	大巧若拙经(第5层)	Item=item_sjh_jxf,4 ; Condition=203463	8	ng_book_bg_00105	1	15063	1	4	2017		1	1		7100037-1221-1797468519-0061	2					118						7285	5														50			
+shop_sjh_ng	6	大巧若拙经(第6层)	Item=item_sjh_jxf,4 ; Condition=203463	8	ng_book_bg_00106	1	15063	1	4	2017		1	1		7100037-1221-1797468519-0062	2					118						7285	6														50			
+shop_sjh_ng	7	大巧若拙经(第7层)	Item=item_sjh_jxf,4 ; Condition=203463	8	ng_book_bg_00107	1	15063	1	4	2017		1	1		7100037-1221-1797468519-0063	2					118						7285	7														50			
+shop_sjh_ng	8	大巧若拙经(第8层)	Item=item_sjh_jxf,4 ; Condition=203463	8	ng_book_bg_00108	1	15063	1	4	2017		1	1		7100037-1221-1797468519-0064	2					118						7285	8														50			
+shop_sjh_ng	9	大巧若拙经(第9层)	Item=item_sjh_jxf,4 ; Condition=203463	8	ng_book_bg_00109	1	15063	1	4	2017		1	1		7100037-1221-1797468519-0065	2					118						7285	9														50			
+shop_sjh_ng	10	大巧若拙经(第10层)	Item=item_sjh_jxf,4 ; Condition=203463	8	ng_book_bg_00110	1	15063	1	4	2017		1	1		7100037-1221-1797468519-0066	2					118						7285	10														50			
+shop_sjh_ng	11	大巧若拙经(第11层)	Item=item_sjh_jxf,4 ; Condition=203463	8	ng_book_bg_00111	1	15063	1	4	2017		1	1		7100037-1221-1797468519-0067	2					118						7285	11														50			
+shop_sjh_ng	12	大巧若拙经(第12层)	Item=item_sjh_jxf,4 ; Condition=203463	8	ng_book_bg_00112	1	15063	1	4	2017		1	1		7100037-1221-1797468519-0068	2					118						7285	12														50			
+shop_sjh_ng	13	大巧若拙经(第13层)	Item=item_sjh_jxf,4 ; Condition=203463	8	ng_book_bg_00113	1	15063	1	4	2017		1	1		7100037-1221-1797468519-0069	2					118						7285	13														50			
+shop_sjh_ng	14	大巧若拙经(第14层)	Item=item_sjh_jxf,4 ; Condition=203463	8	ng_book_bg_00114	1	15063	1	4	2017		1	1		7100037-1221-1797468519-0070	2					118						7285	14														50			
+shop_sjh_ng	15	大巧若拙经(第15层)	Item=item_sjh_jxf,4 ; Condition=203463	8	ng_book_bg_00115	1	15063	1	4	2017		1	1		7100037-1221-1797468519-0071	2					118						7285	15														50			
+shop_sjh_ng	16	大巧若拙经(第16层)	Item=item_sjh_jxf,4 ; Condition=203463	8	ng_book_bg_00116	1	15063	1	4	2017		1	1		7100037-1221-1797468519-0072	2					118						7285	16														50			
+shop_sjh_ng	17	大巧若拙经(第17层)	Item=item_sjh_jxf,4 ; Condition=203463	8	ng_book_bg_00117	1	15063	1	4	2017		1	1		7100037-1221-1797468519-0073	2					118						7285	17														50			
+shop_sjh_ng	18	大巧若拙经(第18层)	Item=item_sjh_jxf,4 ; Condition=203463	8	ng_book_bg_00118	1	15063	1	4	2017		1	1		7100037-1221-1797468519-0074	2					118						7285	18														50			
+shop_sjh_ng	19	大巧若拙经(第19层)	Item=item_sjh_jxf,4 ; Condition=203463	8	ng_book_bg_00119	1	15063	1	4	2017		1	1		7100037-1221-1797468519-0075	2					118						7285	19														50			
+shop_sjh_ng	20	大巧若拙经(第20层)	Item=item_sjh_jxf,4 ; Condition=203463	8	ng_book_bg_00120	1	15063	1	4	2017		1	1		7100037-1221-1797468519-0076	2					118						7285	20														50			
+shop_sjh_ng	21	大巧若拙经(第21层)	Item=item_sjh_jxf,4 ; Condition=203463	8	ng_book_bg_00121	1	15063	1	4	2017		1	1		7100037-1221-1797468519-0077	2					118						7285	21														50			
+shop_sjh_ng	22	大巧若拙经(第22层)	Item=item_sjh_jxf,4 ; Condition2=17377 ; Condition=203463	8	ng_book_bg_00122	1	15064	1	4	2017		1	1		7100037-1221-1797468519-0078	2					118						7285	22														50			
+shop_sjh_ng	23	大巧若拙经(第23层)	Item=item_sjh_jxf,4 ; Condition2=17377 ; Condition=203463	8	ng_book_bg_00123	1	15064	1	4	2017		1	1		7100037-1221-1797468519-0079	2					118						7285	23														50			
+shop_sjh_ng	24	大巧若拙经(第24层)	Item=item_sjh_jxf,4 ; Condition2=17377 ; Condition=203463	8	ng_book_bg_00124	1	15064	1	4	2017		1	1		7100037-1221-1797468519-0080	2					118						7285	24														50			
+shop_sjh_ng	25	大巧若拙经(第25层)	Item=item_sjh_jxf,4 ; Condition2=17377 ; Condition=203463	8	ng_book_bg_00125	1	15064	1	4	2017		1	1		7100037-1221-1797468519-0081	2					118						7285	25														50			
+shop_sjh_ng	26	大巧若拙经(第26层)	Item=item_sjh_jxf,4 ; Condition2=17377 ; Condition=203463	8	ng_book_bg_00126	1	15064	1	4	2017		1	1		7100037-1221-1797468519-0082	2					118						7285	26														50			
+shop_sjh_ng	27	大巧若拙经(第27层)	Item=item_sjh_jxf,4 ; Condition2=17377 ; Condition=203463	8	ng_book_bg_00127	1	15064	1	4	2017		1	1		7100037-1221-1797468519-0083	2					118						7285	27														50			
+shop_sjh_ng	28	大巧若拙经(第28层)	Item=item_sjh_jxf,4 ; Condition2=17377 ; Condition=203463	8	ng_book_bg_00128	1	15064	1	4	2017		1	1		7100037-1221-1797468519-0084	2					118						7285	28														50			
+shop_sjh_ng	29	大巧若拙经(第29层)	Item=item_sjh_jxf,4 ; Condition2=17377 ; Condition=203463	8	ng_book_bg_00129	1	15064	1	4	2017		1	1		7100037-1221-1797468519-0085	2					118						7285	29														50			
+shop_sjh_ng	30	大巧若拙经(第30层)	Item=item_sjh_jxf,4 ; Condition2=17377 ; Condition=203463	8	ng_book_bg_00130	1	15064	1	4	2017		1	1		7100037-1221-1797468519-0086	2					118						7285	30														50			
+shop_sjh_ng	31	大巧若拙经(第31层)	Item=item_sjh_jxf,40 ; Condition2=17377 ; Condition=203465	8	ng_book_bg_00131	1	15065	1	4	2017		1	1		7100037-1221-1797468519-0087	2					118						7285	31														50			
+shop_sjh_ng	32	大巧若拙经(第32层)	Item=item_sjh_jxf,40 ; Condition2=17377 ; Condition=203465	8	ng_book_bg_00132	1	15065	1	4	2017		1	1		7100037-1221-1797468519-0088	2					118						7285	32														50			
+shop_sjh_ng	33	大巧若拙经(第33层)	Item=item_sjh_jxf,40 ; Condition2=17377 ; Condition=203465	8	ng_book_bg_00133	1	15065	1	4	2017		1	1		7100037-1221-1797468519-0089	2					118						7285	33														50			
+shop_sjh_ng	34	大巧若拙经(第34层)	Item=item_sjh_jxf,40 ; Condition2=17377 ; Condition=203465	8	ng_book_bg_00134	1	15065	1	4	2017		1	1		7100037-1221-1797468519-0090	2					118						7285	34														50			
+shop_sjh_ng	35	大巧若拙经(第35层)	Item=item_sjh_jxf,40 ; Condition2=17377 ; Condition=203465	8	ng_book_bg_00135	1	15065	1	4	2017		1	1		7100037-1221-1797468519-0091	2					118						7285	35														50			
+shop_sjh_ng	36	大巧若拙经(第36层)	Item=item_sjh_jxf,40 ; Condition2=17377 ; Condition=203465	8	ng_book_bg_00136	1	15065	1	4	2017		1	1		7100037-1221-1797468519-0092	2					118						7285	36														50			
+shop_sjh_ng	501	大巧若拙经(第37层)	Item=item_sjh_jxf,60 ; Condition=203466	8	ng_book_bg_00137	1	15066	1	4	2017		1	1		7100037-1221-1797468519-0093	2					118						7285	37														50			
+shop_sjh_ng	502	大巧若拙经(第38层)	Item=item_sjh_jxf,60 ; Condition=203466	8	ng_book_bg_00138	1	15066	1	4	2017		1	1		7100037-1221-1797468519-0094	2					118						7285	38														50			
+shop_sjh_ng	503	大巧若拙经(第39层)	Item=item_sjh_jxf,60 ; Condition=203466	8	ng_book_bg_00139	1	15066	1	4	2017		1	1		7100037-1221-1797468519-0095	2					118						7285	39														50			
+shop_sjh_ng	518	大巧若拙经(第49层)	Item=item_sjh_jxf,70 ; Condition=203467	8	ng_book_bg_00149	1	15067	1	4	2017		1	1		7100037-1221-1797468519-0105	2					118						7285	49														50			
+shop_sjh_ng	1001	物我同契功(第1层)	Item=item_sjh_jxf,20 ; Condition2=101380 ; Condition=203463	8	ng_book_bg_00201	1	15068	1	4	2017		1	1		7100037-1221-1797468519-0106	2					118						7286	1														50			
+shop_sjh_ng	1002	物我同契功(第2层)	Item=item_sjh_jxf,20 ; Condition2=101380 ; Condition=203463	8	ng_book_bg_00202	1	15068	1	4	2017		1	1		7100037-1221-1797468519-0107	2					118						7286	2														50			
+shop_sjh_ng	1003	物我同契功(第3层)	Item=item_sjh_jxf,20 ; Condition2=101380 ; Condition=203463	8	ng_book_bg_00203	1	15068	1	4	2017		1	1		7100037-1221-1797468519-0108	2					118						7286	3														50			
+shop_sjh_ng	1004	物我同契功(第4层)	Item=item_sjh_jxf,20 ; Condition2=101380 ; Condition=203463	8	ng_book_bg_00204	1	15068	1	4	2017		1	1		7100037-1221-1797468519-0109	2					118						7286	4														50			
+shop_sjh_ng	1005	物我同契功(第5层)	Item=item_sjh_jxf,20 ; Condition2=101380 ; Condition=203463	8	ng_book_bg_00205	1	15068	1	4	2017		1	1		7100037-1221-1797468519-0110	2					118						7286	5														50			
+shop_sjh_ng	1006	物我同契功(第6层)	Item=item_sjh_jxf,20 ; Condition2=101380 ; Condition=203463	8	ng_book_bg_00206	1	15068	1	4	2017		1	1		7100037-1221-1797468519-0111	2					118						7286	6														50			
+shop_sjh_ng	1007	物我同契功(第7层)	Item=item_sjh_jxf,20 ; Condition2=101380 ; Condition=203463	8	ng_book_bg_00207	1	15068	1	4	2017		1	1		7100037-1221-1797468519-0112	2					118						7286	7														50			
+shop_sjh_ng	1008	物我同契功(第8层)	Item=item_sjh_jxf,20 ; Condition2=101380 ; Condition=203463	8	ng_book_bg_00208	1	15068	1	4	2017		1	1		7100037-1221-1797468519-0113	2					118						7286	8														50			
+shop_sjh_ng	1009	物我同契功(第9层)	Item=item_sjh_jxf,20 ; Condition2=101380 ; Condition=203463	8	ng_book_bg_00209	1	15068	1	4	2017		1	1		7100037-1221-1797468519-0114	2					118						7286	9														50			
+shop_sjh_ng	504	大巧若拙经(第40层)	Item=item_sjh_jxf,60 ; Condition=203466	8	ng_book_bg_00140	1	15066	1	4	2017		1	1		7100037-1221-1797468519-0096	2					118						7285	40														50			
+shop_sjh_ng	505	大巧若拙经(第41层)	Item=item_sjh_jxf,60 ; Condition=203466	8	ng_book_bg_00141	1	15066	1	4	2017		1	1		7100037-1221-1797468519-0097	2					118						7285	41														50			
+shop_sjh_ng	506	大巧若拙经(第42层)	Item=item_sjh_jxf,60 ; Condition=203466	8	ng_book_bg_00142	1	15066	1	4	2017		1	1		7100037-1221-1797468519-0098	2					118						7285	42														50			
+shop_sjh_ng	507	大巧若拙经(第43层)	Item=item_sjh_jxf,60 ; Condition=203466	8	ng_book_bg_00143	1	15066	1	4	2017		1	1		7100037-1221-1797468519-0099	2					118						7285	43														50			
+shop_sjh_ng	513	大巧若拙经(第44层)	Item=item_sjh_jxf,70 ; Condition=203467	8	ng_book_bg_00144	1	15067	1	4	2017		1	1		7100037-1221-1797468519-0100	2					118						7285	44														50			
+shop_sjh_ng	514	大巧若拙经(第45层)	Item=item_sjh_jxf,70 ; Condition=203467	8	ng_book_bg_00145	1	15067	1	4	2017		1	1		7100037-1221-1797468519-0101	2					118						7285	45														50			
+shop_sjh_ng	515	大巧若拙经(第46层)	Item=item_sjh_jxf,70 ; Condition=203467	8	ng_book_bg_00146	1	15067	1	4	2017		1	1		7100037-1221-1797468519-0102	2					118						7285	46														50			
+shop_sjh_ng	516	大巧若拙经(第47层)	Item=item_sjh_jxf,70 ; Condition=203467	8	ng_book_bg_00147	1	15067	1	4	2017		1	1		7100037-1221-1797468519-0103	2					118						7285	47														50			
+shop_sjh_ng	517	大巧若拙经(第48层)	Item=item_sjh_jxf,70 ; Condition=203467	8	ng_book_bg_00148	1	15067	1	4	2017		1	1		7100037-1221-1797468519-0104	2					118						7285	48														50			
+shop_sjh_ng	1013	物我同契功(第10层)	Item=item_sjh_jxf,30 ; Condition2=101380 ; Condition=203463	8	ng_book_bg_00210	1	15069	1	4	2017		1	1		7100037-1221-1797468519-0115	2					118						7286	10														50			
+shop_sjh_ng	1014	物我同契功(第11层)	Item=item_sjh_jxf,30 ; Condition2=101380 ; Condition=203463	8	ng_book_bg_00211	1	15069	1	4	2017		1	1		7100037-1221-1797468519-0116	2					118						7286	11														50			
+shop_sjh_ng	1015	物我同契功(第12层)	Item=item_sjh_jxf,30 ; Condition2=101380 ; Condition=203463	8	ng_book_bg_00212	1	15069	1	4	2017		1	1		7100037-1221-1797468519-0117	2					118						7286	12														50			
+shop_sjh_ng	1016	物我同契功(第13层)	Item=item_sjh_jxf,30 ; Condition2=101380 ; Condition=203463	8	ng_book_bg_00213	1	15069	1	4	2017		1	1		7100037-1221-1797468519-0118	2					118						7286	13														50			
+shop_sjh_ng	1017	物我同契功(第14层)	Item=item_sjh_jxf,30 ; Condition2=101380 ; Condition=203463	8	ng_book_bg_00214	1	15069	1	4	2017		1	1		7100037-1221-1797468519-0119	2					118						7286	14														50			
+shop_sjh_ng	1018	物我同契功(第15层)	Item=item_sjh_jxf,30 ; Condition2=101380 ; Condition=203463	8	ng_book_bg_00215	1	15069	1	4	2017		1	1		7100037-1221-1797468519-0120	2					118						7286	15														50			
+shop_sjh_ng	1019	物我同契功(第16层)	Item=item_sjh_jxf,30 ; Condition2=101380 ; Condition=203463	8	ng_book_bg_00216	1	15069	1	4	2017		1	1		7100037-1221-1797468519-0121	2					118						7286	16														50			
+shop_sjh_ng	1025	物我同契功(第17层)	Item=item_sjh_jxf,40 ; Condition2=101380 ; Condition=203466	8	ng_book_bg_00217	1	15070	1	4	2017		1	1		7100037-1221-1797468519-0122	2					118						7286	17														50			
+shop_sjh_ng	1026	物我同契功(第18层)	Item=item_sjh_jxf,40 ; Condition2=101380 ; Condition=203466	8	ng_book_bg_00218	1	15070	1	4	2017		1	1		7100037-1221-1797468519-0123	2					118						7286	18														50			
+shop_sjh_ng	1027	物我同契功(第19层)	Item=item_sjh_jxf,40 ; Condition2=101380 ; Condition=203466	8	ng_book_bg_00219	1	15070	1	4	2017		1	1		7100037-1221-1797468519-0124	2					118						7286	19														50			
+shop_sjh_ng	1028	物我同契功(第20层)	Item=item_sjh_jxf,40 ; Condition2=101380 ; Condition=203466	8	ng_book_bg_00220	1	15070	1	4	2017		1	1		7100037-1221-1797468519-0125	2					118						7286	20														50			
+shop_sjh_ng	1029	物我同契功(第21层)	Item=item_sjh_jxf,40 ; Condition2=101380 ; Condition=203466	8	ng_book_bg_00221	1	15070	1	4	2017		1	1		7100037-1221-1797468519-0126	2					118						7286	21														50			
+shop_sjh_ng	1030	物我同契功(第22层)	Item=item_sjh_jxf,40 ; Condition2=101380 ; Condition=203466	8	ng_book_bg_00222	1	15070	1	4	2017		1	1		7100037-1221-1797468519-0127	2					118						7286	22														50			
+shop_sjh_ng	1031	物我同契功(第23层)	Item=item_sjh_jxf,40 ; Condition2=101380 ; Condition=203466	8	ng_book_bg_00223	1	15070	1	4	2017		1	1		7100037-1221-1797468519-0128	2					118						7286	23														50			
+shop_sjh_ng	1032	物我同契功(第24层)	Item=item_sjh_jxf,40 ; Condition2=101380 ; Condition=203466	8	ng_book_bg_00224	1	15070	1	4	2017		1	1		7100037-1221-1797468519-0129	2					118						7286	24														50			
+shop_sjh_ng	1033	物我同契功(第25层)	Item=item_sjh_jxf,40 ; Condition2=101380 ; Condition=203466	8	ng_book_bg_00225	1	15070	1	4	2017		1	1		7100037-1221-1797468519-0130	2					118						7286	25														50			
+shop_sjh_ng	1034	物我同契功(第26层)	Item=item_sjh_jxf,40 ; Condition2=101380 ; Condition=203466	8	ng_book_bg_00226	1	15070	1	4	2017		1	1		7100037-1221-1797468519-0131	2					118						7286	26														50			
+shop_sjh_ng	1501	物我同契功(第27层)	Item=item_sjh_jxf,50 ; Condition2=101380 ; Condition=203466	8	ng_book_bg_00227	1	15071	1	4	2017		1	1		7100037-1221-1797468519-0132	2					118						7286	27														50			
+shop_sjh_ng	1502	物我同契功(第28层)	Item=item_sjh_jxf,50 ; Condition2=101380 ; Condition=203466	8	ng_book_bg_00228	1	15071	1	4	2017		1	1		7100037-1221-1797468519-0133	2					118						7286	28														50			
+shop_sjh_ng	1503	物我同契功(第29层)	Item=item_sjh_jxf,50 ; Condition2=101380 ; Condition=203466	8	ng_book_bg_00229	1	15071	1	4	2017		1	1		7100037-1221-1797468519-0134	2					118						7286	29														50			
+shop_sjh_ng	1504	物我同契功(第30层)	Item=item_sjh_jxf,50 ; Condition2=101380 ; Condition=203466	8	ng_book_bg_00230	1	15071	1	4	2017		1	1		7100037-1221-1797468519-0135	2					118						7286	30														50			
+shop_sjh_ng	1505	物我同契功(第31层)	Item=item_sjh_jxf,50 ; Condition2=101380 ; Condition=203466	8	ng_book_bg_00231	1	15071	1	4	2017		1	1		7100037-1221-1797468519-0136	2					118						7286	31														50			
+shop_sjh_ng	1506	物我同契功(第32层)	Item=item_sjh_jxf,50 ; Condition2=101380 ; Condition=203466	8	ng_book_bg_00232	1	15071	1	4	2017		1	1		7100037-1221-1797468519-0137	2					118						7286	32														50			
+shop_sjh_ng	1507	物我同契功(第33层)	Item=item_sjh_jxf,60 ; Condition2=101380 ; Condition=203468	8	ng_book_bg_00233	1	15072	1	4	2017		1	1		7100037-1221-1797468519-0138	2					118						7286	33														50			
+shop_sjh_ng	1508	物我同契功(第34层)	Item=item_sjh_jxf,60 ; Condition2=101380 ; Condition=203468	8	ng_book_bg_00234	1	15072	1	4	2017		1	1		7100037-1221-1797468519-0139	2					118						7286	34														50			
+shop_sjh_ng	1509	物我同契功(第35层)	Item=item_sjh_jxf,60 ; Condition2=101380 ; Condition=203468	8	ng_book_bg_00235	1	15072	1	4	2017		1	1		7100037-1221-1797468519-0140	2					118						7286	35														50			
+shop_sjh_ng	1510	物我同契功(第36层)	Item=item_sjh_jxf,60 ; Condition2=101380 ; Condition=203468	8	ng_book_bg_00236	1	15072	1	4	2017		1	1		7100037-1221-1797468519-0141	2					118						7286	36														50			
+shop_sjh_ng	1511	物我同契功(第37层)	Item=item_sjh_jxf,60 ; Condition2=101380 ; Condition=203468	8	ng_book_bg_00237	1	15072	1	4	2017		1	1		7100037-1221-1797468519-0142	2					118						7286	37														50			
+shop_sjh_ng	1512	物我同契功(第38层)	Item=item_sjh_jxf,60 ; Condition2=101380 ; Condition=203468	8	ng_book_bg_00238	1	15072	1	4	2017		1	1		7100037-1221-1797468519-0143	2					118						7286	38														50			
+shop_sjh_ng	1513	物我同契功(第39层)	Item=item_sjh_jxf,60 ; Condition2=101380 ; Condition=203468	8	ng_book_bg_00239	1	15072	1	4	2017		1	1		7100037-1221-1797468519-0144	2					118						7286	39														50			
+shop_sjh_ng	1514	物我同契功(第40层)	Item=item_sjh_jxf,60 ; Condition2=101380 ; Condition=203468	8	ng_book_bg_00240	1	15072	1	4	2017		1	1		7100037-1221-1797468519-0145	2					118						7286	40														50			
+shop_sjh_ng	1519	物我同契功(第41层)	Item=item_sjh_jxf,100 ; Condition2=101380 ; Condition=203468	8	ng_book_bg_00241	1	15073	1	4	2017		1	1		7100037-1221-1797468519-0146	2					118						7286	41														50			
+shop_sjh_ng	1520	物我同契功(第42层)	Item=item_sjh_jxf,100 ; Condition2=101380 ; Condition=203468	8	ng_book_bg_00242	1	15073	1	4	2017		1	1		7100037-1221-1797468519-0147	2					118						7286	42														50			
+shop_sjh_ng	1521	物我同契功(第43层)	Item=item_sjh_jxf,100 ; Condition2=101380 ; Condition=203468	8	ng_book_bg_00243	1	15073	1	4	2017		1	1		7100037-1221-1797468519-0148	2					118						7286	43														50			
+shop_sjh_ng	1522	物我同契功(第44层)	Item=item_sjh_jxf,100 ; Condition2=101380 ; Condition=203468	8	ng_book_bg_00244	1	15073	1	4	2017		1	1		7100037-1221-1797468519-0149	2					118						7286	44														50			
+shop_sjh_ng	1523	物我同契功(第45层)	Item=item_sjh_jxf,100 ; Condition2=101380 ; Condition=203468	8	ng_book_bg_00245	1	15073	1	4	2017		1	1		7100037-1221-1797468519-0150	2					118						7286	45														50			
+shop_sjh_ng	1524	物我同契功(第46层)	Item=item_sjh_jxf,100 ; Condition2=101380 ; Condition=203468	8	ng_book_bg_00246	1	15073	1	4	2017		1	1		7100037-1221-1797468519-0151	2					118						7286	46														50			
+shop_sjh_ng	1525	物我同契功(第47层)	Item=item_sjh_jxf,100 ; Condition2=101380 ; Condition=203468	8	ng_book_bg_00247	1	15073	1	4	2017		1	1		7100037-1221-1797468519-0152	2					118						7286	47														50			
+shop_sjh_ng	1526	物我同契功(第48层)	Item=item_sjh_jxf,100 ; Condition2=101380 ; Condition=203468	8	ng_book_bg_00248	1	15073	1	4	2017		1	1		7100037-1221-1797468519-0153	2					118						7286	48														50			
+shop_sjh_ng	1527	物我同契功(第49层)	Item=item_sjh_jxf,100 ; Condition2=101380 ; Condition=203468	8	ng_book_bg_00249	1	15073	1	4	2017		1	1		7100037-1221-1797468519-0154	2					118						7286	49														50			
+shop_sjh_ng	1531	物我同契功(第50层)	Item=item_sjh_jxf,200 ; Condition2=107656 ; Condition=203471	8	ng_book_bg_00250	1	15074	1	4	2017		1	1		7100037-1221-1797468519-0155	2					118						7286	50														50			
+shop_sjh_ng	1532	物我同契功(第51层)	Item=item_sjh_jxf,200 ; Condition2=107656 ; Condition=203471	8	ng_book_bg_00251	1	15074	1	4	2017		1	1		7100037-1221-1797468519-0156	2					118						7286	51														50			
+shop_sjh_ng	1533	物我同契功(第52层)	Item=item_sjh_jxf,200 ; Condition2=107656 ; Condition=203471	8	ng_book_bg_00252	1	15074	1	4	2017		1	1		7100037-1221-1797468519-0157	2					118						7286	52														50			
+shop_sjh_ng	1534	物我同契功(第53层)	Item=item_sjh_jxf,200 ; Condition2=107656 ; Condition=203471	8	ng_book_bg_00253	1	15074	1	4	2017		1	1		7100037-1221-1797468519-0158	2					118						7286	53														50			
+shop_sjh_ng	1535	物我同契功(第54层)	Item=item_sjh_jxf,200 ; Condition2=107656 ; Condition=203471	8	ng_book_bg_00254	1	15074	1	4	2017		1	1		7100037-1221-1797468519-0159	2					118						7286	54														50			
+shop_sjh_ng	2001	物我同契功(第55层)	Item=item_sjh_jxf,240 ; Condition2=107656 ; Condition=203471	8	ng_book_bg_00255	1	15075	1	4	2017		1	1		7100037-1221-1797468519-0160	2					118						7286	55														50			
+shop_sjh_ng	2002	物我同契功(第56层)	Item=item_sjh_jxf,240 ; Condition2=107656 ; Condition=203471	8	ng_book_bg_00256	1	15075	1	4	2017		1	1		7100037-1221-1797468519-0161	2					118						7286	56														50			
+shop_sjh_ng	2003	物我同契功(第57层)	Item=item_sjh_jxf,240 ; Condition2=107656 ; Condition=203471	8	ng_book_bg_00257	1	15075	1	4	2017		1	1		7100037-1221-1797468519-0162	2					118						7286	57														50			
+shop_sjh_ng	2004	物我同契功(第58层)	Item=item_sjh_jxf,240 ; Condition2=107656 ; Condition=203471	8	ng_book_bg_00258	1	15075	1	4	2017		1	1		7100037-1221-1797468519-0163	2					118						7286	58														50			
+shop_sjh_ng	2005	物我同契功(第59层)	Item=item_sjh_jxf,240 ; Condition2=107656 ; Condition=203471	8	ng_book_bg_00259	1	15075	1	4	2017		1	1		7100037-1221-1797468519-0164	2					118						7286	59														50			
+shop_sjh_ng	2007	物我同契功(第60层)	Item=item_sjh_jxf,300;item_exc_fc_mml,20 ; Condition2=111404,111523 ; Condition=203472	8	ng_book_bg_00260	1	15076	1	4	2017		1	1		7100037-1221-1797468519-0165	2					118						7286	60														50			
+shop_sjh_ng	2008	物我同契功(第61层)	Item=item_sjh_jxf,300;item_exc_fc_mml,30 ; Condition2=111404,111523 ; Condition=203472	8	ng_book_bg_00261	1	15077	1	4	2017		1	1		7100037-1221-1797468519-0166	2					118						7286	61														50			
+shop_sjh_ng	2009	物我同契功(第62层)	Item=item_sjh_jxf,300;item_exc_fc_mml,40 ; Condition2=111404,111523 ; Condition=203472	8	ng_book_bg_00262	1	15078	1	4	2017		1	1		7100037-1221-1797468519-0167	2					118						7286	62														50			
+shop_sjh_ng	2010	物我同契功(第63层)	Item=item_sjh_jxf,300;item_exc_fc_mml,60 ; Condition2=111404,111523 ; Condition=203472	8	ng_book_bg_00263	1	15079	1	4	2017		1	1		7100037-1221-1797468519-0168	2					118						7286	63														50			
+shop_sjh_ng	2011	物我同契功(第64层)	Item=item_sjh_jxf,300;item_exc_fc_mml,80 ; Condition2=111404,111523 ; Condition=203472	8	ng_book_bg_00264	1	15080	1	4	2017		1	1		7100037-1221-1797468519-0169	2					118						7286	64														50			
+shop_sjh_ng	2012	物我同契功(第65层)	Item=item_sjh_jxf,300;item_exc_fc_mml,110 ; Condition2=111404,111523 ; Condition=203472	8	ng_book_bg_00265	1	15081	1	4	2017		1	1		7100037-1221-1797468519-0170	2					118						7286	65														50			
+shop_sjh_ng	2013	物我同契功(第66层)	Item=item_sjh_jxf,400;item_exc_fc_mml,150 ; Condition2=111404,111523 ; Condition=203472	8	ng_book_bg_00266	1	15082	1	4	2017		1	1		7100037-1221-1797468519-0171	2					118						7286	66														50			
+shop_sjh_ng	2014	物我同契功(第67层)	Item=item_sjh_jxf,400;item_exc_fc_mml,200;item_exc_fc_hss,60 ; Condition2=111404,111523 ; Condition=203472	8	ng_book_bg_00267	1	15083	1	4	2017		1	1		7100037-1221-1797468519-0172	2					118						7286	67														50			
+shop_sjh_ng	2015	物我同契功(第68层)	Item=item_sjh_jxf,400;item_exc_fc_mml,270;item_exc_fc_hss,90 ; Condition2=111404,111523 ; Condition=203472	8	ng_book_bg_00268	1	15084	1	4	2017		1	1		7100037-1221-1797468519-0173	2					118						7286	68														50			
+shop_sjh_ng	2016	物我同契功(第69层)	Item=item_sjh_jxf,400;item_exc_fc_mml,360;item_exc_fc_hss,130 ; Condition2=111404,111523 ; Condition=203472	8	ng_book_bg_00269	1	15085	1	4	2017		1	1		7100037-1221-1797468519-0174	2					118						7286	69														50			
+shop_sjh_ng	2017	物我同契功(第70层)	Item=item_sjh_jxf,400;item_exc_fc_mml,480;item_exc_fc_hss,190 ; Condition2=111404,111523 ; Condition=203472	8	ng_book_bg_00270	1	15086	1	4	2017		1	1		7100037-1221-1797468519-0175	2					118						7286	70														50			
+shop_sjh_ng	2018	物我同契功(第71层)	Item=item_sjh_jxf,400;item_exc_fc_mml,640;item_exc_fc_hss,270 ; Condition2=111404,111523 ; Condition=203472	8	ng_book_bg_00271	1	15087	1	4	2017		1	1		7100037-1221-1797468519-0176	2					118						7286	71														50			
+shop_sjh_ng	2019	物我同契功(第72层)	Item=item_sjh_jxf,400;item_exc_fc_mml,850;item_exc_fc_hss,380 ; Condition2=111404,111523 ; Condition=203472	8	ng_book_bg_00272	1	15088	1	4	2017		1	1		7100037-1221-1797468519-0177	2					118						7286	72														50			
+shop_sjh_ng	2025	物我同契功(第73层)	Item=item_ysng_bg,20;item_exc_fc_mml,60;item_exc_fc_hss,30 ; Condition2=111404,111523,119003 ; Condition=203472	8	ng_book_bg_00273	1	15089	1	4	2017		1	1		7100037-1221-1797468519-0178	2					118						7286	73														50			
+shop_sjh_ng	2026	物我同契功(第74层)	Item=item_ysng_bg,20;item_exc_fc_mml,60;item_exc_fc_hss,30 ; Condition2=111404,111523,119003 ; Condition=203472	8	ng_book_bg_00274	1	15090	1	4	2017		1	1		7100037-1221-1797468519-0179	2					118						7286	74														50			
+shop_sjh_ng	2027	物我同契功(第75层)	Item=item_ysng_bg,20;item_exc_fc_mml,60;item_exc_fc_hss,30 ; Condition2=111404,111523,119003 ; Condition=203472	8	ng_book_bg_00275	1	15091	1	4	2017		1	1		7100037-1221-1797468519-0180	2					118						7286	75														50			
+shop_sjh_ng	2028	物我同契功(第76层)	Item=item_ysng_bg,20;item_exc_fc_mml,60;item_exc_fc_hss,30 ; Condition2=111404,111523,119003 ; Condition=203472	8	ng_book_bg_00276	1	15092	1	4	2017		1	1		7100037-1221-1797468519-0181	2					118						7286	76														50			
+shop_sjh_ng	2029	物我同契功(第77层)	Item=item_ysng_bg,20;item_exc_fc_mml,60;item_exc_fc_hss,30 ; Condition2=111404,111523,119003 ; Condition=203472	8	ng_book_bg_00277	1	15093	1	4	2017		1	1		7100037-1221-1797468519-0182	2					118						7286	77														50			
+shop_sjh_ng	2030	物我同契功(第78层)	Item=item_ysng_bg,20;item_exc_fc_mml,60;item_exc_fc_hss,30 ; Condition2=111404,111523,119003 ; Condition=203472	8	ng_book_bg_00278	1	15094	1	4	2017		1	1		7100037-1221-1797468519-0183	2					118						7286	78														50			
+shop_sjh_ng	2031	物我同契功(第79层)	Item=item_ysng_bg,40;item_exc_fc_mml,120;item_exc_fc_hss,60 ; Condition2=111404,111523,119003 ; Condition=203472	8	ng_book_bg_00279	1	15095	1	4	2017		1	1		7100037-1221-1797468519-0184	2					118						7286	79														50			
+shop_sjh_ng	2032	物我同契功(第80层)	Item=item_ysng_bg,40;item_exc_fc_mml,120;item_exc_fc_hss,60 ; Condition2=111404,111523,119003 ; Condition=203472	8	ng_book_bg_00280	1	15096	1	4	2017		1	1		7100037-1221-1797468519-0185	2					118						7286	80														50			
+shop_sjh_ng	2033	物我同契功(第81层)	Item=item_ysng_bg,80;item_exc_fc_mml,240;item_exc_fc_hss,120 ; Condition2=111404,111523,119003 ; Condition=203472	8	ng_book_bg_00281	1	15097	1	4	2017		1	1		7100037-1221-1797468519-0186	2					118						7286	81														50			
+shop_sjh_wx02	1	悬衡揣物（第1页）	Item=item_sjh_jxf,10;item_trad_xmp,2 ; Condition=203466	8	book_CS_bg_wch0101	1	15107	1	4	2017	6	1	10		7100037-1221-1797468519-0283	2					118						7295	1														50			
+shop_sjh_wx02	2	鬼魅量裁（第1页）	Item=item_sjh_jxf,10;item_trad_xmp,2 ; Condition=203466	8	book_CS_bg_wch0201	1	15107	1	4	2017	6	1	10		7100037-1221-1797468519-0284	2					118						7296	1														50			
+shop_sjh_wx02	3	千斤压梢（第1页）	Item=item_sjh_jxf,10;item_trad_xmp,2 ; Condition=203466	8	book_CS_bg_wch0301	1	15107	1	4	2017	6	1	10		7100037-1221-1797468519-0285	2					118						7297	1														50			
+shop_sjh_wx02	4	颠斤播两（第1页）	Item=item_sjh_jxf,10;item_trad_xmp,2 ; Condition=203466	8	book_CS_bg_wch0401	1	15107	1	4	2017	6	1	10		7100037-1221-1797468519-0286	2					118						7298	1														50			
+shop_sjh_wx02	5	因果难断（第1页）	Item=item_sjh_jxf,10;item_trad_xmp,2 ; Condition=203466	8	book_CS_bg_wch0501	1	15107	1	4	2017	6	1	10		7100037-1221-1797468519-0287	2					118						7299	1														50			
+shop_sjh_wx02	6	天地低昂（第1页）	Item=item_sjh_jxf,10;item_trad_xmp,2 ; Condition=203466	8	book_CS_bg_wch0601	1	15107	1	4	2017	6	1	10		7100037-1221-1797468519-0288	2					118						7300	1														50			
+shop_sjh_wx02	7	无常晃影（第1页）	Item=item_sjh_jxf,10;item_trad_xmp,2 ; Condition=203466	8	book_CS_bg_wch0701	1	15107	1	4	2017	6	1	10		7100037-1221-1797468519-0289	2					118						7301	1														50			
+shop_sjh_wx02	8	一秤定魂（第1页）	Item=item_sjh_jxf,10;item_trad_xmp,2 ; Condition=203466	8	book_CS_bg_wch0801	1	15107	1	4	2017	6	1	10		7100037-1221-1797468519-0290	2					118						7302	1														50			
+shop_sjh_wx02	27	千斤压梢（第3页）	Item=item_sjh_jxf,10;item_trad_xmp,6 ; Condition=203466	8	book_CS_bg_wch0303	1	15109	1	4	2017	6	1	10		7100037-1221-1797468519-0301	2					118						7297	3														50			
+shop_sjh_wx02	28	颠斤播两（第3页）	Item=item_sjh_jxf,10;item_trad_xmp,6 ; Condition=203466	8	book_CS_bg_wch0403	1	15109	1	4	2017	6	1	10		7100037-1221-1797468519-0302	2					118						7298	3														50			
+shop_sjh_wx02	29	因果难断（第3页）	Item=item_sjh_jxf,10;item_trad_xmp,6 ; Condition=203466	8	book_CS_bg_wch0503	1	15109	1	4	2017	6	1	10		7100037-1221-1797468519-0303	2					118						7299	3														50			
+shop_sjh_wx02	30	天地低昂（第3页）	Item=item_sjh_jxf,10;item_trad_xmp,6 ; Condition=203466	8	book_CS_bg_wch0603	1	15109	1	4	2017	6	1	10		7100037-1221-1797468519-0304	2					118						7300	3														50			
+shop_sjh_wx02	31	无常晃影（第3页）	Item=item_sjh_jxf,10;item_trad_xmp,6 ; Condition=203466	8	book_CS_bg_wch0703	1	15109	1	4	2017	6	1	10		7100037-1221-1797468519-0305	2					118						7301	3														50			
+shop_sjh_wx02	32	一秤定魂（第3页）	Item=item_sjh_jxf,10;item_trad_xmp,6 ; Condition=203466	8	book_CS_bg_wch0803	1	15109	1	4	2017	6	1	10		7100037-1221-1797468519-0306	2					118						7302	3														50			
+shop_sjh_wx02	501	悬衡揣物（第4页）	Item=item_sjh_jxf,10;item_trad_xmp,8 ; Condition=203466	8	book_CS_bg_wch0104	1	15110	1	4	2017	6	1	10		7100037-1221-1797468519-0307	2					118						7295	4														50			
+shop_sjh_wx02	502	鬼魅量裁（第4页）	Item=item_sjh_jxf,10;item_trad_xmp,8 ; Condition=203466	8	book_CS_bg_wch0204	1	15110	1	4	2017	6	1	10		7100037-1221-1797468519-0308	2					118						7296	4														50			
+shop_sjh_wx02	503	千斤压梢（第4页）	Item=item_sjh_jxf,10;item_trad_xmp,8 ; Condition=203466	8	book_CS_bg_wch0304	1	15110	1	4	2017	6	1	10		7100037-1221-1797468519-0309	2					118						7297	4														50			
+shop_sjh_wx02	517	因果难断（第5页）	Item=item_sjh_jxf,10;item_trad_xmp,10 ; Condition=203466	8	book_CS_bg_wch0505	1	15111	1	4	2017	6	1	10		7100037-1221-1797468519-0319	2					118						7299	5														50			
+shop_sjh_wx02	518	天地低昂（第5页）	Item=item_sjh_jxf,10;item_trad_xmp,10 ; Condition=203466	8	book_CS_bg_wch0605	1	15111	1	4	2017	6	1	10		7100037-1221-1797468519-0320	2					118						7300	5														50			
+shop_sjh_wx02	519	无常晃影（第5页）	Item=item_sjh_jxf,10;item_trad_xmp,10 ; Condition=203466	8	book_CS_bg_wch0705	1	15111	1	4	2017	6	1	10		7100037-1221-1797468519-0321	2					118						7301	5														50			
+shop_sjh_wx02	520	一秤定魂（第5页）	Item=item_sjh_jxf,10;item_trad_xmp,10 ; Condition=203466	8	book_CS_bg_wch0805	1	15111	1	4	2017	6	1	10		7100037-1221-1797468519-0322	2					118						7302	5														50			
+shop_sjh_wx02	525	悬衡揣物（第6页）	Item=item_sjh_jxf,16;item_trad_xmp,12 ; Condition=203466	8	book_CS_bg_wch0106	1	15112	1	4	2017	6	1	10		7100037-1221-1797468519-0323	2					118						7295	6														50			
+shop_sjh_wx02	526	鬼魅量裁（第6页）	Item=item_sjh_jxf,16;item_trad_xmp,12 ; Condition=203466	8	book_CS_bg_wch0206	1	15112	1	4	2017	6	1	10		7100037-1221-1797468519-0324	2					118						7296	6														50			
+shop_sjh_wx02	527	千斤压梢（第6页）	Item=item_sjh_jxf,16;item_trad_xmp,12 ; Condition=203466	8	book_CS_bg_wch0306	1	15112	1	4	2017	6	1	10		7100037-1221-1797468519-0325	2					118						7297	6														50			
+shop_sjh_wx02	528	颠斤播两（第6页）	Item=item_sjh_jxf,16;item_trad_xmp,12 ; Condition=203466	8	book_CS_bg_wch0406	1	15112	1	4	2017	6	1	10		7100037-1221-1797468519-0326	2					118						7298	6														50			
+shop_sjh_wx02	529	因果难断（第6页）	Item=item_sjh_jxf,16;item_trad_xmp,12 ; Condition=203466	8	book_CS_bg_wch0506	1	15112	1	4	2017	6	1	10		7100037-1221-1797468519-0327	2					118						7299	6														50			
+shop_sjh_wx02	530	天地低昂（第6页）	Item=item_sjh_jxf,16;item_trad_xmp,12 ; Condition=203466	8	book_CS_bg_wch0606	1	15112	1	4	2017	6	1	10		7100037-1221-1797468519-0328	2					118						7300	6														50			
+shop_sjh_wx02	531	无常晃影（第6页）	Item=item_sjh_jxf,16;item_trad_xmp,12 ; Condition=203466	8	book_CS_bg_wch0706	1	15112	1	4	2017	6	1	10		7100037-1221-1797468519-0329	2					118						7301	6														50			
+shop_sjh_wx02	532	一秤定魂（第6页）	Item=item_sjh_jxf,16;item_trad_xmp,12 ; Condition=203466	8	book_CS_bg_wch0806	1	15112	1	4	2017	6	1	10		7100037-1221-1797468519-0330	2					118						7302	6														50			
+shop_sjh_wx02	1001	悬衡揣物（第7页）	Item=item_sjh_jxf,20;item_trad_xmp,14 ; Condition=203468	8	book_CS_bg_wch0107	1	15113	1	4	2017	6	1	10		7100037-1221-1797468519-0331	2					118						7295	7														50			
+shop_sjh_wx02	1002	鬼魅量裁（第7页）	Item=item_sjh_jxf,20;item_trad_xmp,14 ; Condition=203468	8	book_CS_bg_wch0207	1	15113	1	4	2017	6	1	10		7100037-1221-1797468519-0332	2					118						7296	7														50			
+shop_sjh_wx02	1003	千斤压梢（第7页）	Item=item_sjh_jxf,20;item_trad_xmp,14 ; Condition=203468	8	book_CS_bg_wch0307	1	15113	1	4	2017	6	1	10		7100037-1221-1797468519-0333	2					118						7297	7														50			
+shop_sjh_wx02	1004	颠斤播两（第7页）	Item=item_sjh_jxf,20;item_trad_xmp,14 ; Condition=203468	8	book_CS_bg_wch0407	1	15113	1	4	2017	6	1	10		7100037-1221-1797468519-0334	2					118						7298	7														50			
+shop_sjh_wx02	1005	因果难断（第7页）	Item=item_sjh_jxf,20;item_trad_xmp,14 ; Condition=203468	8	book_CS_bg_wch0507	1	15113	1	4	2017	6	1	10		7100037-1221-1797468519-0335	2					118						7299	7														50			
+shop_sjh_wx02	1006	天地低昂（第7页）	Item=item_sjh_jxf,20;item_trad_xmp,14 ; Condition=203468	8	book_CS_bg_wch0607	1	15113	1	4	2017	6	1	10		7100037-1221-1797468519-0336	2					118						7300	7														50			
+shop_sjh_wx02	1007	无常晃影（第7页）	Item=item_sjh_jxf,20;item_trad_xmp,14 ; Condition=203468	8	book_CS_bg_wch0707	1	15113	1	4	2017	6	1	10		7100037-1221-1797468519-0337	2					118						7301	7														50			
+shop_sjh_wx02	1008	一秤定魂（第7页）	Item=item_sjh_jxf,20;item_trad_xmp,14 ; Condition=203468	8	book_CS_bg_wch0807	1	15113	1	4	2017	6	1	10		7100037-1221-1797468519-0338	2					118						7302	7														50			
+shop_sjh_wx02	1013	悬衡揣物（第8页）	Item=item_sjh_jxf,30;item_trad_xmp,16 ; Condition=203468	8	book_CS_bg_wch0108	1	15114	1	4	2017	6	1	10		7100037-1221-1797468519-0339	2					118						7295	8														50			
+shop_sjh_wx02	1014	鬼魅量裁（第8页）	Item=item_sjh_jxf,30;item_trad_xmp,16 ; Condition=203468	8	book_CS_bg_wch0208	1	15114	1	4	2017	6	1	10		7100037-1221-1797468519-0340	2					118						7296	8														50			
+shop_sjh_wx02	1015	千斤压梢（第8页）	Item=item_sjh_jxf,30;item_trad_xmp,16 ; Condition=203468	8	book_CS_bg_wch0308	1	15114	1	4	2017	6	1	10		7100037-1221-1797468519-0341	2					118						7297	8														50			
+shop_sjh_wx02	1016	颠斤播两（第8页）	Item=item_sjh_jxf,30;item_trad_xmp,16 ; Condition=203468	8	book_CS_bg_wch0408	1	15114	1	4	2017	6	1	10		7100037-1221-1797468519-0342	2					118						7298	8														50			
+shop_sjh_wx02	1017	因果难断（第8页）	Item=item_sjh_jxf,30;item_trad_xmp,16 ; Condition=203468	8	book_CS_bg_wch0508	1	15114	1	4	2017	6	1	10		7100037-1221-1797468519-0343	2					118						7299	8														50			
+shop_sjh_wx02	1018	天地低昂（第8页）	Item=item_sjh_jxf,30;item_trad_xmp,16 ; Condition=203468	8	book_CS_bg_wch0608	1	15114	1	4	2017	6	1	10		7100037-1221-1797468519-0344	2					118						7300	8														50			
+shop_sjh_wx02	1019	无常晃影（第8页）	Item=item_sjh_jxf,30;item_trad_xmp,16 ; Condition=203468	8	book_CS_bg_wch0708	1	15114	1	4	2017	6	1	10		7100037-1221-1797468519-0345	2					118						7301	8														50			
+shop_sjh_wx02	1020	一秤定魂（第8页）	Item=item_sjh_jxf,30;item_trad_xmp,16 ; Condition=203468	8	book_CS_bg_wch0808	1	15114	1	4	2017	6	1	10		7100037-1221-1797468519-0346	2					118						7302	8														50			
+shop_sjh_wx02	1025	悬衡揣物（第9页）	Item=item_sjh_jxf,40;item_trad_xmp,18 ; Condition=203471	8	book_CS_bg_wch0109	1	15115	1	4	2017	6	1	10		7100037-1221-1797468519-0347	2					118						7295	9														50			
+shop_sjh_wx02	1026	鬼魅量裁（第9页）	Item=item_sjh_jxf,40;item_trad_xmp,18 ; Condition=203471	8	book_CS_bg_wch0209	1	15115	1	4	2017	6	1	10		7100037-1221-1797468519-0348	2					118						7296	9														50			
+shop_sjh_wx02	1027	千斤压梢（第9页）	Item=item_sjh_jxf,40;item_trad_xmp,18 ; Condition=203471	8	book_CS_bg_wch0309	1	15115	1	4	2017	6	1	10		7100037-1221-1797468519-0349	2					118						7297	9														50			
+shop_sjh_wx02	1028	颠斤播两（第9页）	Item=item_sjh_jxf,40;item_trad_xmp,18 ; Condition=203471	8	book_CS_bg_wch0409	1	15115	1	4	2017	6	1	10		7100037-1221-1797468519-0350	2					118						7298	9														50			
+shop_sjh_wx02	1029	因果难断（第9页）	Item=item_sjh_jxf,40;item_trad_xmp,18 ; Condition=203471	8	book_CS_bg_wch0509	1	15115	1	4	2017	6	1	10		7100037-1221-1797468519-0351	2					118						7299	9														50			
+shop_sjh_wx02	1030	天地低昂（第9页）	Item=item_sjh_jxf,40;item_trad_xmp,18 ; Condition=203471	8	book_CS_bg_wch0609	1	15115	1	4	2017	6	1	10		7100037-1221-1797468519-0352	2					118						7300	9														50			
+shop_sjh_wx02	1031	无常晃影（第9页）	Item=item_sjh_jxf,40;item_trad_xmp,18 ; Condition=203471	8	book_CS_bg_wch0709	1	15115	1	4	2017	6	1	10		7100037-1221-1797468519-0353	2					118						7301	9														50			
+shop_sjh_wx02	1032	一秤定魂（第9页）	Item=item_sjh_jxf,40;item_trad_xmp,18 ; Condition=203471	8	book_CS_bg_wch0809	1	15115	1	4	2017	6	1	10		7100037-1221-1797468519-0354	2					118						7302	9														50			
+shop_sjh_wx02	1501	悬衡揣物（第10页）	Item=item_sjh_jxf,50;item_trad_xmp,20 ; Condition=203471	8	book_CS_bg_wch0110	1	15116	1	4	2017	6	1	10		7100037-1221-1797468519-0355	2					118						7295	10														50			
+shop_sjh_wx02	1502	鬼魅量裁（第10页）	Item=item_sjh_jxf,50;item_trad_xmp,20 ; Condition=203471	8	book_CS_bg_wch0210	1	15116	1	4	2017	6	1	10		7100037-1221-1797468519-0356	2					118						7296	10														50			
+shop_sjh_wx02	1503	千斤压梢（第10页）	Item=item_sjh_jxf,50;item_trad_xmp,20 ; Condition=203471	8	book_CS_bg_wch0310	1	15116	1	4	2017	6	1	10		7100037-1221-1797468519-0357	2					118						7297	10														50			
+shop_sjh_wx02	1504	颠斤播两（第10页）	Item=item_sjh_jxf,50;item_trad_xmp,20 ; Condition=203471	8	book_CS_bg_wch0410	1	15116	1	4	2017	6	1	10		7100037-1221-1797468519-0358	2					118						7298	10														50			
+shop_sjh_wx02	1505	因果难断（第10页）	Item=item_sjh_jxf,50;item_trad_xmp,20 ; Condition=203471	8	book_CS_bg_wch0510	1	15116	1	4	2017	6	1	10		7100037-1221-1797468519-0359	2					118						7299	10														50			
+shop_sjh_wx02	1506	天地低昂（第10页）	Item=item_sjh_jxf,50;item_trad_xmp,20 ; Condition=203471	8	book_CS_bg_wch0610	1	15116	1	4	2017	6	1	10		7100037-1221-1797468519-0360	2					118						7300	10														50			
+shop_sjh_wx02	1507	无常晃影（第10页）	Item=item_sjh_jxf,50;item_trad_xmp,20 ; Condition=203471	8	book_CS_bg_wch0710	1	15116	1	4	2017	6	1	10		7100037-1221-1797468519-0361	2					118						7301	10														50			
+shop_sjh_wx02	1508	一秤定魂（第10页）	Item=item_sjh_jxf,50;item_trad_xmp,20 ; Condition=203471	8	book_CS_bg_wch0810	1	15116	1	4	2017	6	1	10		7100037-1221-1797468519-0362	2					118						7302	10														50			
+shop_sjh_wx02	1513	悬衡揣物（第11页）	Item=item_sjh_jxf,80;item_trad_xmp,30;item_exc_fc_mml,80 ; Condition2=111404,111523 ; Condition=203472	8	book_CS_bg_wch0111	1	15117	1	4	2017	6	1	10		7100037-1221-1797468519-0363	2					118						7295	11														50			
+shop_sjh_wx02	1514	鬼魅量裁（第11页）	Item=item_sjh_jxf,80;item_trad_xmp,30;item_exc_fc_mml,80 ; Condition2=111404,111523 ; Condition=203472	8	book_CS_bg_wch0211	1	15117	1	4	2017	6	1	10		7100037-1221-1797468519-0364	2					118						7296	11														50			
+shop_sjh_wx02	1515	千斤压梢（第11页）	Item=item_sjh_jxf,80;item_trad_xmp,30;item_exc_fc_mml,80 ; Condition2=111404,111523 ; Condition=203472	8	book_CS_bg_wch0311	1	15117	1	4	2017	6	1	10		7100037-1221-1797468519-0365	2					118						7297	11														50			
+shop_sjh_wx02	1516	颠斤播两（第11页）	Item=item_sjh_jxf,80;item_trad_xmp,30;item_exc_fc_mml,80 ; Condition2=111404,111523 ; Condition=203472	8	book_CS_bg_wch0411	1	15117	1	4	2017	6	1	10		7100037-1221-1797468519-0366	2					118						7298	11														50			
+shop_sjh_wx02	1517	因果难断（第11页）	Item=item_sjh_jxf,80;item_trad_xmp,30;item_exc_fc_mml,80 ; Condition2=111404,111523 ; Condition=203472	8	book_CS_bg_wch0511	1	15117	1	4	2017	6	1	10		7100037-1221-1797468519-0367	2					118						7299	11														50			
+shop_sjh_wx02	1518	天地低昂（第11页）	Item=item_sjh_jxf,80;item_trad_xmp,30;item_exc_fc_mml,80 ; Condition2=111404,111523 ; Condition=203472	8	book_CS_bg_wch0611	1	15117	1	4	2017	6	1	10		7100037-1221-1797468519-0368	2					118						7300	11														50			
+shop_sjh_wx02	1519	无常晃影（第11页）	Item=item_sjh_jxf,80;item_trad_xmp,30;item_exc_fc_mml,80 ; Condition2=111404,111523 ; Condition=203472	8	book_CS_bg_wch0711	1	15117	1	4	2017	6	1	10		7100037-1221-1797468519-0369	2					118						7301	11														50			
+shop_sjh_wx02	1520	一秤定魂（第11页）	Item=item_sjh_jxf,80;item_trad_xmp,30;item_exc_fc_mml,80 ; Condition2=111404,111523 ; Condition=203472	8	book_CS_bg_wch0811	1	15117	1	4	2017	6	1	10		7100037-1221-1797468519-0370	2					118						7302	11														50			
+shop_sjh_wx02	1525	悬衡揣物（第12页）	Item=item_sjh_jxf,120;item_trad_xmp,40;item_exc_fc_mml,110 ; Condition2=111404,111523 ; Condition=203472	8	book_CS_bg_wch0112	1	15118	1	4	2017	6	1	10		7100037-1221-1797468519-0371	2					118						7295	12														50			
+shop_sjh_wx02	1526	鬼魅量裁（第12页）	Item=item_sjh_jxf,120;item_trad_xmp,40;item_exc_fc_mml,110 ; Condition2=111404,111523 ; Condition=203472	8	book_CS_bg_wch0212	1	15118	1	4	2017	6	1	10		7100037-1221-1797468519-0372	2					118						7296	12														50			
+shop_sjh_wx02	1527	千斤压梢（第12页）	Item=item_sjh_jxf,120;item_trad_xmp,40;item_exc_fc_mml,110 ; Condition2=111404,111523 ; Condition=203472	8	book_CS_bg_wch0312	1	15118	1	4	2017	6	1	10		7100037-1221-1797468519-0373	2					118						7297	12														50			
+shop_sjh_wx02	1528	颠斤播两（第12页）	Item=item_sjh_jxf,120;item_trad_xmp,40;item_exc_fc_mml,110 ; Condition2=111404,111523 ; Condition=203472	8	book_CS_bg_wch0412	1	15118	1	4	2017	6	1	10		7100037-1221-1797468519-0374	2					118						7298	12														50			
+shop_sjh_wx02	1529	因果难断（第12页）	Item=item_sjh_jxf,120;item_trad_xmp,40;item_exc_fc_mml,110 ; Condition2=111404,111523 ; Condition=203472	8	book_CS_bg_wch0512	1	15118	1	4	2017	6	1	10		7100037-1221-1797468519-0375	2					118						7299	12														50			
+shop_sjh_wx02	1530	天地低昂（第12页）	Item=item_sjh_jxf,120;item_trad_xmp,40;item_exc_fc_mml,110 ; Condition2=111404,111523 ; Condition=203472	8	book_CS_bg_wch0612	1	15118	1	4	2017	6	1	10		7100037-1221-1797468519-0376	2					118						7300	12														50			
+shop_sjh_wx02	1531	无常晃影（第12页）	Item=item_sjh_jxf,120;item_trad_xmp,40;item_exc_fc_mml,110 ; Condition2=111404,111523 ; Condition=203472	8	book_CS_bg_wch0712	1	15118	1	4	2017	6	1	10		7100037-1221-1797468519-0377	2					118						7301	12														50			
+shop_sjh_wx02	1532	一秤定魂（第12页）	Item=item_sjh_jxf,120;item_trad_xmp,40;item_exc_fc_mml,110 ; Condition2=111404,111523 ; Condition=203472	8	book_CS_bg_wch0812	1	15118	1	4	2017	6	1	10		7100037-1221-1797468519-0378	2					118						7302	12														50			
+shop_sjh_zw	1	【大巧若拙经】参悟本	Item=item_sjh_jxf,8	8	pz_ng_bg_001	1	15140	1	1	190		2	1		7100037-1221-1797468519-0412	3			1	1																	1	100	100	2	FacultyBook	50			
+shop_sjh_zw	2	【物我同契功】参悟本	Item=item_sjh_jxf,16	8	pz_ng_bg_002	1	15141	1	1	190		2	1		7100037-1221-1797468519-0413	3			1	1																	1	100	100	2	FacultyBook	50			
+shop_sjh_zw	7	经脉3-4	Item=item_sjh_jxf,1 ; Condition2=17119 ; Condition=17368	8	jmitem_actadd_03	1	15142	1	6	8	6	1	1		7100037-1221-1797468519-0414	2					117								120				2	1000											
+shop_sjh_zw	8	经脉4-5	Item=item_sjh_jxf,1 ; Condition2=17146 ; Condition=17369,17050	8	jmitem_actadd_04	1	15143	1	6	8	6	1	1		7100037-1221-1797468519-0415	2					117								120				2	1000											
+shop_sjh_zw	9	经脉5-6	Item=item_sjh_jxf,1 ; Condition2=17146 ; Condition=17370,18710	8	jmitem_actadd_05	1	15144	1	6	8	6	1	1		7100037-1221-1797468519-0416	2					117								120				2	1000											
+shop_sjh_zw	10	经脉6-7	Item=item_sjh_jxf,1 ; Condition2=101380 ; Condition=17371,18711	8	jmitem_actadd_06	1	15145	1	6	8	6	1	1		7100037-1221-1797468519-0417	2					117								120				2	1000											
+shop_sjh_zw	11	经脉7-8	Item=item_sjh_jxf,1 ; Condition2=107656 ; Condition=109370,109371	8	jmitem_actadd_07	1	15146	1	6	8	6	1	1		7100037-1221-1797468519-0418	2					117								120				2	1000											
+shop_sjh_zw	13	百工神技会提前出师道具	Item=item_sjh_jxf,200	8	item_nmp_cspz_shenjihui	1	15147	1	4	1200		4	1		7100037-1221-1797468519-0419	21														1												50			
+shop_sjh_zw	19	减少长乐坊法度值10点	Item=item_force_newschool_huiguosuipian,30	8	reduce_SchoolRule_29	1	14489	1	3	230	6	1	500		7100037-1221-1797468519-0420	1				1	118												2	1000											
+shop_sjh_zw	36	功绩劵	Prop=ContributionScore,150	8	taskitem_gongji_150	1	12758	1	6	60		4	1		7100037-1221-1797468519-0421	51														1															
+shop_sjh_zx	1	千斤坠（第1页）	Item=item_sjh_jxf,10 ; Condition=203467	8	book_CS_single_bg2_01	1	15134	1	4	2017	6	1	10		7100037-1221-1797468519-0406	2					118						7304	1														50			
+shop_sjh_zx	2	千斤坠（第2页）	Item=item_sjh_jxf,200 ; Condition=203469	8	book_CS_single_bg2_02	1	15135	1	4	2017	6	1	10		7100037-1221-1797468519-0407	2					118						7304	2														50			
+shop_sjh_zx	3	千斤坠（第3页）	Item=item_sjh_jxf,300 ; Condition=203471	8	book_CS_single_bg2_03	1	15136	1	4	2017	6	1	10		7100037-1221-1797468519-0408	2					118						7304	3														50			
+shop_sjh_zx	7	因果定（第1页）	Item=item_sjh_jxf,10 ; Condition=203469	8	book_CS_single_bg3_01	1	15137	1	4	2017	6	1	10		7100037-1221-1797468519-0409	2					118						7305	1														50			
+shop_sjh_zx	8	因果定（第2页）	Item=item_sjh_jxf,200 ; Condition=203470	8	book_CS_single_bg3_02	1	15138	1	4	2017	6	1	10		7100037-1221-1797468519-0410	2					118						7305	2														50			
+shop_sjh_zx	9	因果定（第3页）	Item=item_sjh_jxf,300 ; Condition=203471	8	book_CS_single_bg3_03	1	15139	1	4	2017	6	1	10		7100037-1221-1797468519-0411	2					118						7305	3														50			
+Shop_tianti_01	1	暗香疏影(入门篇)	Item=cjbook_CS_jh_myjf,10 ; BindStatus=1	8	book_CS_jh_myjf01_1st	1	11471		6	23	6	1	10		7100037-014-1797468614-2303	1			1	1	118						5409	3																	
+Shop_tianti_01	2	敛影逃形(入门篇)	Item=cjbook_CS_jh_myjf,10 ; BindStatus=1	8	book_CS_jh_myjf02_1st	1	11471		6	23	6	1	10		7100037-014-1797468614-2304	1			1	1	118						5410	3																	
+Shop_tianti_01	3	形影不离(入门篇)	Item=cjbook_CS_jh_myjf,10 ; BindStatus=1	8	book_CS_jh_myjf03_1st	1	11471		6	23	6	1	10		7100037-014-1797468614-2305	1			1	1	118						5411	3																	
+Shop_tianti_01	4	杯弓蛇影(入门篇)	Item=cjbook_CS_jh_myjf,10 ; BindStatus=1	8	book_CS_jh_myjf04_1st	1	11471		6	23	6	1	10		7100037-014-1797468614-2306	1			1	1	118						5412	3																	
+Shop_tianti_01	5	惊魂未定(入门篇)	Item=cjbook_CS_jh_myjf,10 ; BindStatus=1	8	book_CS_jh_myjf05_1st	1	11471		6	23	6	1	10		7100037-014-1797468614-2307	1			1	1	118						5413	3																	
+Shop_tianti_01	6	韬形灭影(入门篇)	Item=cjbook_CS_jh_myjf,10 ; BindStatus=1	8	book_CS_jh_myjf06_1st	1	11471		6	23	6	1	10		7100037-014-1797468614-2308	1			1	1	118						5414	3																	
+Shop_tianti_01	7	魅影幢幢(入门篇)	Item=cjbook_CS_jh_myjf,10 ; BindStatus=1	8	book_CS_jh_myjf07_1st	1	11471		6	23	6	1	10		7100037-014-1797468614-2309	1			1	1	118						5415	3																	
+Shop_tianti_01	8	鬼步斩影(入门篇)	Item=cjbook_CS_jh_myjf,10 ; BindStatus=1	8	book_CS_jh_myjf08_1st	1	11471		6	23	6	1	10		7100037-014-1797468614-2310	1			1	1	118						5416	3																	
+Shop_tianti_01	26	敛影逃形（第五页）	Item=cjbook_CS_jh_myjf,5 ; Condition2=112244 ; BindStatus=1	8	book_CS_jh_myjf0205	1	11473		6	2017	6	1	10		7100037-014-1797468614-2320	1			1	1	118						5410	5																	
+Shop_tianti_01	27	形影不离（第五页）	Item=cjbook_CS_jh_myjf,5 ; Condition2=112244 ; BindStatus=1	8	book_CS_jh_myjf0305	1	11473		6	2017	6	1	10		7100037-014-1797468614-2321	1			1	1	118						5411	5																	
+Shop_tianti_01	28	杯弓蛇影（第五页）	Item=cjbook_CS_jh_myjf,5 ; Condition2=112244 ; BindStatus=1	8	book_CS_jh_myjf0405	1	11473		6	2017	6	1	10		7100037-014-1797468614-2322	1			1	1	118						5412	5																	
+Shop_tianti_01	29	惊魂未定（第五页）	Item=cjbook_CS_jh_myjf,5 ; Condition2=112244 ; BindStatus=1	8	book_CS_jh_myjf0505	1	11473		6	2017	6	1	10		7100037-014-1797468614-2323	1			1	1	118						5413	5																	
+Shop_tianti_01	30	韬形灭影（第五页）	Item=cjbook_CS_jh_myjf,5 ; Condition2=112244 ; BindStatus=1	8	book_CS_jh_myjf0605	1	11473		6	2017	6	1	10		7100037-014-1797468614-2324	1			1	1	118						5414	5																	
+Shop_tianti_01	31	魅影幢幢（第五页）	Item=cjbook_CS_jh_myjf,5 ; Condition2=112244 ; BindStatus=1	8	book_CS_jh_myjf0705	1	11473		6	2017	6	1	10		7100037-014-1797468614-2325	1			1	1	118						5415	5																	
+Shop_tianti_01	32	鬼步斩影（第五页）	Item=cjbook_CS_jh_myjf,5 ; Condition2=112244 ; BindStatus=1	8	book_CS_jh_myjf0805	1	11473		6	2017	6	1	10		7100037-014-1797468614-2326	1			1	1	118						5416	5																	
+Shop_tianti_01	501	暗香疏影（第六页）	Item=cjbook_CS_jh_myjf,5 ; Condition2=112244 ; BindStatus=1	8	book_CS_jh_myjf0106	1	11473		6	2017	6	1	10		7100037-014-1797468614-2327	1			1	1	118						5409	6																	
+Shop_tianti_01	502	敛影逃形（第六页）	Item=cjbook_CS_jh_myjf,5 ; Condition2=112244 ; BindStatus=1	8	book_CS_jh_myjf0206	1	11473		6	2017	6	1	10		7100037-014-1797468614-2328	1			1	1	118						5410	6																	
+Shop_tianti_01	503	形影不离（第六页）	Item=cjbook_CS_jh_myjf,5 ; Condition2=112244 ; BindStatus=1	8	book_CS_jh_myjf0306	1	11473		6	2017	6	1	10		7100037-014-1797468614-2329	1			1	1	118						5411	6																	
+Shop_tianti_01	504	杯弓蛇影（第六页）	Item=cjbook_CS_jh_myjf,5 ; Condition2=112244 ; BindStatus=1	8	book_CS_jh_myjf0406	1	11473		6	2017	6	1	10		7100037-014-1797468614-2330	1			1	1	118						5412	6																	
+Shop_tianti_01	505	惊魂未定（第六页）	Item=cjbook_CS_jh_myjf,5 ; Condition2=112244 ; BindStatus=1	8	book_CS_jh_myjf0506	1	11473		6	2017	6	1	10		7100037-014-1797468614-2331	1			1	1	118						5413	6																	
+Shop_tianti_01	506	韬形灭影（第六页）	Item=cjbook_CS_jh_myjf,5 ; Condition2=112244 ; BindStatus=1	8	book_CS_jh_myjf0606	1	11473		6	2017	6	1	10		7100037-014-1797468614-2332	1			1	1	118						5414	6																	
+Shop_tianti_01	507	魅影幢幢（第六页）	Item=cjbook_CS_jh_myjf,5 ; Condition2=112244 ; BindStatus=1	8	book_CS_jh_myjf0706	1	11473		6	2017	6	1	10		7100037-014-1797468614-2333	1			1	1	118						5415	6																	
+Shop_tianti_01	508	鬼步斩影（第六页）	Item=cjbook_CS_jh_myjf,5 ; Condition2=112244 ; BindStatus=1	8	book_CS_jh_myjf0806	1	11473		6	2017	6	1	10		7100037-014-1797468614-2334	1			1	1	118						5416	6																	
+Shop_tianti_01	513	暗香疏影（第七页）	Item=cjbook_CS_jh_myjf,10 ; Condition2=101379 ; BindStatus=1	8	book_CS_jh_myjf0107	1	11474		6	2017	6	1	10		7100037-014-1797468614-2335	1			1	1	118						5409	7																	
+Shop_tianti_01	514	敛影逃形（第七页）	Item=cjbook_CS_jh_myjf,10 ; Condition2=101379 ; BindStatus=1	8	book_CS_jh_myjf0207	1	11474		6	2017	6	1	10		7100037-014-1797468614-2336	1			1	1	118						5410	7																	
+Shop_tianti_01	515	形影不离（第七页）	Item=cjbook_CS_jh_myjf,10 ; Condition2=101379 ; BindStatus=1	8	book_CS_jh_myjf0307	1	11474		6	2017	6	1	10		7100037-014-1797468614-2337	1			1	1	118						5411	7																	
+Shop_tianti_01	516	杯弓蛇影（第七页）	Item=cjbook_CS_jh_myjf,10 ; Condition2=101379 ; BindStatus=1	8	book_CS_jh_myjf0407	1	11474		6	2017	6	1	10		7100037-014-1797468614-2338	1			1	1	118						5412	7																	
+Shop_tianti_01	531	魅影幢幢（第八页）	Item=cjbook_CS_jh_myjf,10 ; Condition2=101379 ; BindStatus=1	8	book_CS_jh_myjf0708	1	11474		6	2017	6	1	10		7100037-014-1797468614-2349	1			1	1	118						5415	8																	
+Shop_tianti_01	532	鬼步斩影（第八页）	Item=cjbook_CS_jh_myjf,10 ; Condition2=101379 ; BindStatus=1	8	book_CS_jh_myjf0808	1	11474		6	2017	6	1	10		7100037-014-1797468614-2350	1			1	1	118						5416	8																	
+Shop_tianti_01	1001	书	Item=cjbook_CS_jh_myjf,10 ; Condition2=101379 ; BindStatus=1	8	book_CS_jh_myjf0109	1	11475		6	2017		1	10		7100037-014-1797468614-2351	1			1	1	118						5409	9																	
+Shop_tianti_01	1002	书	Item=cjbook_CS_jh_myjf,10 ; Condition2=101379 ; BindStatus=1	8	book_CS_jh_myjf0209	1	11475		6	2017		1	10		7100037-014-1797468614-2352	1			1	1	118						5410	9																	
+Shop_tianti_01	1003	书	Item=cjbook_CS_jh_myjf,10 ; Condition2=101379 ; BindStatus=1	8	book_CS_jh_myjf0309	1	11475		6	2017		1	10		7100037-014-1797468614-2353	1			1	1	118						5411	9																	
+Shop_tianti_01	1004	书	Item=cjbook_CS_jh_myjf,10 ; Condition2=101379 ; BindStatus=1	8	book_CS_jh_myjf0409	1	11475		6	2017		1	10		7100037-014-1797468614-2354	1			1	1	118						5412	9																	
+Shop_tianti_01	1005	书	Item=cjbook_CS_jh_myjf,10 ; Condition2=101379 ; BindStatus=1	8	book_CS_jh_myjf0509	1	11475		6	2017		1	10		7100037-014-1797468614-2355	1			1	1	118						5413	9																	
+Shop_tianti_01	1006	书	Item=cjbook_CS_jh_myjf,10 ; Condition2=101379 ; BindStatus=1	8	book_CS_jh_myjf0709	1	11475		6	2017		1	10		7100037-014-1797468614-2356	1			1	1	118						5415	9																	
+Shop_tianti_01	1007	书	Item=cjbook_CS_jh_myjf,10 ; Condition2=101379 ; BindStatus=1	8	book_CS_jh_myjf0809	1	11475		6	2017		1	10		7100037-014-1797468614-2357	1			1	1	118						5416	9																	
+Shop_tianti_01	517	惊魂未定（第七页）	Item=cjbook_CS_jh_myjf,10 ; Condition2=101379 ; BindStatus=1	8	book_CS_jh_myjf0507	1	11474		6	2017	6	1	10		7100037-014-1797468614-2339	1			1	1	118						5413	7																	
+Shop_tianti_01	518	韬形灭影（第七页）	Item=cjbook_CS_jh_myjf,10 ; Condition2=101379 ; BindStatus=1	8	book_CS_jh_myjf0607	1	11474		6	2017	6	1	10		7100037-014-1797468614-2340	1			1	1	118						5414	7																	
+Shop_tianti_01	519	魅影幢幢（第七页）	Item=cjbook_CS_jh_myjf,10 ; Condition2=101379 ; BindStatus=1	8	book_CS_jh_myjf0707	1	11474		6	2017	6	1	10		7100037-014-1797468614-2341	1			1	1	118						5415	7																	
+Shop_tianti_01	520	鬼步斩影（第七页）	Item=cjbook_CS_jh_myjf,10 ; Condition2=101379 ; BindStatus=1	8	book_CS_jh_myjf0807	1	11474		6	2017	6	1	10		7100037-014-1797468614-2342	1			1	1	118						5416	7																	
+Shop_tianti_01	525	暗香疏影（第八页）	Item=cjbook_CS_jh_myjf,10 ; Condition2=101379 ; BindStatus=1	8	book_CS_jh_myjf0108	1	11474		6	2017	6	1	10		7100037-014-1797468614-2343	1			1	1	118						5409	8																	
+Shop_tianti_01	526	敛影逃形（第八页）	Item=cjbook_CS_jh_myjf,10 ; Condition2=101379 ; BindStatus=1	8	book_CS_jh_myjf0208	1	11474		6	2017	6	1	10		7100037-014-1797468614-2344	1			1	1	118						5410	8																	
+Shop_tianti_01	527	形影不离（第八页）	Item=cjbook_CS_jh_myjf,10 ; Condition2=101379 ; BindStatus=1	8	book_CS_jh_myjf0308	1	11474		6	2017	6	1	10		7100037-014-1797468614-2345	1			1	1	118						5411	8																	
+Shop_tianti_01	528	杯弓蛇影（第八页）	Item=cjbook_CS_jh_myjf,10 ; Condition2=101379 ; BindStatus=1	8	book_CS_jh_myjf0408	1	11474		6	2017	6	1	10		7100037-014-1797468614-2346	1			1	1	118						5412	8																	
+Shop_tianti_01	529	惊魂未定（第八页）	Item=cjbook_CS_jh_myjf,10 ; Condition2=101379 ; BindStatus=1	8	book_CS_jh_myjf0508	1	11474		6	2017	6	1	10		7100037-014-1797468614-2347	1			1	1	118						5413	8																	
+Shop_tianti_01	530	韬形灭影（第八页）	Item=cjbook_CS_jh_myjf,10 ; Condition2=101379 ; BindStatus=1	8	book_CS_jh_myjf0608	1	11474		6	2017	6	1	10		7100037-014-1797468614-2348	1			1	1	118						5414	8																	
+Shop_tianti_01	1008	书	Item=cjbook_CS_jh_myjf,10 ; Condition2=101379 ; BindStatus=1	8	book_CS_jh_myjf0110	1	11475		6	2017		1	10		7100037-014-1797468614-2358	1			1	1	118						5409	10																	
+Shop_tianti_01	1009	书	Item=cjbook_CS_jh_myjf,10 ; Condition2=101379 ; BindStatus=1	8	book_CS_jh_myjf0210	1	11475		6	2017		1	10		7100037-014-1797468614-2359	1			1	1	118						5410	10																	
+Shop_tianti_01	1010	书	Item=cjbook_CS_jh_myjf,10 ; Condition2=101379 ; BindStatus=1	8	book_CS_jh_myjf0310	1	11475		6	2017		1	10		7100037-014-1797468614-2360	1			1	1	118						5411	10																	
+Shop_tianti_01	1011	书	Item=cjbook_CS_jh_myjf,10 ; Condition2=101379 ; BindStatus=1	8	book_CS_jh_myjf0410	1	11475		6	2017		1	10		7100037-014-1797468614-2361	1			1	1	118						5412	10																	
+Shop_tianti_01	1012	书	Item=cjbook_CS_jh_myjf,10 ; Condition2=101379 ; BindStatus=1	8	book_CS_jh_myjf0510	1	11475		6	2017		1	10		7100037-014-1797468614-2362	1			1	1	118						5413	10																	
+Shop_tianti_01	1013	书	Item=cjbook_CS_jh_myjf,10 ; Condition2=101379 ; BindStatus=1	8	book_CS_jh_myjf0710	1	11475		6	2017		1	10		7100037-014-1797468614-2363	1			1	1	118						5415	10																	
+Shop_tianti_01	1014	书	Item=cjbook_CS_jh_myjf,10 ; Condition2=101379 ; BindStatus=1	8	book_CS_jh_myjf0810	1	11475		6	2017		1	10		7100037-014-1797468614-2364	1			1	1	118						5416	10																	
+Shop_tianti_01	1019	书	Item=cjbook_CS_jh_myjf,10 ; Condition2=27878 ; BindStatus=1	8	book_CS_jh_myjf0111	1	11476		6	2017		1	10		7100037-014-1797468614-2365	1			1	1	118						5409	11																	
+Shop_tianti_01	1020	书	Item=cjbook_CS_jh_myjf,10 ; Condition2=27878 ; BindStatus=1	8	book_CS_jh_myjf0211	1	11476		6	2017		1	10		7100037-014-1797468614-2366	1			1	1	118						5410	11																	
+Shop_tianti_01	1021	书	Item=cjbook_CS_jh_myjf,10 ; Condition2=27878 ; BindStatus=1	8	book_CS_jh_myjf0311	1	11476		6	2017		1	10		7100037-014-1797468614-2367	1			1	1	118						5411	11																	
+Shop_tianti_01	1022	书	Item=cjbook_CS_jh_myjf,10 ; Condition2=27878 ; BindStatus=1	8	book_CS_jh_myjf0411	1	11476		6	2017		1	10		7100037-014-1797468614-2368	1			1	1	118						5412	11																	
+Shop_tianti_01	1023	书	Item=cjbook_CS_jh_myjf,10 ; Condition2=27878 ; BindStatus=1	8	book_CS_jh_myjf0511	1	11476		6	2017		1	10		7100037-014-1797468614-2369	1			1	1	118						5413	11																	
+Shop_tianti_01	1024	书	Item=cjbook_CS_jh_myjf,10 ; Condition2=27878 ; BindStatus=1	8	book_CS_jh_myjf0711	1	11476		6	2017		1	10		7100037-014-1797468614-2370	1			1	1	118						5415	11																	
+Shop_tianti_01	1025	书	Item=cjbook_CS_jh_myjf,10 ; Condition2=27878 ; BindStatus=1	8	book_CS_jh_myjf0811	1	11476		6	2017		1	10		7100037-014-1797468614-2371	1			1	1	118						5416	11																	
+Shop_tianti_01	1026	书	Item=cjbook_CS_jh_myjf,10 ; Condition2=27878 ; BindStatus=1	8	book_CS_jh_myjf0112	1	11476		6	2017		1	10		7100037-014-1797468614-2372	1			1	1	118						5409	12																	
+Shop_tianti_01	1027	书	Item=cjbook_CS_jh_myjf,10 ; Condition2=27878 ; BindStatus=1	8	book_CS_jh_myjf0212	1	11476		6	2017		1	10		7100037-014-1797468614-2373	1			1	1	118						5410	12																	
+Shop_tianti_01	1028	书	Item=cjbook_CS_jh_myjf,10 ; Condition2=27878 ; BindStatus=1	8	book_CS_jh_myjf0312	1	11476		6	2017		1	10		7100037-014-1797468614-2374	1			1	1	118						5411	12																	
+Shop_tianti_01	1029	书	Item=cjbook_CS_jh_myjf,10 ; Condition2=27878 ; BindStatus=1	8	book_CS_jh_myjf0412	1	11476		6	2017		1	10		7100037-014-1797468614-2375	1			1	1	118						5412	12																	
+Shop_tianti_01	1030	书	Item=cjbook_CS_jh_myjf,10 ; Condition2=27878 ; BindStatus=1	8	book_CS_jh_myjf0512	1	11476		6	2017		1	10		7100037-014-1797468614-2376	1			1	1	118						5413	12																	
+Shop_tianti_01	1031	书	Item=cjbook_CS_jh_myjf,10 ; Condition2=27878 ; BindStatus=1	8	book_CS_jh_myjf0712	1	11476		6	2017		1	10		7100037-014-1797468614-2377	1			1	1	118						5415	12																	
+Shop_tianti_01	1032	书	Item=cjbook_CS_jh_myjf,10 ; Condition2=27878 ; BindStatus=1	8	book_CS_jh_myjf0812	1	11476		6	2017		1	10		7100037-014-1797468614-2378	1			1	1	118						5416	12																	
+Shop_xcc_001	1	捣虚入门篇（星垂）	Item=ticket_xcc_002,1 ; Condition2=113136	8	book_CS_sl_lzsxc01_rm	1	12647	1	6	23	6	1	1		7100037-014-1797468614-2845	2				1	118						3812	3																	
+Shop_xcc_001	2	捕风入门篇（星垂）	Item=ticket_xcc_002,1 ; Condition2=113136	8	book_CS_sl_lzsxc02_rm	1	12648	1	6	23	6	1	1		7100037-014-1797468614-2846	2				1	118						3813	3																	
+Shop_xcc_001	3	拿云入门篇（星垂）	Item=ticket_xcc_002,1 ; Condition2=113136	8	book_CS_sl_lzsxc03_rm	1	12649	1	6	23	6	1	1		7100037-014-1797468614-2847	2				1	118						3814	3																	
+Shop_xcc_001	4	守缺入门篇（星垂）	Item=ticket_xcc_002,1 ; Condition2=113136	8	book_CS_sl_lzsxc04_rm	1	12650	1	6	23	6	1	1		7100037-014-1797468614-2848	2				1	118						3815	3																	
+Shop_xcc_001	5	抱残入门篇（星垂）	Item=ticket_xcc_002,1 ; Condition2=113136	8	book_CS_sl_lzsxc05_rm	1	12651	1	6	23	6	1	1		7100037-014-1797468614-2849	2				1	118						3816	3																	
+Shop_xcc_001	6	捉影入门篇（星垂）	Item=ticket_xcc_002,1 ; Condition2=113136	8	book_CS_sl_lzsxc06_rm	1	12652	1	6	23	6	1	1		7100037-014-1797468614-2850	2				1	118						3817	3																	
+Shop_xcc_001	7	批亢入门篇（星垂）	Item=ticket_xcc_002,1 ; Condition2=113136 ; Condition=120725	8	book_CS_sl_lzsxc07_rm	1	12653	1	6	23	6	1	1		7100037-014-1797468614-2851	2				1	118						3818	3																	
+Shop_xcc_001	13	星垂城绝顶高手奖励包	Item=item_20210810_xccjlb_fc_001,10	8	box_20210810_xccjlb_fc_001	1	12693	1	4	2102	6	1	1		7100037-014-1797468614-2852	2		1			103	1																							
+Shop_xcc_001	501	狂风一刀斩1~3一套	Item=ticket_xcc_001,1 ; Condition2=113133	8	box_drop_kfydz_rm	1	12654	1	4	2102	6	1	1		7100037-014-1797468614-2853	2					103																								
+Shop_xcc_001	502	狂风一刀斩4~6一套	Item=ticket_xcc_001,2 ; Condition2=113133	8	box_drop_kfydz_jj	1	12655	1	4	2102	6	1	1		7100037-014-1797468614-2854	2					103																								
+Shop_xcc_001	503	狂风一刀斩7~8一套	Item=ticket_xcc_001,3 ; Condition2=113135	8	box_drop_kfydz_zj	1	12656	1	4	2102	6	1	1		7100037-014-1797468614-2855	2					103																								
+Shop_xcc_001	504	狂风一刀斩9层一套	Item=ticket_xcc_001,3 ; Condition2=113136	8	box_drop_kfydz_09	1	12657	1	4	2102	6	1	1		7100037-014-1797468614-2856	2					103																								
+Shop_xcc_001	505	狂风一刀斩10层一套	Item=ticket_xcc_001,3 ; Condition2=113136	8	box_drop_kfydz_10	1	12658	1	4	2102	6	1	1		7100037-014-1797468614-2857	2					103																								
+Shop_xcc_001	506	狂风一刀斩11层一套	Item=ticket_xcc_001,4 ; Condition2=113137	8	box_drop_kfydz_11	1	12659	1	4	2102	6	1	1		7100037-014-1797468614-2858	2					103																								
+Shop_xcc_001	507	狂风一刀斩12层一套	Item=ticket_xcc_001,5 ; Condition2=113137	8	box_drop_kfydz_12	1	12660	1	4	2102	6	1	1		7100037-014-1797468614-2859	2					103																								
+Shop_xcc_001	1001	精炼秘法·入门	Item=ticket_xcc_003,35 ; Condition2=113133	8	equip_newshop_601_replace_3level	1	12661	1	6	1206	6	3	200		7100037-014-1797468614-2860	1				1	1																								
+Shop_xcc_001	1002	精炼秘法·进阶	Item=ticket_xcc_004,35 ; Condition2=19672	8	equip_newshop_601_replace_4level	1	12662	1	6	1206	6	3	200		7100037-014-1797468614-2861	1				1	1																								
+Shop_xcc_001	1003	精炼秘法·中阶	Item=ticket_xcc_005,35 ; Condition2=106646	8	equip_newshop_601_replace_5level	1	12663	1	6	1206	6	3	200		7100037-014-1797468614-2862	1				1	1																								
+Shop_xcc_001	1004	精炼秘法·高阶	Item=ticket_xcc_006,35 ; Condition2=113137	8	equip_newshop_601_replace_6level	1	12664	1	6	1206	6	3	200		7100037-014-1797468614-2863	1				1	1																								
+Shop_xlg_qd	1	月签到福礼·百年雪莲果	Item=item_xw_qd_001,1	8	box_yqd_xlg_ma	1	8866	1	4	2102	6	1	1		7100037-014-1797468614-2549	2		1			103																								
+Shop_xlg_qd	3	佳人令	Item=item_2017yrzxl_001,1 ; Condition2=103194,104404	8	item_beauty_madh	1	10135	1	4	1150	6	1	10		7100037-014-1797468614-2550	1		1		1	1					2018.3.22.0.0																			
+Shop_xlg_qd	7	紫灵丹	Item=item_moqi_shp_001,1	8	zhenqi_activity_001_1	1	11376	1	4	2009	6	1	1000		7100037-014-1797468614-2551	2				1	101								3001																
+Shop_xlg_qd	8	修为丹	Item=item_moqi_shp_001,1	8	additem_0011	1	11377	1	6	8	6	1	200		7100037-014-1797468614-2552	2					101								1203																
+Shop_xlg_qd	9	摩奇令	Item=item_moqi_shp_003,1	8	item_moqi_shp_001	1	11415		6	1200		4	2500		7100037-014-1797468614-2553	1				1	1					2018.10.8.0.0				2500															
+Shop_xlg_qd	10	摩奇嘉奖令牌	Item=item_moqi_shp_001,500	8	item_moqi_shp_002	1	11378	1	4	1200		4	1	3	7100037-014-1797468614-2554	2	3	1			1					2018.10.11.0.0				1															
+Shop_xlg_qd	19	【五蕴伏魔品】锦盒	Item=item_9yin_help_key,1 ; Condition2=119536	8	box_xrlh_fc_wy_15	1	12480	1	4	2102	6	1	1		7100037-014-1797468614-2555	2					103																								
+Shop_xlg_qd	501	灵枢遗策·瞳子髎	Item=item_bapqj_fc_003,1 ; Condition2=113721,14691	8	xueweitool_1001	1	8906	1	5	1701	6	1	10		7100037-014-1797468614-2556	1				1	136										xw_1001	500000													
+Shop_xlg_qd	515	灵枢遗策·然谷	Item=item_bapqj_fc_004,1 ; Condition2=113721,17377	8	xueweitool_0702	1	8907	1	5	1701	6	1	10		7100037-014-1797468614-2566	1				1	136										xw_0702	1000000													
+Shop_xlg_qd	516	灵枢遗策·云门	Item=item_bapqj_fc_004,1 ; Condition2=113721,17377	8	xueweitool_0302	1	8907	1	5	1701	6	1	10		7100037-014-1797468614-2567	1				1	136										xw_0302	1000000													
+Shop_xlg_qd	517	灵枢遗策·后溪	Item=item_bapqj_fc_004,1 ; Condition2=113721,17377	8	xueweitool_0602	1	8907	1	5	1701	6	1	10		7100037-014-1797468614-2568	1				1	136										xw_0602	1000000													
+Shop_xlg_qd	518	灵枢遗策·行间	Item=item_bapqj_fc_004,1 ; Condition2=113721,17377	8	xueweitool_0802	1	8907	1	5	1701	6	1	10		7100037-014-1797468614-2569	1				1	136										xw_0802	1000000													
+Shop_xlg_qd	519	灵枢遗策·阳池	Item=item_bapqj_fc_004,1 ; Condition2=113721,17377	8	xueweitool_0402	1	8907	1	5	1701	6	1	10		7100037-014-1797468614-2570	1				1	136										xw_0402	1000000													
+Shop_xlg_qd	520	灵枢遗策·太白	Item=item_bapqj_fc_004,1 ; Condition2=113721,17377	8	xueweitool_0902	1	8907	1	5	1701	6	1	10		7100037-014-1797468614-2571	1				1	136										xw_0902	1000000													
+Shop_xlg_qd	525	灵枢遗策·脑空	Item=item_bapqj_fc_005,1 ; Condition2=113721,16241	8	xueweitool_1003	1	8908	1	5	1701	6	1	10		7100037-014-1797468614-2572	1				1	136										xw_1003	1500000													
+Shop_xlg_qd	526	灵枢遗策·水突	Item=item_bapqj_fc_005,1 ; Condition2=113721,16241	8	xueweitool_1103	1	8908	1	5	1701	6	1	10		7100037-014-1797468614-2573	1				1	136										xw_1103	1500000													
+Shop_xlg_qd	527	灵枢遗策·太溪	Item=item_bapqj_fc_005,1 ; Condition2=113721,16241	8	xueweitool_0703	1	8908	1	5	1701	6	1	10		7100037-014-1797468614-2574	1				1	136										xw_0703	1500000													
+Shop_xlg_qd	528	灵枢遗策·天府	Item=item_bapqj_fc_005,1 ; Condition2=113721,16241	8	xueweitool_0303	1	8908	1	5	1701	6	1	10		7100037-014-1797468614-2575	1				1	136										xw_0303	1500000													
+Shop_xlg_qd	1006	灵枢遗策·中封	Item=item_bapqj_fc_006,1 ; Condition2=113721,101122	8	xueweitool_0804	1	8909	1	5	1701	6	1	10		7100037-014-1797468614-2585	1				1	136										xw_0804	2000000													
+Shop_xlg_qd	1007	灵枢遗策·天井	Item=item_bapqj_fc_006,1 ; Condition2=113721,101122	8	xueweitool_0404	1	8909	1	5	1701	6	1	10		7100037-014-1797468614-2586	1				1	136										xw_0404	2000000													
+Shop_xlg_qd	1008	灵枢遗策·商丘	Item=item_bapqj_fc_006,1 ; Condition2=113721,101122	8	xueweitool_0904	1	8909	1	5	1701	6	1	10		7100037-014-1797468614-2587	1				1	136										xw_0904	2000000													
+Shop_xlg_qd	1013	灵枢遗策·肩髎	Item=item_bapqj_fc_007,1 ; Condition2=113721,108213	8	xueweitool_1005	1	8910	1	5	1701	6	1	10		7100037-014-1797468614-2588	1				1	136										xw_1005	2500000													
+Shop_xlg_qd	1014	灵枢遗策·天枢	Item=item_bapqj_fc_007,1 ; Condition2=113721,108213	8	xueweitool_1105	1	8910	1	5	1701	6	1	10		7100037-014-1797468614-2589	1				1	136										xw_1105	2500000													
+Shop_xlg_qd	1015	灵枢遗策·三阴交	Item=item_bapqj_fc_007,1 ; Condition2=113721,108213	8	xueweitool_0705	1	8910	1	5	1701	6	1	10		7100037-014-1797468614-2590	1				1	136										xw_0705	2500000													
+Shop_xlg_qd	1016	灵枢遗策·尺泽	Item=item_bapqj_fc_007,1 ; Condition2=113721,108213	8	xueweitool_0305	1	8910	1	5	1701	6	1	10		7100037-014-1797468614-2591	1				1	136										xw_0305	2500000													
+Shop_xlg_qd	1017	灵枢遗策·肩贞	Item=item_bapqj_fc_007,1 ; Condition2=113721,108213	8	xueweitool_0605	1	8910	1	5	1701	6	1	10		7100037-014-1797468614-2592	1				1	136										xw_0605	2500000													
+Shop_xlg_qd	1018	灵枢遗策·中都	Item=item_bapqj_fc_007,1 ; Condition2=113721,108213	8	xueweitool_0805	1	8910	1	5	1701	6	1	10		7100037-014-1797468614-2593	1				1	136										xw_0805	2500000													
+Shop_xlg_qd	1019	灵枢遗策·清冷渊	Item=item_bapqj_fc_007,1 ; Condition2=113721,108213	8	xueweitool_0405	1	8910	1	5	1701	6	1	10		7100037-014-1797468614-2594	1				1	136										xw_0405	2500000													
+Shop_xlg_qd	1020	灵枢遗策·地机	Item=item_bapqj_fc_007,1 ; Condition2=113721,108213	8	xueweitool_0905	1	8910	1	5	1701	6	1	10		7100037-014-1797468614-2595	1				1	136										xw_0905	2500000													
+Shop_xlg_qd	1025	灵枢遗策·环跳	Item=item_bapqj_fc_008,1 ; Condition2=113721,111403	8	xueweitool_1006	1	8911	1	5	1701	6	1	10		7100037-014-1797468614-2596	1				1	136										xw_1006	3000000													
+Shop_xlg_qd	1026	灵枢遗策·气冲	Item=item_bapqj_fc_008,1 ; Condition2=113721,111403	8	xueweitool_1106	1	8911	1	5	1701	6	1	10		7100037-014-1797468614-2597	1				1	136										xw_1106	3000000													
+Shop_xlg_qd	1027	灵枢遗策·阴谷	Item=item_bapqj_fc_008,1 ; Condition2=113721,111403	8	xueweitool_0706	1	8911	1	5	1701	6	1	10		7100037-014-1797468614-2598	1				1	136										xw_0706	3000000													
+Shop_xlg_qd	1028	灵枢遗策·列缺	Item=item_bapqj_fc_008,1 ; Condition2=113721,111403	8	xueweitool_0306	1	8911	1	5	1701	6	1	10		7100037-014-1797468614-2599	1				1	136										xw_0306	3000000													
+Shop_xlg_qd	1029	灵枢遗策·天宗	Item=item_bapqj_fc_008,1 ; Condition2=113721,111403	8	xueweitool_0606	1	8911	1	5	1701	6	1	10		7100037-014-1797468614-2600	1				1	136										xw_0606	3000000													
+Shop_xlg_qd	1030	灵枢遗策·膝关	Item=item_bapqj_fc_008,1 ; Condition2=113721,111403	8	xueweitool_0806	1	8911	1	5	1701	6	1	10		7100037-014-1797468614-2601	1				1	136										xw_0806	3000000													
+Shop_xlg_qd	1031	灵枢遗策·肩髎	Item=item_bapqj_fc_008,1 ; Condition2=113721,111403	8	xueweitool_0406	1	8911	1	5	1701	6	1	10		7100037-014-1797468614-2602	1				1	136										xw_0406	3000000													
+Shop_xlg_qd	1032	灵枢遗策·血海	Item=item_bapqj_fc_008,1 ; Condition2=113721,111403	8	xueweitool_0906	1	8911	1	5	1701	6	1	10		7100037-014-1797468614-2603	1				1	136										xw_0906	3000000													
+Shop_xm_exchange	1	1w修为丹	Item=item_exchange_xljs_mark,2	8	additem_0020	1	6773	1	6	8	6	1	200		7100037-014-1797475102-3875	2		5			101								1210																
+Shop_xm_exchange	2	演武丹5000【1内】(绑定)	Item=item_exchange_xm_mark,4	8	faculty_yanwu_01_1	1	2293	1	3	2006	6	1	1000		7100037-014-1797475102-3876	2				1	101								3016				2	1000											
+Shop_xm_exchange	3	演武丹5000【2内及以下】(绑定)	Item=item_exchange_xm_mark,5 ; Condition2=103294	8	faculty_yanwu_02_1	1	2294	1	4	2006	6	1	1000		7100037-014-1797475102-3877	2				1	101								3016				2	1000											
+Shop_xm_exchange	4	演武丹5000【3内及以下】(绑定)	Item=item_exchange_xm_mark,6 ; Condition2=19641	8	faculty_yanwu_03_1	1	2295	1	5	2006	6	1	100		7100037-014-1797475102-3878	2				1	101								3016				2	1000											
+Shop_xm_exchange	5	演武丹5000【4内及以下】(绑定)	Item=item_exchange_xm_mark,7 ; Condition2=103296	8	faculty_yanwu_06_1	1	2296	1	5	2006	6	1	100		7100037-014-1797475102-3879	2				1	101								3016				2	1000											
+Shop_xm_exchange	7	紫灵丹	Item=item_exchange_xljs_mark,1	8	zhenqi_activity_001_d	1	6772	1	5	2009	6	1	100		7100037-014-1797475102-3880	2				1	101	1							3001																
+Shop_xm_exchange	8	修炼丹15000【豪杰-1内】(绑定)	Item=item_exchange_xljs_mark,2 ; Condition2=19641	8	faculty_yanwu_jhhj_001	1	6770	1	4	2006	6	1	30		7100037-014-1797475102-3881	2					119								4030				2	1000											
+Shop_xm_exchange	9	修炼丹10000【豪杰-2内】(绑定)	Item=item_exchange_xljs_mark,2 ; Condition2=19641	8	faculty_yanwu_jhhj_002	1	6770	1	4	2006	6	1	30		7100037-014-1797475102-3882	2					119								3010				2	1000											
+Shop_xm_exchange	10	修炼丹20000【豪杰-1内】(绑定)	Item=item_exchange_xljs_mark,2 ; Condition2=103296	8	faculty_yanwu_jhhj_003	1	6771	1	4	2006	6	1	30		7100037-014-1797475102-3883	2					119								4031				2	1000											
+Shop_xm_exchange	11	修炼丹15000【豪杰-2内】(绑定)	Item=item_exchange_xljs_mark,2 ; Condition2=103296	8	faculty_yanwu_jhhj_004	1	6771	1	4	2006	6	1	30		7100037-014-1797475102-3884	2					119								4030				2	1000											
+Shop_xm_exchange	12	修炼丹10000【豪杰-3内】(绑定)	Item=item_exchange_xljs_mark,2 ; Condition2=103296	8	faculty_yanwu_jhhj_005	1	6771	1	4	2006	6	1	30		7100037-014-1797475102-3885	2					119								3010				2	1000											
+Shop_xm_exchange	13	普斯曲蛇胆	Item=item_exchange_xm_mark,1 ; Condition=107318	8	qizhen_0110	1	7608	1	4	2008	6	1	1000		7100037-014-1797475102-3886	2					101																						jm_yinqiao	VaDefAdd,MaxHPAdd	160000
+Shop_xm_exchange	14	腐心草花	Item=item_exchange_xm_mark,1 ; Condition=107345	8	qizhen_0111	1	7607	1	4	2008	6	1	1000		7100037-014-1797475102-3887	2					101																						jm_yangqiao	VaDefAdd,MaxHPAdd	160000
+Shop_xm_exchange	15	普斯曲蛇胆	Item=item_exchange_xm_mark,1 ; Condition=107318	8	qizhen_0110_100y	1	7608	1	4	2008	6	1	1000		7100037-014-1797475102-3888	2					101																						jm_yinqiao	MaxParryAdd,PhyUnderstandValue,MagicUnderstandValue	160000
+Shop_xm_exchange	16	腐心草花	Item=item_exchange_xm_mark,1 ; Condition=107345	8	qizhen_0111_100y	1	7607	1	4	2008	6	1	1000		7100037-014-1797475102-3889	2					101																						jm_yangqiao	MaxParryAdd,PhyUnderstandValue,MagicUnderstandValue	160000
+Shop_xm_exchange	19	血梨	Item=qizhen_duihuanquan,1	8	qizhen_0102	1	11045	1	4	2008	6	1	1000		7100037-014-1797475102-3890	1				1	101																						jm_zuyangming	MaxHPAdd	10000
+Shop_xm_exchange	20	剑芝	Item=qizhen_duihuanquan,1	8	qizhen_0103	1	11045	1	4	2008	6	1	1000		7100037-014-1797475102-3891	1				1	101																						jm_zushaoyin	MaxMPAdd	10000
+Shop_xm_exchange	21	玉蜂浆	Item=qizhen_duihuanquan,1	8	qizhen_0104	1	11045	1	4	2008	6	1	1000		7100037-014-1797475102-3892	1				1	101																						jm_shoutaiyin	MaxMPAdd	10000
+Shop_xm_exchange	22	冰蚁	Item=qizhen_duihuanquan,1	8	qizhen_0105	1	11045	1	4	2008	6	1	1000		7100037-014-1797475102-3893	1				1	101																						jm_shoutaiyang	StaAdd	10000
+Shop_xm_exchange	23	冰蟾	Item=qizhen_duihuanquan,1	8	qizhen_0106	1	11045	1	4	2008	6	1	1000		7100037-014-1797475102-3894	1				1	101																						jm_zujueyin	IngAdd	10000
+Shop_xm_exchange	24	空青石乳	Item=qizhen_duihuanquan,1	8	qizhen_0107	1	11045	1	4	2008	6	1	1000		7100037-014-1797475102-3895	1				1	101																						jm_zutaiyin	DexAdd	10000
+Shop_xm_exchange	25	红线金蝉	Item=qizhen_duihuanquan,1	8	qizhen_0108	1	11045	1	4	2008	6	1	1000		7100037-014-1797475102-3896	1				1	101																						jm_zushaoyang	StrAdd	10000
+Shop_xm_exchange	26	魔蛭	Item=qizhen_duihuanquan,1	8	qizhen_0109	1	11045	1	4	2008	6	1	1000		7100037-014-1797475102-3897	1				1	101																						jm_shoushaoyang	SpiAdd	10000
+Shop_xm_exchange	27	无茎根	Item=qizhen_duihuanquan,1	8	qizhen_0114	1	11045	1	4	2008	6	1	1000		7100037-014-1797475102-3898	1				1	101																						jm_shouyangming	MaxHPAdd	10000
+Shop_xm_exchange	28	天山雪莲	Item=qizhen_duihuanquan,1	8	qizhen_0115	1	11045	1	4	2008	6	1	1000		7100037-014-1797475102-3899	1				1	101																						jm_zutaiyang	SpiAdd	10000
+Shop_xm_exchange	29	冬虫夏草	Item=qizhen_duihuanquan,1	8	qizhen_0116	1	11045	1	4	2008	6	1	1000		7100037-014-1797475102-3900	1				1	101																						jm_shoushaoyin	MaxHPAdd	10000
+Shop_xm_exchange	30	琥珀君王	Item=qizhen_duihuanquan,1	8	qizhen_0117	1	11045	1	4	2008	6	1	1000		7100037-014-1797475102-3901	1				1	101																						jm_shoujueyin	MaxParryAdd	10000
+Shop_xm_exchange	31	雷公藤	Item=qizhen_duihuanquan,1	8	qizhen_0118	1	11045	1	4	2008	6	1	1000		7100037-014-1797475102-3902	1				1	101																						jm_zutaiyang_jin	MaxHPAdd	10000
+Shop_xm_exchange	501	修补道具（银）	Item=fixitem_002,3	8	fixitem_003	1	6607	1	4	2233	6	1	10000		7100037-014-1797475102-3903	52				1	101								4024																
+Shop_xm_exchange	502	修补道具（金）	Item=fixitem_002,5	8	fixitem_004	1	6608	1	5	2233	6	1	10000		7100037-014-1797475102-3904	52				1	101								4025																
+Shop_xm_exchange	503	花宫绣球	Item=yihua_wuque_004,1	8	yihua_wuque_006	1	6769		6	2515	6	4	100		7100037-014-1797475102-3905	1														1000															
+Shop_xm_exchange	504	心魔兑换雪斋剑法（特效武技书）	Item=item_exchange_xm_mark,998 ; Condition2=103294	8	Box_wj_hyjf_1	1	6926	1	4	2102	6	1	1		7100037-014-1797475102-3906	2					103												2												
+Shop_xm_exchange	505	【花青翡翠】宝匣	Item=gn_Procon_001,1 ; Condition2=18709,113133	8	box_newtreasure_yusui_001	1	9974	1	4	2102	6	1	1		7100037-014-1797475102-3907	2		1			103																								
+Shop_xm_exchange	507	金丝粉	Item=equip_tihuan_501_suipian,10	8	equip_tihuan_501	1	11774	1	5	1206	6	3	200		7100037-014-1797475102-3908	1				1	1																								
+Shop_xm_exchange	508	玄玉粉	Item=equip_tihuan_601_suipian,20	8	equip_tihuan_601	1	11775	1	6	1206	6	3	200		7100037-014-1797475102-3909	1				1	1																								
+Shop_xm_exchange	509	公输天工卷	Item=my_home_hecheng_03_suipian,80	8	my_home_hecheng_03	1	11776	1	4	1206	6	3	200		7100037-014-1797475102-3910	1					1																								
+Shop_xm_exchange	510	家具建造册卷二	Item=my_home_hecheng_02_suipian,10	8	my_home_hecheng_02	1	11777	1	4	1206	6	3	200		7100037-014-1797475102-3911	1					1																								
+Shop_xm_exchange	511	家具建造册卷一	Item=my_home_hecheng_01_suipian,3	8	my_home_hecheng_01	1	11778	1	4	1206	6	3	200		7100037-014-1797475102-3912	1					1																								
+Shop_xm_exchange	513	奇珍兑换券	Item=qizhen_0102,2	8	qizhen_duihuanquan	1	14591	1	4	1150	6	1	100		7100037-014-1797475102-3913	2					1					2027.1.1.0.0																			
+Shop_xm_exchange	514	奇珍兑换券	Item=qizhen_0103,2	8	qizhen_duihuanquan	1	14592	1	4	1150	6	1	100		7100037-014-1797475102-3914	2					1					2027.1.1.0.0																			
+Shop_xm_exchange	515	奇珍兑换券	Item=qizhen_0104,2	8	qizhen_duihuanquan	1	14593	1	4	1150	6	1	100		7100037-014-1797475102-3915	2					1					2027.1.1.0.0																			
+Shop_xm_exchange	516	奇珍兑换券	Item=qizhen_0105,2	8	qizhen_duihuanquan	1	14594	1	4	1150	6	1	100		7100037-014-1797475102-3916	2					1					2027.1.1.0.0																			
+Shop_xm_exchange	517	奇珍兑换券	Item=qizhen_0106,2	8	qizhen_duihuanquan	1	14595	1	4	1150	6	1	100		7100037-014-1797475102-3917	2					1					2027.1.1.0.0																			
+Shop_xm_exchange	518	奇珍兑换券	Item=qizhen_0107,2	8	qizhen_duihuanquan	1	14596	1	4	1150	6	1	100		7100037-014-1797475102-3918	2					1					2027.1.1.0.0																			
+Shop_xm_exchange	519	奇珍兑换券	Item=qizhen_0108,2	8	qizhen_duihuanquan	1	14597	1	4	1150	6	1	100		7100037-014-1797475102-3919	2					1					2027.1.1.0.0																			
+Shop_xm_exchange	520	奇珍兑换券	Item=qizhen_0109,2	8	qizhen_duihuanquan	1	14598	1	4	1150	6	1	100		7100037-014-1797475102-3920	2					1					2027.1.1.0.0																			
+Shop_xm_exchange	521	奇珍兑换券	Item=qizhen_0114,2	8	qizhen_duihuanquan	1	14599	1	4	1150	6	1	100		7100037-014-1797475102-3921	2					1					2027.1.1.0.0																			
+Shop_xm_exchange	522	奇珍兑换券	Item=qizhen_0115,2	8	qizhen_duihuanquan	1	14600	1	4	1150	6	1	100		7100037-014-1797475102-3922	2					1					2027.1.1.0.0																			
+Shop_xm_exchange	523	奇珍兑换券	Item=qizhen_0116,2	8	qizhen_duihuanquan	1	14601	1	4	1150	6	1	100		7100037-014-1797475102-3923	2					1					2027.1.1.0.0																			
+Shop_xm_exchange	524	奇珍兑换券	Item=qizhen_0117,2	8	qizhen_duihuanquan	1	14602	1	4	1150	6	1	100		7100037-014-1797475102-3924	2					1					2027.1.1.0.0																			
+Shop_xm_exchange	525	奇珍兑换券	Item=qizhen_0118,2	8	qizhen_duihuanquan	1	15239	1	4	1150	6	1	100		7100037-014-1797475102-3925	2					1					2027.1.1.0.0																			
+Shop_xm_exchange_01	1	雪参	Item=item_exchange_xm_mark,1 ; Condition=114067	8	qizhen_0112	1	9058	1	4	2008	6	1	1000		7100037-014-1797475102-4006	2					101																						jm_yinqiao_wei	VaDefAdd,MaxHPAdd	20000
+Shop_xm_exchange_01	2	朱蛤	Item=item_exchange_xm_mark,1 ; Condition=114068	8	qizhen_0113	1	9059	1	4	2008	6	1	1000		7100037-014-1797475102-4007	2					101																						jm_yangqiao_wei	VaDefAdd,MaxHPAdd	20000
+Shop_xm_exchange_01	3	雪参	Item=item_exchange_xm_mark,1 ; Condition=114067	8	qizhen_0112_100y	1	9058	1	4	2008	6	1	1000		7100037-014-1797475102-4008	2					101																						jm_yinqiao_wei	MaxParryAdd,PhyUnderstandValue,MagicUnderstandValue	20000
+Shop_xm_exchange_01	4	朱蛤	Item=item_exchange_xm_mark,1 ; Condition=114068	8	qizhen_0113_100y	1	9059	1	4	2008	6	1	1000		7100037-014-1797475102-4009	2					101																						jm_yangqiao_wei	MaxParryAdd,PhyUnderstandValue,MagicUnderstandValue	20000
+Shop_xm_exchange_01	7	灵枢遗策·照海(隐)	Item=item_exchange_xthjm,3	8	xueweitool_3201	1	9056	1	5	1701	6	1	10		7100037-014-1797475102-4010	1				1	136										xw_3201	1000000													
+Shop_xm_exchange_01	8	灵枢遗策·申脉(隐)	Item=item_exchange_xthjm,3	8	xueweitool_3301	1	9056	1	5	1701	6	1	10		7100037-014-1797475102-4011	1				1	136										xw_3301	1000000													
+Shop_xm_exchange_01	9	灵枢遗策·睛明(隐)	Item=item_exchange_xthjm,7	8	xueweitool_3202	1	9057	1	5	1701	6	1	10		7100037-014-1797475102-4012	1				1	136										xw_3202	3000000													
+Shop_xm_exchange_01	10	灵枢遗策·风池(隐)	Item=item_exchange_xthjm,7	8	xueweitool_3302	1	9057	1	5	1701	6	1	10		7100037-014-1797475102-4013	1				1	136										xw_3302	3000000													
+Shop_xmexchange_01	1	穴位	Item=item_exchange_xm_mark,120	8	xueweitool_4101	1	2301	1	5	1701	6	1	10		7100037-014-1797475102-3926	1				1	136										xw_4101	500000													
+Shop_xmexchange_01	2	灵枢遗策·瞳子髎	Item=item_exchange_xm_mark,120	8	xueweitool_1001	1	2301	1	5	1701	6	1	10		7100037-014-1797475102-3927	1				1	136										xw_1001	500000													
+Shop_xmexchange_01	3	灵枢遗策·承泣	Item=item_exchange_xm_mark,120	8	xueweitool_1101	1	2301	1	5	1701	6	1	10		7100037-014-1797475102-3928	1				1	136										xw_1101	500000													
+Shop_xmexchange_01	4	灵枢遗策·涌泉	Item=item_exchange_xm_mark,120	8	xueweitool_0701	1	2301	1	5	1701	6	1	10		7100037-014-1797475102-3929	1				1	136										xw_0701	500000													
+Shop_xmexchange_01	5	灵枢遗策·中府	Item=item_exchange_xm_mark,120	8	xueweitool_0301	1	2301	1	5	1701	6	1	10		7100037-014-1797475102-3930	1				1	136										xw_0301	500000													
+Shop_xmexchange_01	6	灵枢遗策·少泽	Item=item_exchange_xm_mark,120	8	xueweitool_0601	1	2301	1	5	1701	6	1	10		7100037-014-1797475102-3931	1				1	136										xw_0601	500000													
+Shop_xmexchange_01	7	灵枢遗策·大敦	Item=item_exchange_xm_mark,120	8	xueweitool_0801	1	2301	1	5	1701	6	1	10		7100037-014-1797475102-3932	1				1	136										xw_0801	500000													
+Shop_xmexchange_01	8	灵枢遗策·关冲	Item=item_exchange_xm_mark,120	8	xueweitool_0401	1	2301	1	5	1701	6	1	10		7100037-014-1797475102-3933	1				1	136										xw_0401	500000													
+Shop_xmexchange_01	9	灵枢遗策·隐白	Item=item_exchange_xm_mark,120	8	xueweitool_0901	1	2301	1	5	1701	6	1	10		7100037-014-1797475102-3934	1				1	136										xw_0901	500000													
+Shop_xmexchange_01	10	灵枢遗策·商阳	Item=item_exchange_xm_mark,120	8	xueweitool_0501	1	2301	1	5	1701	6	1	10		7100037-014-1797475102-3935	1				1	136										xw_0501	500000													
+Shop_xmexchange_01	11	灵枢遗策·眉冲	Item=item_exchange_xm_mark,120	8	xueweitool_1201	1	2301	1	5	1701	6	1	10		7100037-014-1797475102-3936	1				1	136										xw_1201	500000													
+Shop_xmexchange_01	12	灵枢遗策·极泉	Item=item_exchange_xm_mark,120	8	xueweitool_0101	1	2301	1	5	1701	6	1	10		7100037-014-1797475102-3937	1				1	136										xw_0101	500000													
+Shop_xmexchange_01	13	灵枢遗策·天池	Item=item_exchange_xm_mark,120	8	xueweitool_0201	1	2301	1	5	1701	6	1	10		7100037-014-1797475102-3938	1				1	136										xw_0201	500000													
+Shop_xmexchange_01	14	灵枢遗策·束骨	Item=item_exchange_xm_mark,120	8	xueweitool_5001	1	2301	1	5	1701	6	1	10		7100037-014-1797475102-3939	1				1	136										xw_5001	500000													
+Shop_xmexchange_01	501	穴位	Item=item_exchange_xm_mark,200 ; Condition2=103294	8	xueweitool_4102	1	2302	1	5	1701	6	1	10		7100037-014-1797475102-3940	1				1	136										xw_4102	1000000													
+Shop_xmexchange_01	502	灵枢遗策·完骨	Item=item_exchange_xm_mark,200 ; Condition2=103294	8	xueweitool_1002	1	2302	1	5	1701	6	1	10		7100037-014-1797475102-3941	1				1	136										xw_1002	1000000													
+Shop_xmexchange_01	503	灵枢遗策·大迎	Item=item_exchange_xm_mark,200 ; Condition2=103294	8	xueweitool_1102	1	2302	1	5	1701	6	1	10		7100037-014-1797475102-3942	1				1	136										xw_1102	1000000													
+Shop_xmexchange_01	504	灵枢遗策·然谷	Item=item_exchange_xm_mark,200 ; Condition2=103294	8	xueweitool_0702	1	2302	1	5	1701	6	1	10		7100037-014-1797475102-3943	1				1	136										xw_0702	1000000													
+Shop_xmexchange_01	505	灵枢遗策·云门	Item=item_exchange_xm_mark,200 ; Condition2=103294	8	xueweitool_0302	1	2302	1	5	1701	6	1	10		7100037-014-1797475102-3944	1				1	136										xw_0302	1000000													
+Shop_xmexchange_01	506	灵枢遗策·后溪	Item=item_exchange_xm_mark,200 ; Condition2=103294	8	xueweitool_0602	1	2302	1	5	1701	6	1	10		7100037-014-1797475102-3945	1				1	136										xw_0602	1000000													
+Shop_xmexchange_01	507	灵枢遗策·行间	Item=item_exchange_xm_mark,200 ; Condition2=103294	8	xueweitool_0802	1	2302	1	5	1701	6	1	10		7100037-014-1797475102-3946	1				1	136										xw_0802	1000000													
+Shop_xmexchange_01	508	灵枢遗策·阳池	Item=item_exchange_xm_mark,200 ; Condition2=103294	8	xueweitool_0402	1	2302	1	5	1701	6	1	10		7100037-014-1797475102-3947	1				1	136										xw_0402	1000000													
+Shop_xmexchange_01	509	灵枢遗策·太白	Item=item_exchange_xm_mark,200 ; Condition2=103294	8	xueweitool_0902	1	2302	1	5	1701	6	1	10		7100037-014-1797475102-3948	1				1	136										xw_0902	1000000													
+Shop_xmexchange_01	510	灵枢遗策·合谷	Item=item_exchange_xm_mark,200 ; Condition2=103294	8	xueweitool_0502	1	2302	1	5	1701	6	1	10		7100037-014-1797475102-3949	1				1	136										xw_0502	1000000													
+Shop_xmexchange_01	511	灵枢遗策·通天	Item=item_exchange_xm_mark,200 ; Condition2=103294	8	xueweitool_1202	1	2302	1	5	1701	6	1	10		7100037-014-1797475102-3950	1				1	136										xw_1202	1000000													
+Shop_xmexchange_01	512	灵枢遗策·青灵	Item=item_exchange_xm_mark,200 ; Condition2=103294	8	xueweitool_0102	1	2302	1	5	1701	6	1	10		7100037-014-1797475102-3951	1				1	136										xw_0102	1000000													
+Shop_xmexchange_01	513	灵枢遗策·天泉	Item=item_exchange_xm_mark,200 ; Condition2=103294	8	xueweitool_0202	1	2302	1	5	1701	6	1	10		7100037-014-1797475102-3952	1				1	136										xw_0202	1000000													
+Shop_xmexchange_01	514	灵枢遗策·仆参	Item=item_exchange_xm_mark,200 ; Condition2=103294	8	xueweitool_5002	1	2302	1	5	1701	6	1	10		7100037-014-1797475102-3953	1				1	136										xw_5002	1000000													
+Shop_xmexchange_01	1001	灵枢遗策·脑空	Item=item_exchange_xm_mark,400 ; Condition2=19641	8	xueweitool_1003	1	2303	1	5	1701	6	1	10		7100037-014-1797475102-3954	1				1	136										xw_1003	1500000													
+Shop_xmexchange_01	1002	灵枢遗策·水突	Item=item_exchange_xm_mark,400 ; Condition2=19641	8	xueweitool_1103	1	2303	1	5	1701	6	1	10		7100037-014-1797475102-3955	1				1	136										xw_1103	1500000													
+Shop_xmexchange_01	1003	灵枢遗策·太溪	Item=item_exchange_xm_mark,400 ; Condition2=19641	8	xueweitool_0703	1	2303	1	5	1701	6	1	10		7100037-014-1797475102-3956	1				1	136										xw_0703	1500000													
+Shop_xmexchange_01	1004	灵枢遗策·天府	Item=item_exchange_xm_mark,400 ; Condition2=19641	8	xueweitool_0303	1	2303	1	5	1701	6	1	10		7100037-014-1797475102-3957	1				1	136										xw_0303	1500000													
+Shop_xmexchange_01	1005	灵枢遗策·养老	Item=item_exchange_xm_mark,400 ; Condition2=19641	8	xueweitool_0603	1	2303	1	5	1701	6	1	10		7100037-014-1797475102-3958	1				1	136										xw_0603	1500000													
+Shop_xmexchange_01	1006	灵枢遗策·太冲	Item=item_exchange_xm_mark,400 ; Condition2=19641	8	xueweitool_0803	1	2303	1	5	1701	6	1	10		7100037-014-1797475102-3959	1				1	136										xw_0803	1500000													
+Shop_xmexchange_01	1007	灵枢遗策·会宗	Item=item_exchange_xm_mark,400 ; Condition2=19641	8	xueweitool_0403	1	2303	1	5	1701	6	1	10		7100037-014-1797475102-3960	1				1	136										xw_0403	1500000													
+Shop_xmexchange_01	1008	灵枢遗策·公孙	Item=item_exchange_xm_mark,400 ; Condition2=19641	8	xueweitool_0903	1	2303	1	5	1701	6	1	10		7100037-014-1797475102-3961	1				1	136										xw_0903	1500000													
+Shop_xmexchange_01	1009	灵枢遗策·阳溪	Item=item_exchange_xm_mark,400 ; Condition2=19641	8	xueweitool_0503	1	2303	1	5	1701	6	1	10		7100037-014-1797475102-3962	1				1	136										xw_0503	1500000													
+Shop_xmexchange_01	1010	灵枢遗策·络却	Item=item_exchange_xm_mark,400 ; Condition2=19641	8	xueweitool_1203	1	2303	1	5	1701	6	1	10		7100037-014-1797475102-3963	1				1	136										xw_1203	1500000													
+Shop_xmexchange_01	1011	灵枢遗策·少海	Item=item_exchange_xm_mark,400 ; Condition2=19641	8	xueweitool_0103	1	2303	1	5	1701	6	1	10		7100037-014-1797475102-3964	1				1	136										xw_0103	1500000													
+Shop_xmexchange_01	1012	灵枢遗策·曲泽	Item=item_exchange_xm_mark,400 ; Condition2=19641	8	xueweitool_0203	1	2303	1	5	1701	6	1	10		7100037-014-1797475102-3965	1				1	136										xw_0203	1500000													
+Shop_xmexchange_01	1013	灵枢遗策·承山	Item=item_exchange_xm_mark,400 ; Condition2=19641	8	xueweitool_5003	1	2303	1	5	1701	6	1	10		7100037-014-1797475102-3966	1				1	136										xw_5003	1500000													
+Shop_xmqy_00001	1	定魂符		8	item_xm_cost01	1		1	4	2082	6	1	10		7100037-2076-1797949199-0063	2					101				3000					10			2	5000											
+Shop_xmqy_00001	2	归梦散		8	item_xm_cost02	1		1	4	2082	6	1	10		7100037-2076-1797949199-0064	2					101				3000					10			2	5000											
+Shop_xmqy_00001	3	无劫丹		8	item_xm_cost03	1		1	4	2082	6	1	10		7100037-2076-1797949199-0065	2					101				3000					10			2	5000											
+shop_yyddg_jianghuwuxue	1	武技书·螳螂翻车【螳螂拳】	Item=tongyong_yinyangdiandaogong_wuji,8	8	book_wj_combo_CS_jh_tlq02_power	1	12489	1	5	33	6	1	1		7100037-017-1797498901-5839	2					118																								
+shop_yyddg_jianghuwuxue	2	武技书·螳螂问心【螳螂拳】	Item=tongyong_yinyangdiandaogong_wuji,8	8	book_wj_combo_CS_jh_tlq03_power	1	12489	1	5	33	6	1	1		7100037-017-1797498901-5840	2					118																								
+shop_yyddg_jianghuwuxue	3	武技书·螳臂破车【螳螂拳】	Item=tongyong_yinyangdiandaogong_wuji,8	8	book_wj_combo_CS_jh_tlq04_power	1	12489	1	5	33	6	1	1		7100037-017-1797498901-5841	2					118																								
+shop_yyddg_jianghuwuxue	4	武技书·厚积薄发【流沙】	Item=tongyong_yinyangdiandaogong_wuji,8	8	book_wj_combo_CS_jh_liusha03_power	1	12489	1	5	33	6	1	1		7100037-017-1797498901-5842	2					118																								
+shop_yyddg_jianghuwuxue	5	武技书·龙卷风沙【流沙】	Item=tongyong_yinyangdiandaogong_wuji,8	8	book_wj_combo_CS_jh_liusha09_power	1	12489	1	5	33	6	1	1		7100037-017-1797498901-5843	2					118																								
+shop_yyddg_jianghuwuxue	6	武技书·大漠流沙【流沙】	Item=tongyong_yinyangdiandaogong_wuji,8	8	book_wj_combo_CS_jh_liusha08_power	1	12489	1	5	33	6	1	1		7100037-017-1797498901-5844	2					118																								
+shop_yyddg_jianghuwuxue	7	武技书·离合剑气【残阳剑法】	Item=tongyong_yinyangdiandaogong_wuji,8	8	book_wj_combo_CS_jh_cyjf02_power	1	12489	1	5	33	6	1	1		7100037-017-1797498901-5845	2					118																								
+shop_yyddg_jianghuwuxue	8	武技书·痛苦悲鸣【残阳剑法】	Item=tongyong_yinyangdiandaogong_wuji,8	8	book_wj_combo_CS_jh_cyjf05_power	1	12489	1	5	33	6	1	1		7100037-017-1797498901-5846	2					118																								
+shop_yyddg_jianghuwuxue	19	武技书·山崩【金鹿神刀】	Item=tongyong_yinyangdiandaogong_wuji,8	8	book_wj_combo_CS_xy_jlsd04_power	1	12489	1	5	33	6	1	1		7100037-017-1797498901-5857	2					118																								
+shop_yyddg_jianghuwuxue	20	武技书·烈火【金鹿神刀】	Item=tongyong_yinyangdiandaogong_wuji,8	8	book_wj_combo_CS_xy_jlsd06_power	1	12489	1	5	33	6	1	1		7100037-017-1797498901-5858	2					118																								
+shop_yyddg_jianghuwuxue	21	武技书·天惊【金鹿神刀】	Item=tongyong_yinyangdiandaogong_wuji,8	8	book_wj_combo_CS_xy_jlsd07_power	1	12489	1	5	33	6	1	1		7100037-017-1797498901-5859	2					118																								
+shop_yyddg_jianghuwuxue	22	武技书·困兽犹斗【困天刀诀】	Item=tongyong_yinyangdiandaogong_wuji,8	8	book_wj_combo_CS_xy_ktdj01_power	1	12489	1	5	33	6	1	1		7100037-017-1797498901-5860	2					118																								
+shop_yyddg_jianghuwuxue	23	武技书·天各一方【困天刀诀】	Item=tongyong_yinyangdiandaogong_wuji,8	8	book_wj_combo_CS_xy_ktdj06_power	1	12489	1	5	33	6	1	1		7100037-017-1797498901-5861	2					118																								
+shop_yyddg_jianghuwuxue	24	武技书·偷天换日【困天刀诀】	Item=tongyong_yinyangdiandaogong_wuji,8	8	book_wj_combo_CS_xy_ktdj07_power	1	12489	1	5	33	6	1	1		7100037-017-1797498901-5862	2					118																								
+shop_yyddg_jianghuwuxue	25	武技书·一斧斩破江河断【血龙邪斧】	Item=tongyong_yinyangdiandaogong_wuji,8	8	book_wj_combo_CS_by_xlxf01_power	1	12489	1	5	33	6	1	1		7100037-017-1797498901-5863	2					118																								
+shop_yyddg_jianghuwuxue	26	武技书·三三不尽乾坤转【血龙邪斧】	Item=tongyong_yinyangdiandaogong_wuji,8	8	book_wj_combo_CS_by_xlxf03_power	1	12489	1	5	33	6	1	1		7100037-017-1797498901-5864	2					118																								
+shop_yyddg_jianghuwuxue	27	武技书·七杀狂浪万众诛【血龙邪斧】	Item=tongyong_yinyangdiandaogong_wuji,8	8	book_wj_combo_CS_by_xlxf07_power	1	12489	1	5	33	6	1	1		7100037-017-1797498901-5865	2					118																								
+shop_yyddg_jianghuwuxue	28	武技书·花谢花飞花满天【男人煞】	Item=tongyong_yinyangdiandaogong_wuji,8	8	book_wj_combo_CS_xy_nrjbd01_power	1	12489	1	5	33	6	1	1		7100037-017-1797498901-5866	2					118																								
+shop_yyddg_jianghuwuxue	29	武技书·半为怜春半恼春【男人煞】	Item=tongyong_yinyangdiandaogong_wuji,8	8	book_wj_combo_CS_xy_nrjbd04_power	1	12489	1	5	33	6	1	1		7100037-017-1797498901-5867	2					118																								
+shop_yyddg_jianghuwuxue	30	武技书·一朝春尽红颜老【男人煞】	Item=tongyong_yinyangdiandaogong_wuji,8	8	book_wj_combo_CS_xy_nrjbd07_power	1	12489	1	5	33	6	1	1		7100037-017-1797498901-5868	2					118																								
+shop_yyddg_jianghuwuxue	31	武技书·素月分辉【无为剑法】	Item=tongyong_yinyangdiandaogong_wuji,8	8	book_wj_combo_CS_jh_whjf02_power	1	12489	1	5	33	6	1	1		7100037-017-1797498901-5869	2					118																								
+shop_yyddg_jianghuwuxue	32	武技书·接天云涛【无为剑法】	Item=tongyong_yinyangdiandaogong_wuji,8	8	book_wj_combo_CS_jh_whjf03_power	1	12489	1	5	33	6	1	1		7100037-017-1797498901-5870	2					118																								
+shop_yyddg_jianghuwuxue	33	武技书·聚万落千【无为剑法】	Item=tongyong_yinyangdiandaogong_wuji,8	8	book_wj_combo_CS_jh_whjf06_power	1	12489	1	5	33	6	1	1		7100037-017-1797498901-5871	2					118																								
+shop_yyddg_jianghuwuxue	501	武技书·判官醉酒【舞鬼箓】	Item=tongyong_yinyangdiandaogong_wuji,8	8	book_wj_combo_CS_by_wgl01_power	1	12489	1	5	33	6	1	1		7100037-017-1797498901-5872	2					118																								
+shop_yyddg_jianghuwuxue	502	武技书·傩神跳魈【舞鬼箓】	Item=tongyong_yinyangdiandaogong_wuji,8	8	book_wj_combo_CS_by_wgl02_power	1	12489	1	5	33	6	1	1		7100037-017-1797498901-5873	2					118																								
+shop_yyddg_jianghuwuxue	503	武技书·土地巡游【舞鬼箓】	Item=tongyong_yinyangdiandaogong_wuji,8	8	book_wj_combo_CS_by_wgl06_power	1	12489	1	5	33	6	1	1		7100037-017-1797498901-5874	2					118																								
+shop_yyddg_jianghuwuxue	504	武技书·怒魔碎甲【疯魔杖法】	Item=tongyong_yinyangdiandaogong_wuji,8	8	book_wj_combo_CS_jh_fmzf06_power	1	12489	1	5	33	6	1	1		7100037-017-1797498901-5875	2					118																								
+shop_yyddg_jianghuwuxue	505	武技书·疯魔乱舞【疯魔杖法】	Item=tongyong_yinyangdiandaogong_wuji,8	8	book_wj_combo_CS_jh_fmzf08_power	1	12489	1	5	33	6	1	1		7100037-017-1797498901-5876	2					118																								
+shop_yyddg_jianghuwuxue	506	武技书·心魔摧魂【疯魔杖法】	Item=tongyong_yinyangdiandaogong_wuji,8	8	book_wj_combo_CS_jh_fmzf09_power	1	12489	1	5	33	6	1	1		7100037-017-1797498901-5877	2					118																								
+shop_yyddg_shiliwuxue	1	武技书·金丝断魂【三阳玄针】	Item=tongyong_yinyangdiandaogong_wuji,8	8	book_wj_combo_CS_sj_syxz02_power	1	12487	1	5	33	6	1	1		7100037-017-1797498901-5821	2					118																								
+shop_yyddg_shiliwuxue	2	武技书·飞针引穴【三阳玄针】	Item=tongyong_yinyangdiandaogong_wuji,8	8	book_wj_combo_CS_sj_syxz05_power	1	12487	1	5	33	6	1	1		7100037-017-1797498901-5822	2					118																								
+shop_yyddg_shiliwuxue	3	武技书·天女散花【三阳玄针】	Item=tongyong_yinyangdiandaogong_wuji,8	8	book_wj_combo_CS_sj_syxz08_power	1	12487	1	5	33	6	1	1		7100037-017-1797498901-5823	2					118																								
+shop_yyddg_shiliwuxue	4	武技书·猛龙探爪【龙虎霸王拳】	Item=tongyong_yinyangdiandaogong_wuji,8	8	book_wj_combo_CS_jh_lhbwq02_power	1	12487	1	5	33	6	1	1		7100037-017-1797498901-5824	2					118																								
+shop_yyddg_shiliwuxue	5	武技书·龙游八荒【龙虎霸王拳】	Item=tongyong_yinyangdiandaogong_wuji,8	8	book_wj_combo_CS_jh_lhbwq03_power	1	12487	1	5	33	6	1	1		7100037-017-1797498901-5825	2					118																								
+shop_yyddg_shiliwuxue	6	武技书·黑虎偷心【龙虎霸王拳】	Item=tongyong_yinyangdiandaogong_wuji,8	8	book_wj_combo_CS_jh_lhbwq07_power	1	12487	1	5	33	6	1	1		7100037-017-1797498901-5826	2					118																								
+shop_yyddg_shiliwuxue	7	武技书·乌墨盈尺【乌墨尺法】	Item=tongyong_yinyangdiandaogong_wuji,8	8	book_wj_combo_CS_xjz_wmcf07_power	1	12487	1	5	33	6	1	1		7100037-017-1797498901-5827	2					118																								
+shop_yyddg_shiliwuxue	8	武技书·袖里乾坤【乌墨尺法】	Item=tongyong_yinyangdiandaogong_wuji,8	8	book_wj_combo_CS_xjz_wmcf03_power	1	12487	1	5	33	6	1	1		7100037-017-1797498901-5828	2					118																								
+shop_yyddg_shiliwuxue	9	武技书·咫尺天涯【乌墨尺法】	Item=tongyong_yinyangdiandaogong_wuji,8	8	book_wj_combo_CS_xjz_wmcf06_power	1	12487	1	5	33	6	1	1		7100037-017-1797498901-5829	2					118																								
+shop_yyddg_shiliwuxue	13	武技书·流星飞堕【太阴剑诀】	Item=tongyong_yinyangdiandaogong_wuji,10	8	book_wj_combo_CS_jh_bxjf01_power	1	12488	1	5	33	6	1	1		7100037-017-1797498901-5830	2					118																								
+shop_yyddg_shiliwuxue	14	武技书·江上弄笛【太阴剑诀】	Item=tongyong_yinyangdiandaogong_wuji,10	8	book_wj_combo_CS_jh_bxjf04_power	1	12488	1	5	33	6	1	1		7100037-017-1797498901-5831	2					118																								
+shop_yyddg_shiliwuxue	15	武技书·飞燕穿柳【太阴剑诀】	Item=tongyong_yinyangdiandaogong_wuji,10	8	book_wj_combo_CS_jh_bxjf08_power	1	12488	1	5	33	6	1	1		7100037-017-1797498901-5832	2					118																								
+shop_yyddg_shiliwuxue	16	武技书·枯木生花【花神七式】	Item=tongyong_yinyangdiandaogong_wuji,10	8	book_wj_combo_CS_yh_hsqs03_power	1	12488	1	5	33	6	1	1		7100037-017-1797498901-5833	2					118																								
+shop_yyddg_shiliwuxue	17	武技书·移花接玉【花神七式】	Item=tongyong_yinyangdiandaogong_wuji,10	8	book_wj_combo_CS_yh_hsqs05_power	1	12488	1	5	33	6	1	1		7100037-017-1797498901-5834	2					118																								
+shop_yyddg_shiliwuxue	18	武技书·神鬼莫敌【花神七式】	Item=tongyong_yinyangdiandaogong_wuji,10	8	book_wj_combo_CS_yh_hsqs07_power	1	12488	1	5	33	6	1	1		7100037-017-1797498901-5835	2					118																								
+shop_yyddg_shiliwuxue	19	武技书·连涛叠浪【海月清辉曲】	Item=tongyong_yinyangdiandaogong_wuji,10	8	book_wj_combo_CS_th_bhcs04_power	1	12488	1	5	33	6	1	1		7100037-017-1797498901-5836	2					118																								
+shop_yyddg_shiliwuxue	20	武技书·浪尖独立【海月清辉曲】	Item=tongyong_yinyangdiandaogong_wuji,10	8	book_wj_combo_CS_th_bhcs06_power	1	12488	1	5	33	6	1	1		7100037-017-1797498901-5837	2					118																								
+shop_yyddg_shiliwuxue	21	武技书·大浪淘沙【海月清辉曲】	Item=tongyong_yinyangdiandaogong_wuji,10	8	book_wj_combo_CS_th_bhcs07_power	1	12488	1	5	33	6	1	1		7100037-017-1797498901-5838	2					118																								
+Shop_zdyl_01	1	修补道具	Item=item_exchange_zd,1	8	fixitem_002	1	6747	1	2	2233	6	1	10000		7100037-014-1797468614-2461	52				1	101								3021																
+Shop_zdyl_01	2	江湖伪装（一）	Item=item_exchange_zd,20	8	kill_worldrule_001	1	6748	1	3	231	6	1	50		7100037-014-1797468614-2462	2					41												2	10800000											
+Shop_zdyl_01	3	五蕴伏魔品	Item=item_exchange_zd,2	8	item_exchange_xm_mark	1	6752	1	4	1200		4	9999		7100037-014-1797468614-2466	1				1																									
+Shop_zdyl_01	7	银锤	Item=item_exchange_zd,5	8	item_zd_yinchui	1	6749	1	4	1200		4	100		7100037-014-1797468614-2463	1				1																									
+Shop_zdyl_01	8	金锤	Item=item_exchange_zd,10	8	item_zd_jinchui	1	6750	1	4	1200		4	100		7100037-014-1797468614-2464	1				1																									
+Shop_zdyl_01	9	玉锤	Item=item_exchange_zd,20	8	item_zd_yuchui	1	6751	1	4	1200		4	100		7100037-014-1797468614-2465	1				1																									
+Shop_zdyl_01	13	砸蛋时装·布料	Item=item_exchange_zd,30	8	item_zd_sz	1	6753		4	1200		4	100		7100037-014-1797468614-2467	1				1																									
+Shop_zdyl_01	14	砸蛋时装	Item=item_zd_sz,100	8	zadan_01	1	6754		6	180		2	1		7100037-014-1797468614-2468	3				1																45046	1	100	100	2	Suit				

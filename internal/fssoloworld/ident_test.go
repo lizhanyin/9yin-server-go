@@ -287,7 +287,7 @@ func TestRolesFrameSessionSerial(t *testing.T) {
 	}
 	s, pl := newCustomTestServer(t)
 	pl.Conn2 = 0x34EFE
-	entry, err := entergen.EntrySceneFrame(s.enterContext(pl, false).Identity, "cfg", "res")
+	entry, err := entergen.EntrySceneFrame(s.enterContext(pl, false).Identity, "cfg", "res", "")
 	if err != nil {
 		t.Fatalf("EntrySceneFrame: %v", err)
 	}

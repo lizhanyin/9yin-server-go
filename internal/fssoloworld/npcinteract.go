@@ -74,6 +74,10 @@ type npcActiveMenu struct {
 	// pendingTask 接取窗在途任务（npctask.go：100 首次开窗记录、窗内
 	// 「接受任务」同 funcid 二次到达=真接取；换行/关窗清除）。
 	pendingTask int
+	// shop 商店窗开着（视图 61；「返回」行先删视图）；level 下级菜单层
+	// （nil＝根菜单，npcmenunode.go）。
+	shop  bool
+	level *npcMenuLevel
 }
 
 var (
@@ -103,13 +107,15 @@ const (
 	npcMarkHome      uint16 = 0x1007
 	npcMarkTask      uint16 = 0x1008
 	npcMarkTrainer   uint16 = 0x1009
+	npcMarkMenuNode  uint16 = 0x100A // 对话树的下一层菜单（npcmenunode.go）
 )
 
 // npcServicesOf 模板行业务列服务提取（非空且非 "0" 才算配置，2433
 // modernNPCServices 同源方言；npcgen 2026-11-23 已折叠商店ID/仓库ID 等
 // 七列）。**无数据即无功能行**（2026-11-23 真机定案：NpcType 结构域
 // 启发式回落已删——车夫等无业务列 NPC 弹出无数据功能行=虚构入口；
-// 显式列是唯一权威）。
+// 显式列是唯一权威）。商店 / 菜单节点行先取官服定版表（npcShopRoots，
+// npcmenunode.go），表里没有的 NPC 才看模板商店ID 列。
 func npcServicesOf(tpl map[string]string) []npcService {
 	add := func(items []npcService, mark uint16, key string) []npcService {
 		if v := strings.TrimSpace(tpl[key]); v != "" && v != "0" {
@@ -118,7 +124,11 @@ func npcServicesOf(tpl map[string]string) []npcService {
 		return items
 	}
 	items := make([]npcService, 0, 6)
-	items = add(items, npcMarkShop, "ShopID")
+	if rows := npcShopRoots[strings.TrimSpace(tpl["ID"])]; len(rows) > 0 {
+		items = append(items, rows...)
+	} else {
+		items = add(items, npcMarkShop, "ShopID")
+	}
 	items = add(items, npcMarkDepot, "DepotID")
 	items = add(items, npcMarkTransport, "TransFuncID")
 	items = add(items, npcMarkGem, "GemGameNpcID")
@@ -147,6 +157,8 @@ func npcServiceLabel(mark uint16) string {
 		return "回城点"
 	case npcMarkTrainer:
 		return "技能训练"
+	case npcMarkMenuNode:
+		return "菜单"
 	}
 	return "交谈"
 }
@@ -360,13 +372,7 @@ func (s *Server) handleNPCObjectRequest(pl *Player, req npcObjectRequest) bool {
 	pl.combat.mu.Lock()
 	pl.combat.selected = uint64(spawn.ObjectID) | uint64(spawn.OwnerID)<<32
 	pl.combat.mu.Unlock()
-	services := npcServicesOf(spawn.Template)
-	// 「火浣台兑换宝物」NPC（运营管理专员）追加火浣台三窗＋官服兑换行（treasureentry.go）。
-	services = append(services, s.treasureMenuServices(pl, spawn.ConfigID)...)
-	// 踢馆入口 / 出口 NPC 追加「挑战」或「结算 / 离开」行（tiguan.go）。
-	services = append(services, s.tiguanMenuServices(pl, spawn.ConfigID)...)
-	// 家园出口门追加「离开家园」行（home.go；不在园里零行）。
-	services = append(services, s.homeMenuServices(pl, spawn)...)
+	services := s.npcRootServices(pl, spawn)
 	s.sendNPCTalkMenu(pl, spawn, services)
 	// 家园建筑：对话窗之后追加建筑选项窗 m200 32（home.go；非家园建筑零帧）。
 	s.homeBuildingWindow(pl, spawn)
@@ -378,6 +384,18 @@ func (s *Server) handleNPCObjectRequest(pl *Player, req npcObjectRequest) bool {
 	npcMenuMu.Unlock()
 	pauseNpcTalk(spawn.ObjectID) // 行人对话停走（菜单关闭恢复）
 	return true
+}
+
+// npcRootServices NPC 根菜单的服务行：模板业务列（含官服定版的商店 / 菜单节点行）
+// + 火浣台 / 踢馆 / 家园出口的追加行。点击开窗与「返回」重发主菜单共用。
+func (s *Server) npcRootServices(pl *Player, spawn npcfeed.Spawn) []npcService {
+	services := npcServicesOf(spawn.Template)
+	// 「火浣台兑换宝物」NPC（运营管理专员）追加火浣台三窗＋官服兑换行（treasureentry.go）。
+	services = append(services, s.treasureMenuServices(pl, spawn.ConfigID)...)
+	// 踢馆入口 / 出口 NPC 追加「挑战」或「结算 / 离开」行（tiguan.go）。
+	services = append(services, s.tiguanMenuServices(pl, spawn.ConfigID)...)
+	// 家园出口门追加「离开家园」行（home.go；不在园里零行）。
+	return append(services, s.homeMenuServices(pl, spawn)...)
 }
 
 // sendNPCTalkMenu talk 帧族下发（m4/m5/m6×N/m7）：服务行 + 任务行 +（业报
@@ -400,6 +418,16 @@ func (s *Server) sendNPCTalkMenu(pl *Player, spawn npcfeed.Spawn, services []npc
 		stepTask, step, stepWindow = s.npcTaskStepWindow(catalog, pl, spawn.ConfigID)
 	})
 	karma := npcKarmaDialog(spawn.Template)
+	// 带商店 / 菜单节点行的菜单：官服出菜单前先发一条 m616 [2]（关限购商店窗）。
+	for _, svc := range services {
+		if svc.mark != npcMarkShop && svc.mark != npcMarkMenuNode {
+			continue
+		}
+		if info, err := npcShopSingleShopInfo(); err == nil {
+			s.sendToClient(pl, info)
+		}
+		break
+	}
 	if frames, err := npcCinematicTalkMenu(spawn.ObjectID, spawn.OwnerID, spawn.ConfigID, services, tasks, karma); err == nil {
 		for _, frame := range frames {
 			s.sendToClient(pl, frame)
@@ -487,23 +515,33 @@ func (s *Server) handleNPCMenuSelect(pl *Player, req npcObjectRequest) bool {
 	}
 	// 服务域 mark：关对话 → 业务 View（2433 selectCinematicTalkLocked
 	// 定序：closeCinematicTalk → clearActiveMenu → openSelectedService）。
+	// 商店 / 菜单节点行不关对话（官服帧序：菜单换成「返回」或下一层，npcmenunode.go）。
 	if svc, ok := npcMenuServiceByFuncID(menu.services, req.FuncID); ok {
-		switch req.FuncID {
-		case 805000000: // 商店
-			s.closeNPCTalk(pl)
-			s.clearNPCMenu(pl)
-			if svc.value == "" {
-				s.trace("npc shop: %s 商店服务无 ShopID（npcshop.go 数据源待补）", svc.label)
-				return true
-			}
-			s.openNPCShopView(pl, svc.value)
+		switch {
+		case svc.mark == npcMarkMenuNode:
+			s.openNPCMenuNode(pl, menu, svc.funcID)
 			return true
-		case 807000000: // 仓库
+		case svc.mark == npcMarkShop && npcShopFuncID(req.FuncID):
+			s.selectNPCShop(pl, menu, svc)
+			return true
+		case req.FuncID == 807000000: // 仓库
 			s.closeNPCTalk(pl)
 			s.clearNPCMenu(pl)
 			s.openNPCDepotView(pl)
 			return true
 		}
+	}
+	// 商店开着时的「返回」行（功能号 2）：m616 [2] → 0x16 删视图 61 → 重发所在层菜单。
+	if menu.shop && req.FuncID == 2 {
+		menu.shop = false
+		s.closeNPCShop(pl)
+		s.sendNPCMenuLevel(pl, menu)
+		return true
+	}
+	// 下级菜单的「返回」行：退一层。
+	if menu.level != nil && menu.level.node.back == req.FuncID {
+		s.npcMenuBack(pl, menu)
+		return true
 	}
 	// 关菜单走官方 m8 对话结束 ×2（女号抓包 102.4s / npc.pcapng 32.0s
 	// 双源：结束簇恒两条；全程无 0x1C/0x1D）。
@@ -545,24 +583,27 @@ func npcMenuServiceByFuncID(services []npcService, funcID int32) (npcService, bo
 // npcServiceNameByFuncID 菜单回执 funcid → 服务名（trace 观测面；业务
 // View 接入后此处替换为各服务受理）。
 func npcServiceNameByFuncID(funcID int32) string {
-	switch funcID {
-	case 805000000:
+	if _, ok := npcMenuNodes[funcID]; ok {
+		return "菜单节点"
+	}
+	switch {
+	case npcShopFuncID(funcID):
 		return "商店"
-	case 807000000:
+	case funcID == 807000000:
 		return "仓库"
-	case 860000022:
+	case funcID == 860000022:
 		return "传送"
-	case 806000036:
+	case funcID == 806000036:
 		return "生活职业"
-	case 806000013:
+	case funcID == 806000013:
 		return "宝石服务"
-	case 809000000:
+	case funcID == 809000000:
 		return "帮会"
-	case 881000001:
+	case funcID == 881000001:
 		return "回城点"
-	case 860000047:
+	case funcID == 860000047:
 		return "技能训练"
-	case tersureFuncUpgrade, tersureFuncReset, tersureFuncRefresh:
+	case funcID == tersureFuncUpgrade || funcID == tersureFuncReset || funcID == tersureFuncRefresh:
 		return "火浣台宝物服务"
 	}
 	if treasureMenuFuncIDOf(funcID) {
@@ -618,7 +659,7 @@ func npcCinematicTalkMenu(objectID, ownerID uint32, configID string, services []
 		return nil, err
 	}
 	out = append(out, begin)
-	menu, err := entergen.CustomMessageFrame(5, entergen.CustomString("task_"+configID))
+	menu, err := entergen.CustomMessageFrame(5, entergen.CustomString(npcTalkTitleID(configID)))
 	if err != nil {
 		return nil, err
 	}

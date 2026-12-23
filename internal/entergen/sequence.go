@@ -63,8 +63,8 @@ func PreReadyFrames(ctx Context, now time.Time) ([][]byte, error) {
 	}
 	frames = append(frames, guide...)
 
-	// 0x0B 进场（idx178/1468/1447/1448 按存档场景）。
-	entry, err := EntrySceneFrame(ctx.Identity, ctx.State.Scene, ctx.State.Resource)
+	// 0x0B 进场（idx178 Name 场景显示名 / 1468 / 1447 / 1448 按存档场景）。
+	entry, err := EntrySceneFrame(ctx.Identity, ctx.State.Scene, ctx.State.Resource, ctx.SceneName)
 	if err != nil {
 		return nil, err
 	}

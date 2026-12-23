@@ -1,0 +1,53 @@
+包	时间	帧号	用包请求	盒子(开包前主背包该格物品)	盒子名	开出的东西	开出的物品名
+记录1	2929.332	194885	m31 [2, 60, 1]	box_20241017hd_lzy_swhl001	尚武贺礼	caiyao20002×100(绑), relive_clone_001×20(绑), itm_neixiu_07×20(绑), may_growitem_51×20(绑), newcd_item_wgm_fanshenwan×20(绑), newcd_item_wgm_huxindan×20(绑), yaopin90026×20(绑), yaopin10231×20(绑), newcs_shejian_1001×20(绑), newcs_shejian_1002×20(绑)	馒头, 九转通冥丸, 内修丹200%(60分钟), 天元聚魂丹（绑定）, 十香返生丸, 定神护心丹, 十香暖药散, 木香顺气药剂, 佳肴·煎饼卷大葱, 佳肴·乐山嫩豆花
+记录1	2966.712	195979	m31 [2, 59, 1]	box_yqd_xlg_ma	月签到福礼·百年雪莲果	additem_0009×15(绑)	修为丹
+记录1	3303.036	207050	m31 [2, 68, 1]	box_20160419_wy5_fc	【五蕴伏魔品】礼包	item_exchange_xm_mark×5(绑)	五蕴伏魔品
+记录1	3326.369	207995	m31 [2, 58, 1]	box_lzy_qxqd_2xyfsp	玄玉粉·碎片*2	equip_tihuan_601_suipian×2(绑)	玄玉粉·碎片
+记录1	3330.747	208185	m31 [2, 59, 1]	box_20171010_ryfyb_guj_002	惊喜卡	itm_neixiu_07×2(绑)	内修丹200%(60分钟)
+记录1	3345.236	208762	m31 [2, 60, 1]	box_20241017hd_lzy_swhl001	尚武贺礼	relive_clone_001×20(绑)	九转通冥丸
+记录1	3380.206	210027	m31 [2, 60, 1]	box_20241017hd_lzy_swhl001	尚武贺礼	relive_clone_001×20(绑)	九转通冥丸
+记录1	3407.149	211015	m31 [2, 57, 1]	box_lzy_qxqd_50xeddhl	侠恶道兑换令*50	item_mind_guanjian_001×50(绑)	侠义值兑换令
+记录1	3590.188	217547	m31 [2, 58, 1]	box_20171010_ryfyb_guj_003	福气卡	zhenqi_match_002_1d×2(绑)	汇气丹（1天时效）
+记录1	3728.597	222344	m31 [2, 58, 1]	box_MobileMonthDrawPrize_new02	阴	box_power_redeem_fc×1(绑)	稀世珍宝
+记录1	3731.751	222434	m31 [2, 66, 1]	box_power_redeem_fc	稀世珍宝	additem_0020_4×1(绑), faculty_event_02_2×10(绑), zhenqi_activity_001_2×25(绑), item_honor_school09×5(绑)	10w修为丹, 修炼丹10000, 紫灵丹, 无门派赏善罚恶令
+记录1	3755.968	223266	m31 [2, 72, 1]	?		relive_clone_001×20(绑)	九转通冥丸
+记录1	3764.756	223549	m31 [2, 66, 1]	box_lzy_qdjjhd_qdfl	签到福礼	box_20171010_ryfyb_guj_001×1(绑), box_20171030_drjjb×1(绑)	单日嘉奖包, 签到嘉奖包
+记录1	3770.341	223732	m31 [2, 67, 1]	box_20171030_drjjb	签到嘉奖包	box_hd_wyhd_01×1(绑)	五蕴伏魔品礼包
+记录1	3779.863	224029	m31 [2, 67, 1]	box_20171030_drjjb	签到嘉奖包	box_hd_wyhd_01×1(绑)	五蕴伏魔品礼包
+记录1	3784.935	224186	m31 [2, 68, 1]	box_20171010_ryfyb_guj_001	单日嘉奖包	item_xm_fjyc_01×1(绑), box_hd_zdld×1(绑), box_hd_zdld×1(绑)	驱魔令, 礼蛋锦盒, 礼蛋锦盒
+记录1	3816.306	225283	m31 [2, 69, 1]	box_hd_zdld	礼蛋锦盒	ydhd_lidan_001×5(绑), ydhd_lidan_002×5(绑), ydhd_lidan_003×5(绑)	福气蛋, 金龙蛋, 翡翠蛋
+记录1	3855.935	225619	m31 [2, 72, 1]	?		relive_clone_001×20(绑)	九转通冥丸
+记录1	3869.300	225715	m31 [2, 66, 1]	box_hd_zdld	礼蛋锦盒	ydhd_lidan_001×5(绑), ydhd_lidan_002×5(绑), ydhd_lidan_003×5(绑)	福气蛋, 金龙蛋, 翡翠蛋
+记录1	3882.397	225825	m31 [2, 57, 1]	box_lzy_qxqd_50xeddhl	侠恶道兑换令*50	item_mind_guanjian_001×50(绑)	侠义值兑换令
+记录1	4297.247	242383	m31 [2, 70, 1]	xm_moneyBag_001	50L碎银礼包	add_money_item00001×50000(绑)	金钱掉落
+记录1	4300.131	242412	m31 [2, 71, 1]	xm_moneyBag_001	50L碎银礼包	add_money_item00001×50000(绑)	金钱掉落
+记录1	4320.907	242645	m31 [2, 71, 1]	box_gift_jh_skill_huodong	江湖武学礼盒	Faculty_item_001_fc×1(绑)	1000修为丹
+记录1	4325.619	242688	m31 [2, 71, 1]	box_gift_jh_skill_huodong	江湖武学礼盒	Faculty_item_001_fc×1(绑)	1000修为丹
+记录1	4333.789	242750	m31 [2, 69, 1]	box_kgcl_001	生活材料包	ronghe_50002×1	杀生石
+记录1	4403.319	245304		?		ronghe_20002×1	一元石
+记录1	4404.528	245323	m31 [2, 69, 1]	box_kgcl_001	生活材料包	ronghe_20002×1	一元石
+记录1	4406.798	245352	m31 [2, 69, 1]	box_kgcl_001	生活材料包	ronghe_30002×1, ronghe_50003×1	雪蕴绸, 施毒石
+记录1	4410.238	245384	m31 [2, 67, 1]	box_20171030_drjjb	签到嘉奖包	box_hd_wyhd_01×1(绑)	五蕴伏魔品礼包
+记录1	4414.204	245424	m31 [2, 57, 1]	box_lzy_qxqd_50xeddhl	侠恶道兑换令*50	item_mind_guanjian_001×50(绑)	侠义值兑换令
+记录1	4456.740	245867	m31 [2, 66, 1]	box_xmqy_wyfmp	【五蕴伏魔品】宝匣	item_exchange_xm_mark×10(绑)	五蕴伏魔品
+记录1	4497.130	246191	m31 [2, 61, 1]	newcs_shejian_1002	佳肴·乐山嫩豆花	item_mind_guanjian_001×50(绑)	侠义值兑换令
+记录1	4852.416	263883	m31 [2, 68, 1]	box_lzy_qxqd_2xyfsp	玄玉粉·碎片*2	equip_tihuan_601_suipian×2(绑)	玄玉粉·碎片
+记录1	4857.114	263990	m31 [2, 66, 1]	box_lzy_qxqd_10jzynnxd	精致月凝内修丹*10	itm_neixiu_07×10(绑)	内修丹200%(60分钟)
+记录1	4900.299	264719	m31 [2, 68, 1]	box_lzy_qxqd_2xyfsp	玄玉粉·碎片*2	equip_tihuan_601_suipian×2(绑)	玄玉粉·碎片
+记录2	6114.084	60376	m31 [2, 35, 1]	box_20171109hy_guj_001	【混元易筋丹】礼包	faculty_event_fc_02_c×3(绑)	混元易筋丹(一天)
+记录2	6121.226	60436	m31 [2, 34, 1]	box_drop_fun_qdlb_004_zy	签到礼包万灵金劵	equip_duihuan_002×1(绑)	工艺通券
+记录2	8712.058	129659	m31 [2, 65, 1]	box_20160419_wy5_fc	【五蕴伏魔品】礼包	item_exchange_xm_mark×5(绑)	五蕴伏魔品
+记录2	8716.066	129740	m31 [2, 64, 1]	box_lzy_qxqd_2xyfsp	玄玉粉·碎片*2	equip_tihuan_601_suipian×2(绑)	玄玉粉·碎片
+记录2	8858.132	132039	m31 [2, 64, 1]	box_lzy_qxqd_2xyfsp	玄玉粉·碎片*2	equip_tihuan_601_suipian×2(绑)	玄玉粉·碎片
+记录2	8862.876	132118	m31 [2, 63, 1]	box_shp_2019_10_10	真气丹礼包	zhenqi_match_002_1d×5(绑)	汇气丹（1天时效）
+记录2	8866.556	132157	m31 [2, 62, 1]	box_gift_jh_skill_huodong	江湖武学礼盒	Faculty_item_001_fc×1(绑)	1000修为丹
+记录2	8873.562	132225	m31 [2, 61, 1]	box_20171010_ryfyb_guj_003	福气卡	zhenqi_match_002_1d×2(绑)	汇气丹（1天时效）
+记录2	8878.175	132287	m31 [2, 59, 1]	box_weixin_xkl	侠客令宝盒	tiguan_ward_item_01×10(绑)	侠客令
+记录2	8884.595	132396	m31 [2, 58, 1]	box_drop_fun_qdlb_004_zy	签到礼包万灵金劵	equip_duihuan_002×1(绑)	工艺通券
+记录2	8899.596	132553	m31 [2, 56, 1]	box_hd_wyhd_01	五蕴伏魔品礼包	item_exchange_xm_mark×10(绑)	五蕴伏魔品
+记录2	8909.717	132702	m31 [2, 31, 1]	?		item_mind_guanjian_001×50(绑)	侠义值兑换令
+记录2	8934.838	132962	m31 [2, 31, 1]	?		item_mind_guanjian_001×50(绑)	侠义值兑换令
+记录2	9040.914	134883	m31 [2, 31, 1]	?		item_mind_guanjian_001×50(绑)	侠义值兑换令
+记录2	9076.196	135382	m31 [2, 31, 1]	?		item_mind_guanjian_001×50(绑)	侠义值兑换令
+记录3	494.784	6966		?		equip_duihuan_002×1(绑)	工艺通券
+记录3	521.202	7426	m31 [2, 55, 1]	box_shp_2023531_a	幸运灵宠包	Item_cwqy_taozi×1(绑)	桃子
