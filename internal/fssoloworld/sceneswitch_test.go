@@ -64,9 +64,12 @@ func TestSceneSwitchFlow(t *testing.T) {
 	if err := s.transferPlayer(pl, dest, "test"); err != nil {
 		t.Fatalf("transfer: %v", err)
 	}
-	// 立即段：0x0C 已发 + 权威态已落（Scene/Resource/Position）。
-	if len(*frames) == 0 || (*frames)[0][0] != 0x0C {
-		t.Fatalf("first frame op = % x, want 0x0C", opOf(*frames))
+	// 立即段：收尾簇两条（m254 → m251，每次切图都带——世界到世界也是，官服新号记录4 §一）
+	// + 0x0C 已发 + 权威态已落（Scene/Resource/Position）。
+	if len(*frames) < 3 || (*frames)[0][0] != 0x1E || binary.LittleEndian.Uint32((*frames)[0][4:]) != 254 ||
+		(*frames)[1][0] != 0x1E || binary.LittleEndian.Uint32((*frames)[1][4:]) != 251 ||
+		(*frames)[2][0] != 0x0C {
+		t.Fatalf("first frame ops = % x, want 1e(m254) 1e(m251) 0c", opOf(*frames))
 	}
 	if pl.roleState.Resource != "born01" || pl.roleState.Scene != dest.Config ||
 		pl.roleState.Position != dest.Position {

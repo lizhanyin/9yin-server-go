@@ -161,4 +161,9 @@ func TestCloneLoginGuard(t *testing.T) {
 	if s.cloneLoginGuard(&world, 1) {
 		t.Error("世界场景不应被守卫改写")
 	}
+	// 遁入永夜的战场也是临时场景：掉线重登回落出生点（不然回到一个没有倒计时、没有出口的空场）。
+	flee := rolestate.RoleState{Scene: `ini\scene\groupscene044`, Resource: fleeSceneResource}
+	if !s.cloneLoginGuard(&flee, 1) || strings.EqualFold(flee.Resource, fleeSceneResource) {
+		t.Errorf("永夜城战场存档应回落出生点: %s/%s", flee.Scene, flee.Resource)
+	}
 }

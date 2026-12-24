@@ -136,3 +136,53 @@ func TestLoadMissingRoot(t *testing.T) {
 		t.Fatal("表缺席时初始复活点应回落内建")
 	}
 }
+
+// NeedItem 与 NeedMoney 同形（「configid,个数」，多件按 / 分隔，逗号全半角都
+// 认；configid 空或个数 ≤0 的条目丢弃，空值＝没有）：官服 relive.ini
+// [CloneDieRelive] 的 NeedItem=relive_clone_001,1（九转通冥丸一颗）。
+func TestParseRuleNeedItem(t *testing.T) {
+	rules := `[CloneDieRelive]
+HPRate=50
+MPRate=10
+NeedTime=5
+NeedItem=relive_clone_001,1
+NeedMoney=
+
+[Multi]
+NeedItem=relive_a,2/relive_b ，3
+
+[Broken]
+NeedItem=relive_x/relive_y,0/ ,4/relive_z,abc
+
+[Empty]
+NeedItem=
+`
+	c := Parse([]byte(rules), nil, nil)
+	r, ok := c.Rule("CloneDieRelive")
+	if !ok || r.HPRate != 50 || r.MPRate != 10 || r.NeedTime != 5*time.Second ||
+		len(r.NeedItem) != 1 || r.NeedItem[0].ConfigID != "relive_clone_001" || r.NeedItem[0].Count != 1 {
+		t.Fatalf("CloneDieRelive=%+v ok=%v", r, ok)
+	}
+	if r, _ := c.Rule("Multi"); len(r.NeedItem) != 2 || r.NeedItem[0] != (ItemNeed{ConfigID: "relive_a", Count: 2}) ||
+		r.NeedItem[1] != (ItemNeed{ConfigID: "relive_b", Count: 3}) {
+		t.Fatalf("Multi=%+v", r)
+	}
+	if r, _ := c.Rule("Broken"); len(r.NeedItem) != 0 {
+		t.Fatalf("解析不出的条目该丢弃：%+v", r)
+	}
+	if r, _ := c.Rule("Empty"); len(r.NeedItem) != 0 {
+		t.Fatalf("空 NeedItem=%+v", r)
+	}
+	// 表缺席回落内建：CloneDieRelive＝官服数值（50% 血 10% 蓝、读条 5 秒、一颗九转通冥丸）。
+	bare := Parse(nil, nil, nil)
+	if r, ok := bare.Rule("CloneDieRelive"); !ok || r.HPRate != 50 || r.MPRate != 10 || r.NeedTime != 5*time.Second ||
+		len(r.NeedItem) != 1 || r.NeedItem[0] != (ItemNeed{ConfigID: "relive_clone_001", Count: 1}) {
+		t.Fatalf("内建 CloneDieRelive=%+v ok=%v", r, ok)
+	}
+	// 其他方式的内建规则不带道具，别影响 0/1/2/4/7 的现有行为。
+	for _, name := range []string{"ReturnCityRelive", "LocalRelive", "NearRelive", "StrongRelive", "CureRelive"} {
+		if r, _ := bare.Rule(name); len(r.NeedItem) != 0 {
+			t.Fatalf("%s 不该带 NeedItem：%+v", name, r)
+		}
+	}
+}

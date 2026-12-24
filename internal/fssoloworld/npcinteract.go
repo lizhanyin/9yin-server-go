@@ -108,6 +108,7 @@ const (
 	npcMarkTask      uint16 = 0x1008
 	npcMarkTrainer   uint16 = 0x1009
 	npcMarkMenuNode  uint16 = 0x100A // 对话树的下一层菜单（npcmenunode.go）
+	npcMarkEscort    uint16 = 0x100B // 运镖「接镖」行（escort.go）
 )
 
 // npcServicesOf 模板行业务列服务提取（非空且非 "0" 才算配置，2433
@@ -394,6 +395,8 @@ func (s *Server) npcRootServices(pl *Player, spawn npcfeed.Spawn) []npcService {
 	services = append(services, s.treasureMenuServices(pl, spawn.ConfigID)...)
 	// 踢馆入口 / 出口 NPC 追加「挑战」或「结算 / 离开」行（tiguan.go）。
 	services = append(services, s.tiguanMenuServices(pl, spawn.ConfigID)...)
+	// 接镖 NPC 追加「接镖」行（escort.go；运镖表读不出来零行）。
+	services = append(services, s.escortMenuServices(spawn.ConfigID)...)
 	// 家园出口门追加「离开家园」行（home.go；不在园里零行）。
 	return append(services, s.homeMenuServices(pl, spawn)...)
 }
@@ -500,6 +503,10 @@ func (s *Server) handleNPCMenuSelect(pl *Player, req npcObjectRequest) bool {
 		}
 		// 踢馆行：入口「挑战 / 加入」、出口「结算 / 离开」（tiguan.go）。
 		if s.tiguanMenuSelect(pl, menu, req.FuncID) {
+			return true
+		}
+		// 运镖「接镖」行（功能号 500，escort.go）。
+		if s.escortMenuSelect(pl, menu, req.FuncID) {
 			return true
 		}
 		// 家园出口门：第二级确认窗 / 确认离开（home.go）。
@@ -842,6 +849,11 @@ func (s *Server) handleNPCSelectTarget(pl *Player, message entergen.CustomInboun
 	pl.combat.mu.Unlock()
 	if targetID == 0 {
 		s.trace("npc select: 清除目标 client=%d", pl.Conn1)
+		return
+	}
+	// 点镖车（m402 [车, 1 | 4] 之前的那条）：只回 m333，不走下面的 m25 锁——官服点车
+	// 全程没有 m25（escort.go）。
+	if s.escortCartSelected(pl, targetID, targetOwner) {
 		return
 	}
 	// 点尸体紧随而来的 m431：跳过 m25 skill_pause，避免开箱后客户端被锁 5 秒。

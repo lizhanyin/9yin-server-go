@@ -11,7 +11,6 @@ import (
 
 	"github.com/lizhanyin/9yin-server-go/internal/clientdata"
 	"github.com/lizhanyin/9yin-server-go/internal/prop"
-	"github.com/lizhanyin/9yin-server-go/internal/rolestate"
 )
 
 // IndexedProperty 一条带表索引的属性值（0x10/0x0D/视图行共用载体）。
@@ -109,35 +108,29 @@ func sceneBase(config string) string {
 	return c[strings.LastIndexByte(c, '\\')+1:]
 }
 
-// EntrySceneFrame 0x0B 进场帧。世界场景 5 属性（官服成都 #16593：Name / MaxVisuals /
-// ConfigID / Resource / TiGuanGroupCount）；新手本 born_single_01 没有末项，4 属性
-//（初始账号登陆-完整引导-女 #476）。Name＝场景显示名（Context.SceneName）。帧头三
-// u32：[1:5]=登录会话 serial、[5:9]/[9:13]=玩家本次进场的 PERSISTID（官服抓包实证，
-// 见 Identity 注释）。
-func EntrySceneFrame(id Identity, config, resource, name string) ([]byte, error) {
+// EntrySceneFrame 0x0B 进场帧：Name / MaxVisuals / ConfigID / Resource 四个必有属性
+//（官服成都 #16593、初始账号登陆-完整引导-女 #476）+ 调用方给的可选属性（世界场景的
+// TiGuanGroupCount、永夜城战场的 FIN_AreaNums，新号记录4 #388 / #418）。Name＝场景显示名
+//（Context.SceneName）。帧头三 u32：[1:5]=登录会话 serial、[5:9]/[9:13]=玩家本次进场的
+// PERSISTID（官服抓包实证，见 Identity 注释）。
+func EntrySceneFrame(id Identity, config, resource, name string, extra ...IndexedProperty) ([]byte, error) {
 	nameEntry := clientdata.MustSceneProperty("Name")
 	maxVisuals := clientdata.MustSceneProperty("MaxVisuals")
 	configEntry := clientdata.MustSceneProperty("ConfigID")
 	resourceEntry := clientdata.MustSceneProperty("Resource")
-	tiguanEntry := clientdata.MustSceneProperty("TiGuanGroupCount")
-	count := uint16(5)
-	if sceneBase(config) == rolestate.GuideScene {
-		count = 4
-	}
-	entry := make([]byte, 15, 120)
+	entry := make([]byte, 15, 120+6*len(extra))
 	entry[0] = 0x0B
 	binary.LittleEndian.PutUint32(entry[1:], id.Sequence)
 	binary.LittleEndian.PutUint32(entry[5:], id.ObjectID)
 	binary.LittleEndian.PutUint32(entry[9:], id.OwnerID)
-	binary.LittleEndian.PutUint16(entry[13:], count)
+	binary.LittleEndian.PutUint16(entry[13:], uint16(4+len(extra)))
 	entry = appendProperty(entry, IndexedProperty{Index: nameEntry.Index, Name: "Name", Value: WideValue(name)})
 	entry = binary.LittleEndian.AppendUint16(entry, maxVisuals.Index)
 	entry = binary.LittleEndian.AppendUint16(entry, maxVisualsValue)
 	entry = appendProperty(entry, IndexedProperty{Index: configEntry.Index, Name: "ConfigID", Value: StringValue(config)})
 	entry = appendProperty(entry, IndexedProperty{Index: resourceEntry.Index, Name: "Resource", Value: StringValue(resource)})
-	if count == 5 {
-		entry = binary.LittleEndian.AppendUint16(entry, tiguanEntry.Index)
-		entry = binary.LittleEndian.AppendUint16(entry, 1)
+	for _, prop := range extra {
+		entry = appendProperty(entry, prop)
 	}
 	return entry, nil
 }
@@ -221,6 +214,19 @@ func UnlinkFrame(objectID, ownerID uint32) []byte {
 	binary.LittleEndian.PutUint32(msg[1:], objectID)
 	binary.LittleEndian.PutUint32(msg[5:], ownerID)
 	return msg
+}
+
+// LinkFrame 0x24 链接（33B：[0x24][a obj u32][a own u32][b obj u32][b own u32][16 字节 0，
+// 首 u32 预留]）。官服运镖起步（新号记录4 包 13083.503）与玩家、镖车两条
+// LinkObj 属性同拍；解除是上面的 UnlinkFrame 0x25。
+func LinkFrame(aID, aOwner, bID, bOwner uint32) []byte {
+	msg := make([]byte, 33)
+	msg[0] = 0x24
+	binary.LittleEndian.PutUint32(msg[1:], aID)
+	binary.LittleEndian.PutUint32(msg[5:], aOwner)
+	binary.LittleEndian.PutUint32(msg[9:], bID)
+	binary.LittleEndian.PutUint32(msg[13:], bOwner)
+	return msg // 尾 16 字节官服原样全 0，make 已清零
 }
 
 // ---- 记录族 ----

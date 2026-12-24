@@ -414,3 +414,19 @@ func TaskSubmitFormFrame(npc Identity, task taskdata.Task) ([]byte, error) {
 		CustomInt(int32(task.Line)),
 	)
 }
+
+// SceneMovieFrame 场景影像（不冻结形）m104 [0/0, 影像号, 7]：副本菜单播的
+// 影像（官服 新号记录4 §3.2 clone062：选菜单 4001 → m8 + m104 [0,10260,7]；
+// 客户端播完 C2S m806 [影像号] 回报结束，收尾在 fssoloworld npcTaskMovieEnd）。
+func SceneMovieFrame(movie int) ([]byte, error) {
+	return CustomMessageFrame(104, CustomObject(0, 0), CustomInt(int32(movie)), CustomInt(7))
+}
+
+// SceneMovieFreezeFrame 场景影像（冻结形）m104 [0/0, 影像号, 1, 玩家对象]：
+// 播放期间玩家 CantMove=1 CantBeAttack=1（官服 clone062 城墙那两步，如
+// m104 [0,10261,1,玩家]；置 1 的两帧在 fssoloworld 的入口里、解冻两帧在
+// npcTaskMovieEnd）。
+func SceneMovieFreezeFrame(player Identity, movie int) ([]byte, error) {
+	return CustomMessageFrame(104, CustomObject(0, 0), CustomInt(int32(movie)), CustomInt(1),
+		CustomObject(player.ObjectID, player.OwnerID))
+}

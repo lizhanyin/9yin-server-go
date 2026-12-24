@@ -934,18 +934,21 @@ func emitRecord(e *emitter) bool {
 		e.line("rec", "0x12", sub, obj, own, rec, name, binary.LittleEndian.Uint16(b[12:]))
 		return true
 	case 0x13:
-		if len(b) < 16 {
+		// 每格自带行号（行 u16 + 列 u8 + 值）：新号记录4 的 escort_record 八格更新 = 14 + 8×7 字节，
+		// 按表头单行号读会把第二格的列号读成行号。
+		if len(b) < 14 {
 			return false
 		}
-		count, row := int(binary.LittleEndian.Uint16(b[12:])), int(binary.LittleEndian.Uint16(b[14:]))
-		o := 16
+		count := int(binary.LittleEndian.Uint16(b[12:]))
+		row := -1
+		o := 14
 		var sb strings.Builder
 		for i := 0; i < count; i++ {
-			if o >= len(b) {
+			if o+3 > len(b) {
 				return false
 			}
-			col := int(b[o])
-			o++
+			r, col := int(binary.LittleEndian.Uint16(b[o:])), int(b[o+2])
+			o += 3
 			ct := byte(0)
 			if rec < len(recTable) && col < len(recTable[rec].cols) {
 				ct = recTable[rec].cols[col]
@@ -957,6 +960,11 @@ func emitRecord(e *emitter) bool {
 			o += w
 			if i > 0 {
 				sb.WriteByte(' ')
+			}
+			if row < 0 {
+				row = r
+			} else if r != row {
+				fmt.Fprintf(&sb, "r%d:", r)
 			}
 			fmt.Fprintf(&sb, "c%d=%s", col, s)
 		}

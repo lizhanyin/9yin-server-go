@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/lizhanyin/9yin-server-go/internal/bufftrigger"
+	"github.com/lizhanyin/9yin-server-go/internal/escortdata"
 	"github.com/lizhanyin/9yin-server-go/internal/eventbus"
 	"github.com/lizhanyin/9yin-server-go/internal/placedata"
 	"github.com/lizhanyin/9yin-server-go/internal/reactor"
@@ -149,6 +150,10 @@ type Server struct {
 	// 记「试过了」——读失败不再每次点 NPC 都重读重报。
 	tiguanCat      *tiguandata.Catalog
 	tiguanCatTried bool
+
+	// escortCat 运镖表（escort.go；按数据根懒读一次，读不出来 nil）；escortCatTried 同上。
+	escortCat      *escortdata.Catalog
+	escortCatTried bool
 
 	// offline 离线江湖簿（offlineavatar.go：化身表 / 查档待回 / 延时队列；
 	// 零值可用，只在事件循环上碰）。
@@ -744,7 +749,8 @@ func (s *Server) clearSceneBatch() {
 // 非法客户端 / 批量下线 / 机器人下场）——会话型的收尾都挂在这里，别只挂断线那一条：
 // 退到选角再重登会把队伍表项和「伙伴在谁队里」的链接留成死对象。
 func (s *Server) playerLeave(p *Player) {
-	s.teamDropOnDisconnect(p) // 队伍静默自散（team.go；官服离线行为未拍）；江湖伙伴在队里的话回回程点
+	s.teamDropOnDisconnect(p) // 队伍静默自散（team.go；官服离线行为未拍）；江湖伙伴在队里的话回回程点；运镖那一趟也在这里收（teamRemove / teamDestroy）
+	s.fleeDrop(p)             // 遁入永夜这一趟作废（flee.go；各拍到点空转）
 	s.tiguanDrop(p)           // 踢馆这一局作废（tiguan.go；怪随下面的运行时对象清）
 	s.taskSpawnDrop(p)        // 任务刷怪会话作废（taskspawn.go；怪同下）
 	s.lifeLeaveScene(p)       // 采集 / 钓鱼会话作废（lifegather.go）：到点回调见空会话就空转，不白给采集物

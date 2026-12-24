@@ -74,6 +74,7 @@ type gameTeam struct {
 	sign        string                // 队标（m326）：只写在队长那一行的 c6
 	companion   bool                  // 江湖伙伴在队里（companionteam.go）：占最后一行
 	sent        []entergen.TeamStatus // 每行上次发出的状态；零值＝还没推过（新行）
+	escort      *escortRun            // 在跑的运镖（escort.go；nil＝没有。只在事件循环上读写）
 }
 
 // rows 行数（伙伴那一行也算）。
@@ -448,6 +449,9 @@ func (s *Server) teamRowDrop(t *gameTeam, row, last int, name string) {
 // teamRemove pl 离开还在的队（退队 / 被踢 / 下线；队里至少还有一名真人）：队长先移交给首位真人
 // 队员；其余队员收行删与 tip（7310 离开 / 7311 踢出），selfTip 非空时 pl 收清队簇。
 func (s *Server) teamRemove(t *gameTeam, pl *Player, tip, selfTip string) {
+	if t.captain == pl && t.escort != nil {
+		s.escortFinish(t.escort, false) // 运镖：队长走了这一趟作废（escort.go；移交之前收，收尾帧发给走的人）
+	}
 	typ := t.teamType
 	if next := t.humanBesides(pl); t.captain == pl && next != nil {
 		s.teamSetCaptain(t, next)
@@ -481,6 +485,7 @@ func (s *Server) teamQuit(t *gameTeam, pl *Player, selfTip string) {
 // teamDestroy 整队没了：队员全部出队（tip 非空时收清队簇；下线那条路发不出帧）；伙伴在队里
 // 的话回回程点。
 func (s *Server) teamDestroy(t *gameTeam, tip string) {
+	s.escortTeamGone(t) // 运镖这一趟作废（escort.go；要在队员出队之前收，收尾帧按队伍找队长）
 	members, typ := t.members, t.teamType
 	for _, m := range members {
 		m.team, m.teamPos, m.teamWork = nil, 0, 0

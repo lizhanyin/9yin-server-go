@@ -3,7 +3,9 @@
 //
 //	relive.ini        [<方式>] HPRate / MPRate＝复活后血 / 蓝回复比例（百分数）、NeedTime＝
 //	                  复活需要的时间（秒）、ValidTime＝有效时间（秒，超出后不再允许此种方式）、
-//	                  DebuffID＝复活添加的 buff（逗号分隔）
+//	                  DebuffID＝复活添加的 buff（逗号分隔）、NeedItem＝复活要扣的道具
+//	                  （「configid,个数」，多件按 / 分隔；官服 [CloneDieRelive] 的
+//	                  NeedItem=relive_clone_001,1＝九转通冥丸一颗）
 //	sencerelive.ini   [<场景号>] 键=场景号,x,y,z,朝向,界面名键,家园点键[,第 7 段,势力属地号]
 //	                  ——「就近疗伤」在各场景的复活点
 //	relive_info.ini   [init] noschool / school / force＝初始复活点串（没绑复活点的人回城复活去那里）
@@ -44,6 +46,13 @@ type Rule struct {
 	NeedTime  time.Duration // 复活需要的时间
 	ValidTime time.Duration // 有效时间（0＝不限）
 	DebuffIDs []string      // 复活添加的 buff
+	NeedItem  []ItemNeed    // 复活要扣的道具（空＝不要道具）
+}
+
+// ItemNeed 复活需要的一种道具（relive.ini NeedItem 的一个条目）。
+type ItemNeed struct {
+	ConfigID string // 道具 configid（如 relive_clone_001＝九转通冥丸）
+	Count    int    // 个数
 }
 
 // Point 一个复活点（sencerelive.ini 的一行 / relive_info.ini 的初始复活点）。
@@ -75,6 +84,13 @@ var builtinRules = map[string]Rule{
 	"NearRelive":       {Name: "NearRelive", HPRate: 25, MPRate: 10, NeedTime: 5 * time.Second, DebuffIDs: []string{"buf_Relive_Safe", "buf_Relive_Liaoshang"}},
 	"StrongRelive":     {Name: "StrongRelive", HPRate: 100, MPRate: 100},
 	"CureRelive":       {Name: "CureRelive", HPRate: 50, MPRate: 30, NeedTime: 5 * time.Second, ValidTime: 60 * time.Second},
+	// 禁地疗伤（官服 relive.ini [CloneDieRelive]，新号记录4 §3.5；本内复活 8 / 11 共用这一节，
+	// 表缺席时回落这里的官服数值）。
+	"CloneDieRelive": {Name: "CloneDieRelive", HPRate: 50, MPRate: 10, NeedTime: 5 * time.Second,
+		NeedItem: []ItemNeed{{ConfigID: "relive_clone_001", Count: 1}}},
+	// 遁入永夜（官服 relive.ini [FleeInNightRelive]，新号记录4 §4；复活类型 50，表缺席时回落）。
+	"FleeInNightRelive": {Name: "FleeInNightRelive", HPRate: 100, MPRate: 100, NeedTime: 3 * time.Second,
+		DebuffIDs: []string{"eternanightwar_jh_relive_protect"}},
 }
 
 // 内建初始复活点（部署根 relive_info.ini [init]，成都浣花溪百草堂）。
@@ -159,6 +175,8 @@ func (c *Catalog) parseRules(data []byte) {
 			rule.ValidTime = time.Duration(atoi(v)) * time.Second
 		case "debuffid":
 			rule.DebuffIDs = splitList(v)
+		case "needitem":
+			rule.NeedItem = parseItemNeeds(v)
 		}
 		c.rules[section] = *rule
 		return nil
@@ -288,6 +306,26 @@ func splitList(s string) []string {
 		if part = strings.TrimSpace(part); part != "" {
 			out = append(out, part)
 		}
+	}
+	return out
+}
+
+// parseItemNeeds NeedItem 列的条目（与 NeedMoney 同形）：「configid,个数」，
+// 多件按 / 分隔；逗号全半角都认，configid 空或个数 ≤0（含解析不出）的条目
+// 丢弃，整列为空＝不要道具。
+func parseItemNeeds(value string) []ItemNeed {
+	var out []ItemNeed
+	for _, part := range strings.Split(value, "/") {
+		fields := strings.Split(strings.ReplaceAll(part, "，", ","), ",")
+		if len(fields) < 2 {
+			continue
+		}
+		id := strings.TrimSpace(fields[0])
+		count := atoi(fields[1])
+		if id == "" || count <= 0 {
+			continue
+		}
+		out = append(out, ItemNeed{ConfigID: id, Count: count})
 	}
 	return out
 }

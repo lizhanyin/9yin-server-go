@@ -73,6 +73,10 @@ const (
 	clientCustomShotAutoFill    int32 = 272 // 自动填充暗器开关 [272, 0|1]（CLIENT_CUSTOMMSG_AUTO_EQUIP_SHOTWEAPON，ammostack.go）
 	clientCustomHome            int32 = 151 // 家园界面 [151, 子令, …]（CLIENT_CUSTOMMSG_HOME，home.go）
 	clientCustomExtraSkill      int32 = 561 // 额外技能栏 [561, 类型, 槽位]（CLIENT_CUSTOMMSG_EXTRA_SKILL，home.go）
+	clientCustomDamageReport    int32 = 156 // 伤害统计回传 [156, a, b]（BOSS 倒后客户端自己算好送上来；relive.go）
+	clientCustomStartEscort     int32 = 401 // 运镖起步 [401, 接镖 NPC, 镖路号, 车型, 0]（REQUEST_START_ESCORT，escort.go）
+	clientCustomEscortMove      int32 = 402 // 运镖车控制 [402, 镖车, 5|2|0|1]（ESCORT_MOVE_CONTROL，escort.go）
+	clientCustomFleeInNight     int32 = 414 // 遁入永夜 [414, 0 报名|1 退出]（FLEE_IN_NIGHT，flee.go）
 )
 
 // 梳妆阁（attire.go / attirecollect.go / attirecopy.go）：保存形象 / 显示档位 / 右键图纸
@@ -338,6 +342,23 @@ func (s *Server) dispatchCustom(pl *Player, message entergen.CustomInbound) {
 		// msg561 额外技能栏：只接家园访客技能 [561, 9, 槽位]（home.go）。
 		if s.requireRoleState(pl, id) {
 			s.handleExtraSkill(pl, message)
+		}
+	case clientCustomDamageReport:
+		// msg156 伤害统计回传：两个值原样落记录行推回本人（relive.go）。
+		s.handleDamageReport(pl, message)
+	case clientCustomStartEscort, clientCustomEscortMove:
+		// msg401 / 402 运镖：起步与镖车控制（escort.go）。
+		if s.requireRoleState(pl, id) {
+			if id == clientCustomStartEscort {
+				s.handleStartEscort(pl, message)
+			} else {
+				s.handleEscortMove(pl, message)
+			}
+		}
+	case clientCustomFleeInNight:
+		// msg414 遁入永夜：报名 / 退出（flee.go）。
+		if s.requireRoleState(pl, id) {
+			s.handleFleeInNight(pl, message)
 		}
 	case clientCustomSetPKMode:
 		// msg291 切攻击模式 [291, 1 和平|2 江湖]：落档 + 本人 0x10 + 旁观者 0x2D、

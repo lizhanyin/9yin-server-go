@@ -25,6 +25,7 @@ var sceneAliases = map[string]string{
 	"幽云十六州": "scene01", "蓬莱仙境": "scene02", "泛黄平原": "scene03", "襄阳坡": "scene04", "向阳坡": "scene04",
 	"捻罗坝": "scene05", "凌霄城": "scene06", "梅花岭": "scene07", "塞外大漠": "scene08",
 	"塞北草原": "scene09", "星垂城": "scene35",
+	"永夜城战场": "groupscene044",
 }
 
 // sceneDestination 切换目的地（config 全路径 + resource 短名 + 落点 +
@@ -43,6 +44,9 @@ type sceneDestination struct {
 //     会被错截成 "born"。落点取引导起点 NPC 旁：引导链（TaskText
 //     1339-1346）从沙滩的赵子亟（funnpcborn003031，194.514,5.598,-114.595）
 //     开始，偏移 2m 避免模型重叠。
+//   - groupscene044：遁入永夜的战场（flee.go）。客户端 scenes.ini 没有指向它的
+//     场景号、ini\Scene 下也没有这个目录，只有地图 map\ter\groupscene044——所以
+//     配置串照官服 0x0B 的 ConfigID 写，落点取规则项（官服样本 0x1F）。
 //
 // 八派之外的场景（移花宫等）不在此表：落点由 scenedata 场景表按客户端
 // 驿站 / 复活点表生成（移花宫 = HomePointschool09A，340.16,47.979,657.284，
@@ -53,6 +57,18 @@ var extraSceneDestinations = map[string]sceneDestination{
 		Resource: rolestate.GuideScene,
 		Position: rolestate.GuideSceneLanding,
 	},
+	fleeSceneResource: {
+		Config:   `ini\scene\groupscene044`,
+		Resource: fleeSceneResource,
+		Position: fleeBornPos(),
+	},
+}
+
+// fleeBornPos 遁入永夜的进场落点（规则项四段 → 坐标；给不足四段按零）。
+func fleeBornPos() [4]float64 {
+	var pos [4]float64
+	copy(pos[:], fleeBorn)
+	return pos
 }
 
 // resolveSceneDestination key 形态（按序）："config|resource" 直填（须显式

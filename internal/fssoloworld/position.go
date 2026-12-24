@@ -94,6 +94,7 @@ func (s *Server) absorbPlayerPosition(pl *Player, pos [4]float64) {
 	pl.roleState.Position = pos
 	s.lifeOnMove(pl, pos)      // 采集读条偏离打断 / 钓鱼离岸收竿（lifegather.go）
 	s.taskSpawnOnMove(pl, pos) // 到点刷怪：走进任务步骤的区域触发器（taskspawn.go）
+	s.escortOnMove(pl)         // 运镖：队长的位置就是车的位置，到终点交付（escort.go）
 	if now := time.Now(); now.Sub(pl.posSaveAt) >= positionSaveInterval {
 		pl.posSaveAt = now
 		s.sendRoleSave(pl)

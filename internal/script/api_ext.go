@@ -178,8 +178,9 @@ type ClientUI interface {
 	AddViewport(self Handle, viewport int, box Handle) bool
 	RemoveViewport(self Handle, viewport int) bool
 	FindViewport(self Handle, viewport int) bool
-	// BeginMovie 放一段剧情影像（nx_beigin_movie(self, npc, movieID)）。
-	BeginMovie(self Handle, npc Handle, movieID int) bool
+	// BeginMovie 放一段剧情影像（nx_beigin_movie(self, npc, movieID [, mode])）。mode 省略 / 0＝
+	// 流程影像；7＝副本菜单播的不冻结形、1＝冻结玩家的形（官服 新号记录4 §3.2 两种副本形）。
+	BeginMovie(self Handle, npc Handle, movieID, mode int) bool
 	CustomEffect(self Handle, name string) bool
 	DestroyEffect(self Handle, name string) bool
 }

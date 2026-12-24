@@ -372,6 +372,11 @@ func bagRowsFor(entry itemdata.Entry, amount int) int {
 	return (amount + entry.MaxAmount - 1) / entry.MaxAmount
 }
 
+// bagRowsNeeded 这单还要开几个新行（现有行的叠堆余量先算掉）：发放前的容量预检。
+func bagRowsNeeded(st *rolestate.RoleState, configID string, entry itemdata.Entry, total int) int {
+	return bagRowsFor(entry, total-bagStackRoom(st, configID, entry, total))
+}
+
 // grantItemUnits 发放 total 件：同 configID 同分类页的未满行先叠堆
 // （上限 = 模板行 MaxAmount；目录缺席/未标不设限），满了开新行——不可堆叠
 // 物（MaxAmount=1）逐件成行；新行查物品目录取 ItemType 真值、页标与
@@ -393,7 +398,7 @@ func (s *Server) grantItemUnitsFrom(pl *Player, configID string, total int, what
 		return false
 	}
 	// 预检：现有行还能叠多少、余量要开几个新行。
-	newRows := bagRowsFor(entry, int(total)-bagStackRoom(st, configID, entry, int(total)))
+	newRows := bagRowsNeeded(st, configID, entry, int(total))
 	if free := st.FreeBagSlots(entry.ViewID); free < newRows {
 		s.trace("%s: %s x%d 分类页 %d 空位不足（需 %d 行，余 %d）",
 			what, configID, total, entry.ViewID, newRows, free)

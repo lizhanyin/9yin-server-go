@@ -19,11 +19,13 @@ package fssoloworld
 import (
 	"errors"
 	"fmt"
+	"math"
 	"net"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/lizhanyin/9yin-server-go/internal/clientdata"
 	"github.com/lizhanyin/9yin-server-go/internal/entergen"
 	"github.com/lizhanyin/9yin-server-go/internal/rolestate"
 	"github.com/lizhanyin/9yin-server-go/internal/rule"
@@ -136,16 +138,16 @@ func (s *Server) transferPlayer(pl *Player, dest sceneDestination, source string
 	pl.sceneSwitch = state
 	pl.sceneSwitchMu.Unlock()
 
-	// 进本收尾簇（官服形，暮色抓包 §三）：切走进副本实例前关计数 / 倒计时
-	// 两窗（m254 → m251，0x0C 之前）；离开副本回世界官服没拍到，不发。
-	if dest.Instance != 0 {
-		if frame, err := entergen.CountLimitCloseFrame(); err == nil {
-			s.sendToClient(pl, frame)
-		}
-		if frame, err := entergen.TimeLimitCloseFrame(); err == nil {
-			s.sendToClient(pl, frame)
-		}
+	// 切场景收尾簇（官服形，暮色抓包 §三 / 新号记录4 §八）：关计数 / 倒计时两窗（m254 →
+	// m251，0x0C 之前）——进副本、出副本回世界、世界到世界每次切图都带；关一个没开的窗无害。
+	if frame, err := entergen.CountLimitCloseFrame(); err == nil {
+		s.sendToClient(pl, frame)
 	}
+	if frame, err := entergen.TimeLimitCloseFrame(); err == nil {
+		s.sendToClient(pl, frame)
+	}
+	s.escortAbort(pl)                             // 运镖这一趟作废（撤 buff / 关窗 / 删记录要在 0x0C 之前；escort.go）
+	s.fleeLeave(pl, dest)                         // 遁入永夜停拍、摘阵营 buff（flee.go；这一趟自己的进场不算）
 	s.tiguanAbort(pl)                             // 踢馆这一局作废（撤限时行、属性复位要在 0x0C 之前；tiguan.go）
 	s.teamFacultyAbort(pl)                        // 团练这一局作废（视图 49 与 CantMove 复位要在 0x0C 之前；teamfaculty.go）
 	s.taskSpawnAbort(pl)                          // 任务刷怪作废：还活着的怪发移除帧清掉（taskspawn.go）
@@ -175,7 +177,7 @@ func (s *Server) transferPlayer(pl *Player, dest sceneDestination, source string
 			// 副本实例的 0x0B 是七属性官服形（Name 真名 / MaxVisuals=100 /
 			// ID / SourceID / Level——暮色抓包 §四）；家园是四属性形（Name
 			// 「世界小场景」/ MaxVisuals / ConfigID / Resource——家园拜访抓包）；
-			// 世界场景维持五属性。
+			// 世界场景四个必有属性 + 按场景状态带的可选属性（sceneEntryExtras）。
 			inst := pl.cloneInst
 			var entry []byte
 			var err error
@@ -185,7 +187,11 @@ func (s *Server) transferPlayer(pl *Player, dest sceneDestination, source string
 			case inst != nil && inst.no == dest.Instance && inst.def != nil:
 				entry, err = entergen.CloneEntrySceneFrame(ctx.Identity, s.cloneSceneInfoOf(inst))
 			default:
-				entry, err = entergen.EntrySceneFrame(ctx.Identity, dest.Config, dest.Resource, ctx.SceneName)
+				name := ctx.SceneName
+				if strings.EqualFold(dest.Resource, fleeSceneResource) {
+					name = fleeSceneName // scenes.ini 没登记的场景解析不出显示名（遁入永夜，flee.go）
+				}
+				entry, err = entergen.EntrySceneFrame(ctx.Identity, dest.Config, dest.Resource, name, s.sceneEntryExtras(dest)...)
 			}
 			if err != nil {
 				pl.setWireIdent(prevIdent)
@@ -226,6 +232,7 @@ func (s *Server) transferPlayer(pl *Player, dest sceneDestination, source string
 			if inst != nil && inst.no == dest.Instance {
 				s.cloneStartTimer(pl, inst)
 			}
+			s.fleeStart(pl, dest)          // 遁入永夜：场景域计时行 + 迷雾预告（flee.go；别的场景零帧）
 			s.sendToClient(pl, appearance) // 0x0D（0x1F 推迟到 0x09 后）
 			// 0x0D 后补推引导属性（HelpStepID 等）：重入同样重建玩家对象，0x0B 前
 			// 单发的 0x10 到不了场内对象（entergen.GuideMaterializeFrames）。
@@ -251,6 +258,33 @@ func (s *Server) transferPlayer(pl *Player, dest sceneDestination, source string
 		})
 	})
 	return nil
+}
+
+// sceneEntryExtras 0x0B 的可选属性（官服新号记录4）：在场有踢馆局才带 TiGuanGroupCount（组数；
+// 官服组数为 0 时也不带）；永夜城战场带 FIN_AreaNums=1（对上 tvt_config 的遁入永夜 count=1）。
+// 位号按场景表取（MustSceneProperty），线型跟表走。
+func (s *Server) sceneEntryExtras(dest sceneDestination) []entergen.IndexedProperty {
+	var extra []entergen.IndexedProperty
+	if n := s.sceneTiguanGroups(dest.Resource); n > 0 {
+		extra = append(extra, entergen.IndexedProperty{Index: clientdata.MustSceneProperty("TiGuanGroupCount").Index,
+			Name: "TiGuanGroupCount", Value: entergen.WordValue(uint16(min(n, math.MaxUint16)))})
+	}
+	if strings.EqualFold(dest.Resource, fleeSceneResource) {
+		extra = append(extra, entergen.IndexedProperty{Index: clientdata.MustSceneProperty("FIN_AreaNums").Index,
+			Name: "FIN_AreaNums", Value: entergen.Int32Value(1)})
+	}
+	return extra
+}
+
+// sceneTiguanGroups 这个场景里在馆中（有进行中的一局）的在线人数。
+func (s *Server) sceneTiguanGroups(resource string) int {
+	n := 0
+	for _, pl := range s.players.Snapshot() {
+		if pl.State == PlOnline && pl.tiguan != nil && strings.EqualFold(pl.roleState.Resource, resource) {
+			n++
+		}
+	}
+	return n
 }
 
 // reentryReady 目标场景 0x09 → 重入簇（clientReady 分支接管）：0x1F+vitals
@@ -462,8 +496,9 @@ func (s *Server) reentryReady(pl *Player, pending *sceneSwitchState) {
 		s.sendToClient(pl, frame)
 		sent++
 	}
-	s.presenceEnter(pl)     // 玩家互见：新场景里的别人建档到我这儿、我（新 ident）建档到他们那儿
-	s.npcTaskEnterScene(pl) // NPC 任务标记 + 本场景引导链根的延时自动接取
+	s.presenceEnter(pl)      // 玩家互见：新场景里的别人建档到我这儿、我（新 ident）建档到他们那儿
+	s.escortOnEnterScene(pl) // 队员的队里有在跑的运镖：补发镖车建档帧（escort.go）
+	s.npcTaskEnterScene(pl)  // NPC 任务标记 + 本场景引导链根的延时自动接取
 	// 表帧（0x09 属性/记录全表）与 0x28 化身不重发（连接级存活，61036#8499
 	// 实证无表重发）；物理流挂玩家对象，已在上方重推。705 每次进场重发（已在
 	// 0x0B 前）。挂玩家对象的域已由上方清场重建簇整推。
@@ -491,6 +526,7 @@ func (s *Server) reentryReady(pl *Player, pending *sceneSwitchState) {
 	// 在队玩家的重入重推（team.go）：team_rec 行 0（含现场景——官服暮色包
 	// 就绪簇的 0x13 rec=91 c1=… 即此路）＋属性块六条（随 0x0C 清场丢）。
 	s.teamReentryPush(pl)
+	s.fleeEnterTail(pl) // 遁入永夜就绪簇尾：m368 / 阵营 buff / 倒计时与各拍（flee.go；不在场零帧）
 	s.sendRoleSave(pl)
 	s.trace("scene switch reentry ready client=%d scene=%s (%s) %d frames",
 		pl.Conn1, pl.roleState.Resource, pending.source, sent)

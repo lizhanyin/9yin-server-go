@@ -74,6 +74,11 @@ package fssoloworld
 //	  就近复活在没排复活点的场景去初始复活点；跨场景的就近 / 回城（官服两次都是同场景 0x1F）；
 //	  每秒流失流尽的休克没有 m24 29（样本里三次都是挨打流尽）、重伤 3 秒内就休克的受击状态留到
 //	  起身簇里清；PvE 仍不把玩家打倒（combatdamage.go）。
+//
+// 本内复活（禁地 clone062，官服 新号记录4 §3.3；活动玩法设计书 §6.1）：副本实例里 m290 [2]
+// 改按 8（CloneDieRelive：读条 5 秒、回 50% 血 10% 蓝）原地起，m154 [本人,8] 之后一条 m187
+// custom_goto、不换场景；m290 [11] 同形、应答 11，起身扣一颗九转通冥丸（relive.ini
+// NeedItem=relive_clone_001,1）并多一条 m1 [1,'ui_clonedie_recovery_1']，背包没药不受理。
 import (
 	"encoding/binary"
 	"fmt"
@@ -82,6 +87,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/lizhanyin/9yin-server-go/internal/clientdata"
 	"github.com/lizhanyin/9yin-server-go/internal/entergen"
 	"github.com/lizhanyin/9yin-server-go/internal/npcfeed"
 	"github.com/lizhanyin/9yin-server-go/internal/relivedata"
@@ -92,19 +98,24 @@ import (
 
 // 复活的应答（上行 289 / 290 在 custom.go 的消息号表）。
 const (
-	serverCustomReliveEnd   int32 = 154    // custom_relive_end(玩家, 类型)
-	serverCustomReliveCheck int32 = 155    // custom_relive_check(ret)
-	serverCustomGoto        int32 = 187    // custom_goto(玩家)：传送过场画面（docs/verified/s2c-custommsg-handler-table）
-	reliveTipDone                 = "8603" // 「疗伤成功」（systeminfo.idres）
+	serverCustomReliveEnd   int32 = 154                      // custom_relive_end(玩家, 类型)
+	serverCustomReliveCheck int32 = 155                      // custom_relive_check(ret)
+	serverCustomGoto        int32 = 187                      // custom_goto(玩家)：传送过场画面（docs/verified/s2c-custommsg-handler-table）
+	reliveTipDone                 = "8603"                   // 「疗伤成功」（systeminfo.idres）
+	reliveTipClonePill            = "ui_clonedie_recovery_1" // 服药提示（「您服用了一颗"九转通冥丸"后…」，systeminfo.idres）
 )
 
-// relive_type（form_die_util.lua RELIVE_TYPE_*；本服只接这五种）。
+// relive_type（form_die_util.lua RELIVE_TYPE_*；本服接 0/1/2/4/7 与禁地本内
+// 复活的 8/11——那两个不在客户端 RELIVE_TYPE 表里，号取官服本内复活的应答）。
 const (
-	reliveReturnCity = 0 // 回城修养
-	reliveLocal      = 1 // 原地疗伤（碎银）
-	reliveNear       = 2 // 就近疗伤点
-	reliveStrong     = 4 // 原地痊愈疗伤（官银）
-	reliveCure       = 7 // 救治（第二值：1 救治别人、2 呼叫救助）
+	reliveReturnCity = 0  // 回城修养
+	reliveLocal      = 1  // 原地疗伤（碎银）
+	reliveNear       = 2  // 就近疗伤点
+	reliveStrong     = 4  // 原地痊愈疗伤（官银）
+	reliveCure       = 7  // 救治（第二值：1 救治别人、2 呼叫救助）
+	reliveCloneHeal  = 8  // 禁地疗伤（副本实例里就地起；官服本内复活请求 2 的应答号）
+	reliveClonePill  = 11 // 九转通冥丸（副本里原地起，起身时扣药）
+	reliveFleeNight  = 50 // 遁入永夜（永夜城战场里原地起；官服 m154 [本人,50]，flee.go）
 	cureInjured      = 1
 	cureHelp         = 2
 )
@@ -117,12 +128,17 @@ const (
 )
 
 // reliveRules relive_type → relive.ini 的节名（form_die_util.lua RELIVE_NAME）与起身事由。
+// 8 / 11 是禁地本内复活的应答号（新号记录4 §3.3：请求 2、应答 8），两式共用
+// CloneDieRelive 一节（读条 5 秒、回 50% 血 10% 蓝），不走复活点也不计费。
 var reliveRules = map[int]struct{ section, reason string }{
 	reliveReturnCity: {"ReturnCityRelive", "回城修养"},
 	reliveLocal:      {"LocalRelive", "原地疗伤"},
 	reliveNear:       {"NearRelive", "就近疗伤"},
 	reliveStrong:     {"StrongRelive", "原地痊愈疗伤"},
 	reliveCure:       {"CureRelive", "救治"},
+	reliveCloneHeal:  {"CloneDieRelive", "禁地疗伤"},
+	reliveClonePill:  {"CloneDieRelive", "九转通冥丸"},
+	reliveFleeNight:  {"FleeInNightRelive", "遁入永夜复活"},
 }
 
 var (
@@ -147,6 +163,9 @@ type reviveOpts struct {
 	// relive 客户端的复活请求（≥0）：帧尾补 S2C 154 relive_end；原地 / 痊愈计一次疗伤。
 	// <0＝不是客户端的复活请求（gm relive / 机器人起身 / 救愈），不发 154、不计数。
 	relive int
+	// tip 起身簇里「疗伤成功」之后、154 之前补发的提示键（九转通冥丸的
+	// ui_clonedie_recovery_1，官服在 m154 之前；空＝没有）。
+	tip string
 }
 
 // reliveData 复活数据目录（进程级缓存；数据根同技能目录的解析，缺席只剩内建规则）。
@@ -360,6 +379,9 @@ func (s *Server) revivePlayer(pl *Player, o reviveOpts) [][]byte {
 	}
 	if o.relive >= 0 {
 		b.custom(1, entergen.CustomInt(1), entergen.CustomString(reliveTipDone))
+		if o.tip != "" {
+			b.custom(1, entergen.CustomInt(1), entergen.CustomString(o.tip))
+		}
 		b.custom(serverCustomReliveEnd, playerValue(pl), entergen.CustomInt(int32(o.relive)))
 	}
 	st.mu.Unlock()
@@ -487,9 +509,10 @@ var reliveSceneIndex = func(s *Server, resource string) int { return s.sceneGlob
 // 闸（扣费帧排最前，官服 280.903）。就近 / 回城：〔回城先把连续疗伤归零——官服 347.018 起身帧最前
 // 是 ReliveCount=0〕→ m187 传送过场 → 同场景先 0x1F 落到复活点（官服 42.911：m187 → 0x1F →
 // 起身簇）；跨场景官服没样本，这里起身后切场景。随后起身簇 → 附带 buff → 计数帧（280.903：
-// ReliveCount → DailyReliveCount 在虚弱之后）。没倒地（窗口早关了 / gm 已起身 / 读条期间另
-// 起了身 / 下线）、重伤里点回城、资费闸没过都不起身，返回 false（没有拒绝帧的样本：只留痕）。传送
-// 失败也只是留在原地，人已经起来了。
+// ReliveCount → DailyReliveCount 在虚弱之后）。禁地本内复活（8 / 11）不传送、不计费：起身簇
+// （九转多扣药帧与服药提示）之后补一条 m187 过场（官服 新号记录4 §3.3）。没倒地（窗口早关了 /
+// gm 已起身 / 读条期间另起了身 / 下线）、重伤里点回城、资费闸没过、九转的药不够都不起身，返回
+// false（没有拒绝帧的样本：只留痕）。传送失败也只是留在原地，人已经起来了。
 func (s *Server) reviveByType(pl *Player, reliveType int) bool {
 	st := &pl.combat
 	st.mu.Lock()
@@ -538,15 +561,31 @@ func (s *Server) reviveByType(pl *Player, reliveType int) bool {
 		}
 	}
 	ruleOf := s.reliveRule(reliveType)
+	if reliveType == reliveClonePill && !s.consumeReliveItems(pl, ruleOf) {
+		// 九转通冥丸起身时扣药（官服：服用一颗）；读条期间药没了就不起身（只留痕）。
+		return false
+	}
 	maxMP := playerMaxMP(pl)
+	if reliveType == reliveFleeNight {
+		// 遁入永夜：过场画面在起身簇之前（官服 新号记录4 §4：m187 [本人,'FleeInNightLoading']
+		// → m1 8603 → m154 [本人,50]）；不传送、不计费。
+		s.activityOne(pl)(entergen.CustomMessageFrame(serverCustomGoto, playerValue(pl), entergen.CustomString("FleeInNightLoading")))
+	}
 	count := s.revivePlayer(pl, reviveOpts{reason: spec.reason, hp: maxHP * ruleOf.HPRate / 100,
-		mp: maxMP * ruleOf.MPRate / 100, relive: reliveType})
+		mp: maxMP * ruleOf.MPRate / 100, relive: reliveType, tip: cloneReliveTip(reliveType)})
 	// 复活附带的 buff（relive.ini DebuffID；目录里没有的跳过）。系统挂的 buff 释放者写自己（同装备
 	// buff）；虚弱的生命期在逐级行里（60 秒），照常到期。
 	for _, id := range ruleOf.DebuffIDs {
 		s.grantPlayerBuff(pl, id, pl)
 	}
 	s.sendFrames(pl, count)
+	if reliveType == reliveCloneHeal || reliveType == reliveClonePill {
+		// 禁地本内就地起身的过场（官服 新号记录4 §3.3：m154 [本人,类型] 之后一条
+		// m187 custom_goto；不传送——人在本里原地起、不换场景）。
+		if frame, err := entergen.CustomMessageFrame(serverCustomGoto, playerValue(pl)); err == nil {
+			s.sendToClient(pl, frame)
+		}
+	}
 	if travel {
 		if err := s.transferPlayer(pl, dest, "relive "+spec.reason); err != nil {
 			s.trace("relive: %s 去复活点失败 client=%d: %v（已在原地起身）", pl.Name, pl.Conn1, err)
@@ -567,6 +606,61 @@ func (s *Server) resetReliveStreak(pl *Player) {
 	b := newFrameBuilder(pl)
 	b.prop("ReliveCount", entergen.WordValue(0))
 	s.sendFrames(pl, b.frames)
+}
+
+// ---- 禁地本内复活 ----
+
+// bagCountOfConfigID 背包里某件道具的件数合计（道具页 / 分类页都算，大小写
+// 不敏感——consumeItemByConfigID 同口径）。
+func (s *Server) bagCountOfConfigID(pl *Player, configID string) int {
+	total := 0
+	for i := range pl.roleState.BagItems {
+		if strings.EqualFold(pl.roleState.BagItems[i].ConfigID, configID) {
+			total += pl.roleState.BagItems[i].Amount
+		}
+	}
+	return total
+}
+
+// reliveNeedItemsSatisfied 九转通冥丸复活的道具闸（relive.ini NeedItem）：背
+// 包不够就不受理（只留痕）。NeedItem 现在只有 CloneDieRelive 一节有，而且受
+// 理闸只设在 11 上——0/1/2/4/7 与禁地疗伤（8）照旧不认道具。
+func (s *Server) reliveNeedItemsSatisfied(pl *Player, ruleOf relivedata.Rule) bool {
+	for _, need := range ruleOf.NeedItem {
+		if need.ConfigID == "" || need.Count <= 0 {
+			continue
+		}
+		if s.bagCountOfConfigID(pl, need.ConfigID) < need.Count {
+			s.trace("relive: %s 背包缺 %s×%d，九转通冥丸复活不受理 client=%d", pl.Name, need.ConfigID, need.Count, pl.Conn1)
+			return false
+		}
+	}
+	return true
+}
+
+// consumeReliveItems 九转通冥丸起身时扣药（relive.ini NeedItem；官服：服用一
+// 颗九转通冥丸）。不够时一个都不扣、返回 false（consumeItemByConfigID 同口
+// 径）。
+func (s *Server) consumeReliveItems(pl *Player, ruleOf relivedata.Rule) bool {
+	for _, need := range ruleOf.NeedItem {
+		if need.ConfigID == "" || need.Count <= 0 {
+			continue
+		}
+		if !s.consumeItemByConfigID(pl, need.ConfigID, need.Count) {
+			s.trace("relive: %s 读条期间 %s 不够了，九转通冥丸复活作废 client=%d", pl.Name, need.ConfigID, pl.Conn1)
+			return false
+		}
+	}
+	return true
+}
+
+// cloneReliveTip 起身簇里补发的提示键：九转通冥丸有服药提示（官服 新号记录4
+// §3.3，在 m154 之前），禁地疗伤没有。
+func cloneReliveTip(reliveType int) string {
+	if reliveType == reliveClonePill {
+		return reliveTipClonePill
+	}
+	return ""
 }
 
 // ---- 复活上行 ----
@@ -601,11 +695,36 @@ func (s *Server) handleRelive(pl *Player, message entergen.CustomInbound) {
 		s.handleCure(pl, values)
 		return
 	}
+	// 副本实例里点就近疗伤：本内没有就近复活点（走老的就近会把人传出本、就地销毁
+	// 实例），禁地里改按「禁地疗伤」原地起——官服 新号记录4 §3.3：请求 2、应答 8。
+	if reliveType == reliveNear && pl.cloneInst != nil {
+		s.trace("relive: %s 副本实例里的就近疗伤按禁地疗伤（8）处理 client=%d", pl.Name, pl.Conn1)
+		reliveType = reliveCloneHeal
+	}
+	// 永夜城战场里点就近疗伤：战场没有复活点，改按遁入永夜复活（50）原地起——不然会把人
+	// 传出战场、这一趟跟着作废。
+	if reliveType == reliveNear && pl.flee != nil {
+		s.trace("relive: %s 永夜城战场里的就近疗伤按遁入永夜复活（50）处理 client=%d", pl.Name, pl.Conn1)
+		reliveType = reliveFleeNight
+	}
 	if _, known := reliveRules[int(reliveType)]; !known {
 		s.trace("relive: %s 复活类型 %d 没接 client=%d", pl.Name, reliveType, pl.Conn1)
 		return
 	}
-	if wait := s.reliveRule(int(reliveType)).NeedTime; wait > 0 && playerDownState(pl) != 0 {
+	// 禁地本内复活只给副本实例里用：在野外发 8 / 11 等于免费的原地疗伤，不受理。
+	if (reliveType == reliveCloneHeal || reliveType == reliveClonePill) && pl.cloneInst == nil {
+		s.trace("relive: %s 不在副本实例里，复活类型 %d 不受理 client=%d", pl.Name, reliveType, pl.Conn1)
+		return
+	}
+	if reliveType == reliveFleeNight && pl.flee == nil {
+		s.trace("relive: %s 不在遁入永夜里，复活类型 50 不受理 client=%d", pl.Name, pl.Conn1)
+		return
+	}
+	ruleOf := s.reliveRule(int(reliveType))
+	if reliveType == reliveClonePill && !s.reliveNeedItemsSatisfied(pl, ruleOf) {
+		return // 九转通冥丸：背包不够不受理（只留痕；官服没样本）
+	}
+	if wait := ruleOf.NeedTime; wait > 0 && playerDownState(pl) != 0 {
 		// 要时间的复活（relive.ini NeedTime；就近 5 秒）：先给读条，到点再起身（官服 复活.pcapng
 		// 37.837 m290 [2] → 37.934 m25 5000 → 42.911 起身）。读条期间另起了身，到点空转。
 		if frame, err := entergen.CustomMessageFrame(25, entergen.CustomInt(int32(wait/time.Millisecond))); err == nil {
@@ -866,4 +985,36 @@ func (s *Server) gmReliveCommand(nc net.Conn, pl *Player, who string, fields []s
 	}
 	s.relivePlayer(pl, "gm")
 	fmt.Fprintf(nc, ">gm relive %s: 已起身\r", who)
+}
+
+// ---- 伤害统计回传 ----
+
+// recordDamageStatistics 伤害统计记录在官方记录表里的下标（53，2 × int32）。
+var recordDamageStatistics = clientdata.MustRecordIndexByName("damage_statistics_rec")
+
+// handleDamageReport C2S m156 [a, b]：BOSS 倒后客户端把自己算好的伤害统计
+// 两个值送上来的回传（官服 新号记录4 §3.2：m156 [155442,279653] → 0x11
+// damage_statistics_rec 行0 [155442,279653] 推回本人）。服务端不自己累计伤
+// 害，两个值原样落一行推给本人（活动玩法设计书 §6.4）；畸形值只留痕。
+func (s *Server) handleDamageReport(pl *Player, message entergen.CustomInbound) {
+	values := message.Values
+	if len(values) < 3 {
+		s.trace("damage report: %s 缺值（要 m156 [a, b]）client=%d", pl.Name, pl.Conn1)
+		return
+	}
+	a, okA := values[1].ExactInt32()
+	b, okB := values[2].ExactInt32()
+	if !okA || !okB {
+		s.trace("damage report: %s 的两个值不是整数 client=%d", pl.Name, pl.Conn1)
+		return
+	}
+	id := pl.wireIdent()
+	frame, err := entergen.RecordAddRowTargetFrame(0, id.objectID, id.ownerID,
+		recordDamageStatistics, 0,
+		[]entergen.RecordCell{entergen.RecordInt(uint32(a)), entergen.RecordInt(uint32(b))})
+	if err != nil {
+		s.trace("damage report: %s 帧编码失败: %v", pl.Name, err)
+		return
+	}
+	s.sendToClient(pl, frame)
 }

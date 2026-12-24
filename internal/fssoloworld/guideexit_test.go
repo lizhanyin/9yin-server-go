@@ -143,6 +143,7 @@ func guideEndDoneWant() []string {
 		"13 Accepted row=1 c7=0",
 		"13 Accepted row=1 c7=1",
 		`10 RelivePositon="3,511.7,2.4,996.6,1.56,ui_pos_ReliveCJ100301"`,
+		"m254", "m251", // 切场景收尾簇：出副本回世界也关计数 / 倒计时两窗（官服新号记录4 §一）
 		"0C",
 	}
 }

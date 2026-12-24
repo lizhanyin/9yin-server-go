@@ -265,10 +265,10 @@ func (s *Server) cloneLeaveOnDisconnect(pl *Player) {
 }
 
 // cloneLoginGuard 存档守卫（§6.4）：存档里的场景是副本配置（锚点机制
-// 生效前的旧档 / 手改档）→ 原地改写成出生点（场景 / 资源 / 落位），留痕。
-// 不是副本配置＝不动。返回是否改写。
+// 生效前的旧档 / 手改档）或遁入永夜的战场（掉线时那一趟的状态已摘，flee.go）→
+// 原地改写成出生点（场景 / 资源 / 落位），留痕。不是这两种＝不动。返回是否改写。
 func (s *Server) cloneLoginGuard(state *rolestate.RoleState, clientID uint32) bool {
-	if !s.cloneCatalog().IsCloneScene(state.Scene) {
+	if !s.cloneCatalog().IsCloneScene(state.Scene) && !strings.EqualFold(state.Resource, fleeSceneResource) {
 		return false
 	}
 	opts := rolestate.BirthSceneOptions()

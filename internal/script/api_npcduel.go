@@ -37,6 +37,8 @@ type NpcDuelHost interface {
 	NpcMoveTo(npc Handle, x, y, z, orient float64) bool
 	// NpcDestroy 注销脚本建的 NPC 运行时对象。
 	NpcDestroy(npc Handle) bool
+	// NpcSay NPC 喊话（nx_speech）：m43 [对象, 文案键]，看得见它的人收。
+	NpcSay(npc Handle, key string) bool
 }
 
 // npcDuelHost World 的对打能力面（没有 → 能力缺席留痕一次、返回 nil）。
@@ -86,9 +88,24 @@ func (vm *VM) registerNpcDuel() {
 		"nx_npc_fight_each": vm.npcDuel("nx_npc_fight_each", func(h NpcDuelHost, a, b Handle, delay int) bool { return h.NpcFight(a, b, true, delay) }),
 		"nx_npc_stop_fight": vm.fnNpcStopFight,
 		"nx_npc_target":     vm.fnNpcTarget,
+		"nx_speech":         vm.fnSpeech,
 	} {
 		L.SetGlobal(name, L.NewFunction(vm.wrap(fn)))
 	}
+}
+
+// fnSpeech nx_speech(npc, 文案键) → bool：NPC 喊话 m43 二值形 [对象, 文案键]（官服原件
+// 「nx_speech(object obj, string stringid, ...)」；六值形里多出来的 8 / 模式 / 模板名 / 自定名
+// 没解，不出）。后端在 NpcDuelHost 上。
+func (vm *VM) fnSpeech(L *lua.LState) int {
+	ok := false
+	if host := vm.npcDuelHost("nx_speech"); host != nil {
+		if h, valid := toHandle(L, 1); valid && h.Kind == KindNPC {
+			ok = host.NpcSay(h, L.OptString(2, ""))
+		}
+	}
+	L.Push(lua.LBool(ok))
+	return 1
 }
 
 // fnNpcFight nx_npc_fight(attacker, target [, delay]) → bool。

@@ -556,11 +556,17 @@ func (w *combatWorld) FindViewport(self script.Handle, viewport int) bool {
 	return pl != nil && pl.luaState().viewed[viewport]
 }
 
-// BeginMovie 剧情影像（taskmovie 同一条路）。
-func (w *combatWorld) BeginMovie(self script.Handle, npc script.Handle, movieID int) bool {
+// BeginMovie 剧情影像（taskmovie 同一条路）；mode 7 / 1 是副本菜单播的两种形（禁地补全，
+// taskmovie.go playSceneMovie：不冻结 / 冻结玩家）。与流程影像同走 luaDefer——它自己会等
+// 本次脚本调用收尾、投回事件循环并在任务锁下跑 fn（playSceneMovie 要的正是这个口径）。
+func (w *combatWorld) BeginMovie(self script.Handle, npc script.Handle, movieID, mode int) bool {
 	pl := w.playerOf(self)
 	if pl == nil || movieID <= 0 {
 		return false
+	}
+	if mode == 7 || mode == 1 {
+		w.s.luaDefer(pl, func() { w.s.playSceneMovie(pl, movieID, int32(mode)) })
+		return true
 	}
 	w.s.luaDefer(pl, func() { w.s.npcTaskStartMovie(pl, taskdata.Task{ID: 0, AcceptMovie: movieID}) })
 	return true

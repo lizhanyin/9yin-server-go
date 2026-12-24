@@ -378,6 +378,7 @@ func (s *Server) afterNpcDeath(f *npcFighter, killer *Player) {
 	killer = s.botOwner(killer)
 	s.cloneOnNpcDeath(f, killer)
 	s.tiguanOnNpcDeath(f, killer) // 踢馆条件进度（tiguan.go；击杀者那一局的条件行对得上才记）
+	s.escortOnNpcDeath(f, killer) // 运镖劫匪 BOSS 倒了：全队提示（escort.go）
 	s.markNpcDead(f, true)
 	f.mu.Lock()
 	deathSeq := f.deathSeq

@@ -10,6 +10,8 @@ package fssoloworld
 //	nx_npc_target(npc)                 当前的对手
 //	nx_moveto(npc, x, y, z, orient)    NPC 跑到本场景的某点
 //	nx_destroy_self(npc)               注销脚本建的 NPC 运行时对象
+//	nx_speech(npc, 文案键)             NPC 喊话 m43 [对象, 文案键]（官服原件同名；副本脚本与
+//	                                   劫匪一类的喊话用）
 //	nx_add_countbeat(owner, "函数名", 间隔毫秒, 次数)
 //	                                   到点调**发起调用的那份脚本**里的函数，收一个参数 owner
 //
@@ -22,6 +24,7 @@ package fssoloworld
 import (
 	"time"
 
+	"github.com/lizhanyin/9yin-server-go/internal/entergen"
 	"github.com/lizhanyin/9yin-server-go/internal/script"
 	"github.com/lizhanyin/9yin-server-go/internal/taskdata"
 )
@@ -71,6 +74,21 @@ func (w *combatWorld) npcFightPlayer(a *npcFighter, target script.Handle) bool {
 	if woken {
 		s.npcFoundPlayer(a, pl)
 	}
+	return true
+}
+
+// NpcSay nx_speech：NPC 喊话 m43 [对象, 文案键]（官服 43 帧的二值形，新号记录4 §二 / §三），
+// 看得见它的人收。六值形（多 8 / 模式 / 模板名 / 自定名）的含义没解，不出。
+func (w *combatWorld) NpcSay(npc script.Handle, key string) bool {
+	f := w.s.fighterByHandle(npc.ID)
+	if f == nil || key == "" {
+		return false
+	}
+	frame, err := entergen.NpcSayFrame(f.spawn.ObjectID, f.spawn.OwnerID, key)
+	if err != nil {
+		return false
+	}
+	w.s.npcBroadcast(f, frame)
 	return true
 }
 

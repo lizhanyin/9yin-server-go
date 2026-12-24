@@ -133,7 +133,9 @@ func TestScenePresetKeys(t *testing.T) {
 	if !strings.Contains(out, "门派 移花宫(school09) → 移花宫眠楼") {
 		t.Errorf("school09 line missing:\n%s", out)
 	}
-	if !strings.Contains(out, "keys: born01 ") || !strings.Contains(out, " born_single_01\n") {
+	// 补充键来自 map，次序不定：逐个认。
+	keys := strings.SplitN(out, "\n", 2)[0]
+	if !strings.Contains(keys, "keys: born01 ") || !strings.Contains(keys, " born_single_01") || !strings.Contains(keys, " groupscene044") {
 		t.Errorf("keys line missing BornCJ/extra keys:\n%s", out)
 	}
 }
@@ -170,7 +172,8 @@ func TestScenePresetKeysAllResolve(t *testing.T) {
 // TestSceneSwitchToTableScene 场景表场景的完整切图链（真实 testdata）：此前
 // GM 传不到的三类各取一个——在客户端 scenes.ini 里的（school10）、不在的
 // （school24：开图无全局段号，走降级路径）、落点取摆放 NPC 的（scene38）。
-// 0x0C → 0x0B（载荷含本次 Config/Resource）→ 0x0D → 0x09 后重入簇以 0x1F
+// m254 → m251（切场景收尾簇，世界到世界也带：官服新号记录4 §一）→ 0x0C → 0x0B
+// （载荷含本次 Config/Resource）→ 0x0D → 0x09 后重入簇以 0x1F
 // 开头且落点 = 表内默认落点，NPC 首拍 = 该场景摆放目录的物化条数。
 func TestSceneSwitchToTableScene(t *testing.T) {
 	prevGap := sceneSwitchGap
@@ -192,11 +195,13 @@ func TestSceneSwitchToTableScene(t *testing.T) {
 			time.Sleep(time.Millisecond)
 		}
 		pre := (*frames)[:]
-		if len(pre) < 3 || pre[0][0] != 0x0C || pre[1][0] != 0x0B || pre[2][0] != 0x0D {
-			t.Fatalf("%s pre-ready ops = % x, want 0c 0b 0d", key, opOf(pre))
+		if len(pre) < 5 || pre[0][0] != 0x1E || binary.LittleEndian.Uint32(pre[0][4:]) != 254 ||
+			pre[1][0] != 0x1E || binary.LittleEndian.Uint32(pre[1][4:]) != 251 ||
+			pre[2][0] != 0x0C || pre[3][0] != 0x0B || pre[4][0] != 0x0D {
+			t.Fatalf("%s pre-ready ops = % x, want 1e(m254) 1e(m251) 0c 0b 0d", key, opOf(pre))
 		}
-		if !bytes.Contains(pre[1], append([]byte(dest.Config), 0)) || !bytes.Contains(pre[1], append([]byte(dest.Resource), 0)) {
-			t.Fatalf("%s 0x0B lacks config/resource: % x", key, pre[1])
+		if !bytes.Contains(pre[3], append([]byte(dest.Config), 0)) || !bytes.Contains(pre[3], append([]byte(dest.Resource), 0)) {
+			t.Fatalf("%s 0x0B lacks config/resource: % x", key, pre[3])
 		}
 		if pl.roleState.Scene != dest.Config || pl.roleState.Resource != dest.Resource {
 			t.Fatalf("%s role state = %q / %q", key, pl.roleState.Scene, pl.roleState.Resource)

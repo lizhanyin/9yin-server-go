@@ -25,6 +25,12 @@ package fssoloworld
 // m104 [玩家, 影像号, 0]（官服收尾影像 472 的形），结束后照发 player:OnMovieEnd
 // ——「放完影像再给任务」的后续全在触发器配置里（guide_end / guide_end_done）。
 //
+// 场景影像（副本菜单播，2026-12-24 禁地补全；playSceneMovie）也是这套在途态
+// 与收尾，两形（官服 新号记录4 §3.2 clone062）：mode 7 不冻结 m104 [0/0, 号, 7]
+// （选菜单 4001 那步）、mode 1 冻结玩家 CantBeAttack=1 CantMove=1 → m104
+// [0/0, 号, 1, 玩家]（城墙那两步）；在途态只填影像号，C2S m806 与超时兜底两
+// 条收尾路都把冻结解掉。
+//
 // 本服差异：接取时不冻结（客户端不上报结束也不会把玩家卡住；影像期间的
 // 位移上报不收编，等价于官服冻结时的服务端口径）；影像在途态有超时兜底，
 // 行走态位移（state 7）视作玩家已不在副本里，立即结束在途态。
@@ -36,6 +42,7 @@ package fssoloworld
 // NINEYIN_TASK_MOVIE_REPUSH_MS 影像后重发视口 NPC 的延迟（缺省 600，0＝不重发）。
 
 import (
+	"fmt"
 	"os"
 	"strconv"
 	"strings"
@@ -164,6 +171,53 @@ func (s *Server) npcTaskMoviePlay(pl *Player, movie int) {
 	s.sendToClient(pl, frame)
 	s.trace("npc task movie: 影像 %d 开始 client=%d", movie, pl.Conn1)
 	s.npcTaskMovieArmTimeout(pl, movie)
+}
+
+// playSceneMovie 副本菜单播影像（活动玩法设计书 §6.2；官服 新号记录4 §3.2）：
+// mode 7 不冻结——m8 → m104 [0/0, 影像号, 7]（clone062 选菜单 4001 那步）；
+// mode 1 冻结玩家——CantBeAttack=1 → CantMove=1 两帧在前，m8 → m104
+// [0/0, 影像号, 1, 玩家对象]（官服城墙那两步）。在途态只填影像号——不带续
+// 接任务与引导，也不重发视口 NPC（资源不出场景，官服两形后面都没有重发）；
+// 影像号不做服务端校验（10260–10262 照发不拒）。收尾走 npcTaskMovieEnd：
+// C2S m806 与超时兜底两条路都把冻结解掉（复位两帧对没冻结的 mode 7 无害，
+// 与流程影像同口径）。调用方持 taskMu（npcTaskLocked），已有一场在播或模式
+// 不接（只认 7 / 1）时返回错误、不下发。
+func (s *Server) playSceneMovie(pl *Player, movie int, mode int32) error {
+	if pl.taskMovie != nil {
+		return fmt.Errorf("npc task movie: 影像 %d 在播，不能再起一场（影像 %d）", pl.taskMovie.movie, movie)
+	}
+	if mode != 7 && mode != 1 {
+		return fmt.Errorf("npc task movie: 影像模式 %d 不接（7 不冻结 / 1 冻结）", mode)
+	}
+	freeze := mode == 1
+	pl.taskMovie = &taskMovieState{movie: movie, started: time.Now()}
+	id := pl.entergenIdentity()
+	if freeze {
+		for _, name := range []string{"CantBeAttack", "CantMove"} {
+			frame, err := entergen.TaskPlayerFlagFrame(id, name, 1)
+			if err != nil {
+				s.trace("npc task movie: 冻结帧编码失败 %s: %v", name, err)
+				continue
+			}
+			s.sendToClient(pl, frame)
+		}
+	}
+	if closeTalk, err := entergen.TalkCloseFrame(); err == nil {
+		s.sendToClient(pl, closeTalk)
+	}
+	frame, err := entergen.SceneMovieFrame(movie)
+	if freeze {
+		frame, err = entergen.SceneMovieFreezeFrame(id, movie)
+	}
+	if err != nil {
+		pl.taskMovie = nil
+		s.trace("npc task movie: 场景影像帧编码失败 %d: %v", movie, err)
+		return err
+	}
+	s.sendToClient(pl, frame)
+	s.trace("npc task movie: 场景影像 %d（mode %d）开始 client=%d", movie, mode, pl.Conn1)
+	s.npcTaskMovieArmTimeout(pl, movie)
+	return nil
 }
 
 // npcTaskMovieRepush 影像开始后重发视口 NPC 的物化帧：客户端进副本会清掉

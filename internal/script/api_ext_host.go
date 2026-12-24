@@ -671,13 +671,14 @@ func (vm *VM) fnAddViewport(L *lua.LState) int {
 	return 1
 }
 
-// fnBeginMovie nx_beigin_movie(self, npc, movieID)。
+// fnBeginMovie nx_beigin_movie(self, npc, movieID [, mode])。mode 7 / 1 是副本菜单播的两种形
+// （不冻结 / 冻结玩家）；省略或 0 是流程影像。
 func (vm *VM) fnBeginMovie(L *lua.LState) int {
 	ok := false
 	if ui := vm.clientUI("nx_beigin_movie"); ui != nil {
 		if self, valid := toHandle(L, 1); valid {
 			npc, _ := toHandle(L, 2)
-			ok = ui.BeginMovie(self, npc, int(argValue(L, 3).Number()))
+			ok = ui.BeginMovie(self, npc, int(argValue(L, 3).Number()), int(argValue(L, 4).Number()))
 		}
 	}
 	L.Push(lua.LBool(ok))

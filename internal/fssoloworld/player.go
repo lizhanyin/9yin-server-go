@@ -131,6 +131,8 @@ type Player struct {
 	wujiRecRows int
 	// tiguan 踢馆进行中的一局（tiguan.go；nil＝不在馆里。只在事件循环上碰）。
 	tiguan *tiguanSession
+	// flee 遁入永夜的报名 / 在场态（flee.go；nil＝没有。只在事件循环上碰）。
+	flee *fleeState
 	// taskSpawns 任务刷怪的进行态（taskspawn.go；任务号 → 会话，nil＝没有。
 	// 只在事件循环上碰，taskMu 保护）：引导任务杀怪步现生成的怪，步骤过了就撤。
 	taskSpawns map[uint32]*taskSpawnSession

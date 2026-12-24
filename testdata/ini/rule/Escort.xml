@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Escort.xml 由 tools/rulegen 按代码登记生成：改取值直接改、重启生效；只补缺的键、不改已有取值。
+     一行一个参数：Value＝数值，MS＝时长（毫秒）。代码缺省见登记处（internal/rule 的调用点）。 -->
+<Object>
+	<Property ID="Arrive" Radius="10" desc="到点判定的水平半径（米；官服到达半径没依据，交付后第一条上报离终点 9.8 米）"/>
+	<Property ID="Reward" FluctuateRatio="0.5" desc="碎银里浮动部分的比例：RewardCoin＋FluctuateCoin×它（官服单样本 9000＋8000×0.5＝13000）"/>
+	<Property ID="Reward" ItemCount="40" desc="收货凭证数量（官服单样本 40，公式没解）"/>
+	<Property ID="Robber" BossIndex="9" desc="劫匪 BOSS 取 escort_control_boss [force_boss_id] 的哪一行（官服样本 9）"/>
+	<Property ID="Robber" Level="0" desc="劫匪 BOSS 的等级（0＝取车型的 Level；官服样本 91 的来处没解——文案说随运镖人数变化）"/>
+	<Property ID="Tick" MS="5000" desc="追踪记录全推的间隔（官服每 5 秒）"/>
+	<Property ID="Robber" DelayMS="4700" desc="首次链接走到劫匪停车的间隔（官服 4.7 秒）"/>
+</Object>

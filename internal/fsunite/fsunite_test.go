@@ -550,10 +550,10 @@ func TestUniteClientLoginRoleFlow(t *testing.T) {
 	readFrame(0x10)
 	readFrame(0x1E)
 	readFrame(0x10)
-	// 进场段（默认 native：2433 方言 5 属性 0x0B——entgegenert from
-	// role_state_json；帧数随建号数据可变，读完直到 ClientReady 窗口）。
-	// golden 回退（NINEYIN_ENTER_MODE=replay）同为 5 属性 + 272 帧。
-	if f := readFrame(0x0B); binary.LittleEndian.Uint16(f[13:]) != 5 {
+	// 进场段（默认 native：2433 方言 4 属性 0x0B——Name / MaxVisuals / ConfigID /
+	// Resource，对上官服（新号记录4 §一）；TiGuanGroupCount 只在场景内有踢馆组时
+	// 才带，登录进场不带。帧数随建号数据可变，读完直到 ClientReady 窗口）。
+	if f := readFrame(0x0B); binary.LittleEndian.Uint16(f[13:]) != 4 {
 		t.Fatalf("native entry attrs=%d", binary.LittleEndian.Uint16(f[13:]))
 	}
 	// 迷雾行 [段号, resource, 1] 只在场景表登了该场景时下发（缺席走开图

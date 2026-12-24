@@ -69,6 +69,7 @@ import (
 	"errors"
 	"math"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -742,6 +743,49 @@ func (s *Server) taskSpawnObject(pl *Player, spawn npcfeed.Spawn, task bool) (ui
 }
 
 var errTaskSpawnNotEntered = errors.New("角色尚未进入场景")
+
+// spawnSceneObject 场景公共的运行时对象（召唤物那一档；escort.go 的镖车 / 劫匪 BOSS）：同场景
+// 已进场、半径内的人都看得见——建档帧发给他们（summonViewers），登记时标成召唤物（视口对账
+// pin 住、注销必发移除帧）。登记在 owner 名下：主人下线随他名下的对象一并注销。不出招、不到期，
+// 由调用方注销。能把它当技能目标的只有 owner（skillTargetSpawns 只认本人生成的对象）。
+// owner 没进场 / 取号 / 编码失败回 error。
+func (s *Server) spawnSceneObject(owner *Player, spawn npcfeed.Spawn) (npcfeed.Spawn, error) {
+	owner.npcMu.Lock()
+	scene, entered := owner.npcScene, owner.npcVisible != nil
+	owner.npcMu.Unlock()
+	if scene == "" || !entered {
+		return spawn, errTaskSpawnNotEntered
+	}
+	var err error
+	if spawn.ObjectID, spawn.OwnerID, err = s.allocDynamicIdent(scene); err != nil {
+		return spawn, err
+	}
+	frames, err := npcfeed.Frames([]npcfeed.Spawn{spawn}, npcForm())
+	if err != nil {
+		return spawn, err
+	}
+	viewers := s.summonViewers(scene, spawn)
+	owner.npcMu.Lock()
+	if owner.npcScene != scene || owner.npcVisible == nil {
+		owner.npcMu.Unlock()
+		return spawn, errTaskSpawnNotEntered
+	}
+	// 半径模式下主人可能出圈：建档帧与视口簿记也要给他（npcBroadcast 按簿记找人）。
+	if !slices.Contains(viewers, owner) {
+		viewers = append(viewers, owner)
+	}
+	owner.npcMu.Unlock()
+	s.dynamic.add(&dynamicObject{spawn: spawn, owner: persistKey(owner.Conn1, owner.Conn2), scene: scene, summon: true})
+	for _, other := range viewers {
+		other.npcMu.Lock()
+		other.npcVisible[spawn.ObjectID] = true
+		other.npcMu.Unlock()
+		for _, frame := range frames {
+			s.sendToClient(other, frame)
+		}
+	}
+	return spawn, nil
+}
 
 // taskSpawnAnyAlive 这一轮刷出来的怪还有没有留在场上的（尸体停留期内也算）。
 func (s *Server) taskSpawnAnyAlive(ss *taskSpawnSession) bool {

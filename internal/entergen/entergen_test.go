@@ -25,11 +25,14 @@ func testContext(t *testing.T) Context {
 }
 
 // TestEntrySceneFrameShape 0x0B 世界场景 5 属性形：idx178 Name（场景显示名宽串）/
-// 1468/1447/1448/1451=1，seq 注入（官方非常量实证）；Resource=born03（资源键真机实证，
+// 1468/1447/1448 + 调用方给的 idx1451=2，seq 注入（官方非常量实证；TiGuanGroupCount 的值
+// 官服成都是 2 / 1 / 2 / 1 / 0 变着来，新号记录4）；Resource=born03（资源键真机实证，
 // 尾段 YanYuZhuang 客户端开图报找不到地图文件）。
 func TestEntrySceneFrameShape(t *testing.T) {
+	tiguan := clientdata.MustSceneProperty("TiGuanGroupCount")
 	frame, err := EntrySceneFrame(Identity{Sequence: 0x2F05, ObjectID: 1, OwnerID: 1},
-		`ini\scene\born03_YanYuZhuang`, "born03", "烟雨庄")
+		`ini\scene\born03_YanYuZhuang`, "born03", "烟雨庄",
+		IndexedProperty{Index: tiguan.Index, Name: "TiGuanGroupCount", Value: WordValue(2)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,6 +44,10 @@ func TestEntrySceneFrameShape(t *testing.T) {
 	}
 	if binary.LittleEndian.Uint16(frame[13:]) != 5 {
 		t.Fatalf("attrs = %d", binary.LittleEndian.Uint16(frame[13:]))
+	}
+	// 末属性 idx1451（ab 05）= 2。
+	if !bytes.HasSuffix(frame, []byte{byte(tiguan.Index), byte(tiguan.Index >> 8), 0x02, 0x00}) {
+		t.Fatalf("TiGuanGroupCount must be the last property: %x", frame)
 	}
 	if !bytes.Contains(frame, []byte("ini\\scene\\born03_YanYuZhuang\x00")) {
 		t.Fatalf("config string missing: %x", frame)
@@ -71,8 +78,37 @@ func TestEntrySceneFrameGuideScene(t *testing.T) {
 	if !bytes.Contains(frame, []byte{0x55, 0x53, 0xba, 0x4e}) {
 		t.Fatalf("scene name missing: %x", frame)
 	}
-	if bytes.Contains(frame, []byte{0xaf, 0x05}) { // idx1451 TiGuanGroupCount
+	if bytes.Contains(frame, []byte{0xab, 0x05}) { // idx1451 TiGuanGroupCount
 		t.Fatalf("guide scene must not carry TiGuanGroupCount: %x", frame)
+	}
+}
+
+// TestEntrySceneFrameFleeScene 永夜城战场的 0x0B（新号记录4 #418）：Name＝永夜城战场、
+// ConfigID＝ini\scene\groupscene044、Resource＝groupscene044、末尾多一项
+// idx1525 FIN_AreaNums（int32）= 1。
+func TestEntrySceneFrameFleeScene(t *testing.T) {
+	fin := clientdata.MustSceneProperty("FIN_AreaNums")
+	if fin.Index != 1525 || fin.Type != 3 {
+		t.Fatalf("FIN_AreaNums idx/type = %d/%d", fin.Index, fin.Type)
+	}
+	frame, err := EntrySceneFrame(Identity{Sequence: 1, ObjectID: 2, OwnerID: 3},
+		`ini\scene\groupscene044`, "groupscene044", "永夜城战场",
+		IndexedProperty{Index: fin.Index, Name: "FIN_AreaNums", Value: Int32Value(1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := binary.LittleEndian.Uint16(frame[13:]); got != 5 {
+		t.Fatalf("attrs = %d, want 5", got)
+	}
+	// Resource：idx1448 + 线长 14（13 字节 + NUL）+ 串。
+	resource := binary.LittleEndian.AppendUint16(nil, clientdata.MustSceneProperty("Resource").Index)
+	resource = binary.LittleEndian.AppendUint32(resource, uint32(len("groupscene044")+1))
+	resource = append(resource, "groupscene044\x00"...)
+	if !bytes.Contains(frame, []byte("ini\\scene\\groupscene044\x00")) || !bytes.Contains(frame, resource) {
+		t.Fatalf("config / resource: %x", frame)
+	}
+	if !bytes.HasSuffix(frame, []byte{0xf5, 0x05, 0x01, 0x00, 0x00, 0x00}) {
+		t.Fatalf("FIN_AreaNums must be the last property: %x", frame)
 	}
 }
 

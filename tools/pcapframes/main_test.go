@@ -74,3 +74,43 @@ func TestEnvelopeRemap(t *testing.T) {
 		t.Fatal("明文 0x2B / 0x2D 不该当信封")
 	}
 }
+
+// 0x13 逐格：每格自带行号（行 u16 + 列 u8 + 值）。新号记录4 的 escort_record 八格更新实测 70 字节，
+// 按表头单行号读会把第二格的列号读成行号。
+func TestRecordCellUpdate(t *testing.T) {
+	old := recTable
+	recTable = []recSchema{{"escort_record", []byte{3, 3, 3, 3}}}
+	defer func() { recTable = old }()
+
+	cell := func(body []byte, row uint16, col byte, v int32) []byte {
+		body = binary.LittleEndian.AppendUint16(body, row)
+		return binary.LittleEndian.AppendUint32(append(body, col), uint32(v))
+	}
+	var head []byte
+	head = append(head, 0x13, 0x00)
+	head = binary.LittleEndian.AppendUint32(head, 0x0e08ca05)
+	head = binary.LittleEndian.AppendUint32(head, 0x0beb2c92)
+	head = binary.LittleEndian.AppendUint16(head, 0) // 表
+
+	emitCells := func(count uint16, cells ...[]byte) string {
+		var out bytes.Buffer
+		w := bufio.NewWriter(&out)
+		b := binary.LittleEndian.AppendUint16(head, count)
+		for _, c := range cells {
+			b = append(b, c...)
+		}
+		emit(w, frame{dir: 1, b: b})
+		_ = w.Flush()
+		return out.String()
+	}
+	mk := func(row uint16, col byte, v int32) []byte {
+		return cell(nil, row, col, v)
+	}
+	got := emitCells(4, mk(0, 0, 10619), mk(0, 1, 432), mk(0, 2, 654), mk(0, 3, 14))
+	if want := "0.000\tS2C\t0\trec\t0x13\t0\t0e08ca05\t0beb2c92\t0\tescort_record\t0\tc0=i:10619 c1=i:432 c2=i:654 c3=i:14\t\n"; got != want {
+		t.Fatalf("单行四格：%q\n要\n%s", got, want)
+	}
+	if got := emitCells(2, mk(3, 1, 7), mk(5, 2, 9)); !strings.Contains(got, "\t3\tc1=i:7 r5:c2=i:9\t") {
+		t.Fatalf("跨行两格：%q", got)
+	}
+}
