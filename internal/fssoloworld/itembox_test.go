@@ -581,6 +581,7 @@ func TestUseItemBoxRealCatalog(t *testing.T) {
 	st.Vip.End[rolestate.VipTypeNormal] = combatNow().Unix() + 86400
 	open := func(configID string) map[string]int {
 		st.BagItems = []rolestate.BagItem{{Slot: 3, ConfigID: configID, ItemType: 2102, ViewID: 1, Amount: 1, MaxAmount: 1, Seq: 1}}
+		st.ItemPoints = nil // 点数类物品（五蕴伏魔品这类）进保管箱不进背包（itempoint.go）：每只箱从头数
 		f.s.dispatchCustom(f.pl, useMsg(2, 3, 1))
 		if f.busy() {
 			f.finish(t)
@@ -588,6 +589,9 @@ func TestUseItemBoxRealCatalog(t *testing.T) {
 		pickAllItemBox(t, f) // 缺省两段式：右键开的窗客户端自动全部拾取（倒序连发 m380）
 		f.take()
 		got := amounts(st)
+		for _, point := range st.ItemPoints {
+			got[point.ID] += int(point.Count)
+		}
 		delete(got, configID)
 		return got
 	}

@@ -44,8 +44,13 @@ func TestDeliverLetterOnline(t *testing.T) {
 	if len(pl.roleState.Letters) != 1 || pl.roleState.Letters[0].Serial != letter.Serial {
 		t.Fatalf("letter not stored: %+v", pl.roleState.Letters)
 	}
-	if len(*frames) != 1 || (*frames)[0][0] != 0x11 || recordIndexOf((*frames)[0]) != entergen.RecordRecvLetter {
-		t.Fatalf("deliver frame = % x, want single 0x11 rec=%d", opOf(*frames), entergen.RecordRecvLetter)
+	if len(*frames) != 2 || (*frames)[0][0] != 0x11 || recordIndexOf((*frames)[0]) != entergen.RecordRecvLetter {
+		t.Fatalf("deliver frame = % x, want 0x11 rec=%d + m1 11413", opOf(*frames), entergen.RecordRecvLetter)
+	}
+	// 新信提示 m1 [1,'11413']「你收到系统信件」（官服新号记录6 §4.3 新信推送的收尾）。
+	if values, ok := decodeCustomFrame((*frames)[1]); !ok || len(values) != 3 || values[1].kind != 2 ||
+		values[1].i32 != 1 || values[2].text != "11413" {
+		t.Fatalf("新信提示应为 m1 [1,'11413']：%+v", values)
 	}
 
 	// clientReady 邮箱重放：0x11(RecvLetterRec) 行在就绪段尾部。

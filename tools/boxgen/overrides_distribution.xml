@@ -2450,11 +2450,6 @@
       <Item item="caiyao10088" amount="5"/>
     </Fixed>
   </Box>
-  <Box id="box_dsdh_dazaotai004" note="分布兜底（生成，样本 2100 箱）">
-    <Fixed>
-      <Item item="backtown_tool" amount="3"/>
-    </Fixed>
-  </Box>
   <Box id="box_dsdh_dazaotai005" note="分布兜底（生成，样本 2100 箱）">
     <Fixed>
       <Item item="yaopin90028" amount="2"/>

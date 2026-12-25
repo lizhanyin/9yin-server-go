@@ -304,11 +304,12 @@ func TestTriggerPointsThresholdMail(t *testing.T) {
 	if len(st.Letters) != 0 || len(f.take()) != 0 {
 		t.Fatal("点数 10 不应发信")
 	}
-	// 事件参数 25：发两封（每件物品一封：客户端只读附件第一个 Object）。
+	// 事件参数 25：发两封（每件物品一封：客户端只读附件第一个 Object）；每封一行 0x11
+	// + 新信提示 m1 11413（mail.go deliverLetterOnline）。
 	s.firePlayerEvent(pl, eventOnNeiGongPointsChanged, eventbus.VarList{int32(25), int32(1), int32(2), int32(3)})
 	frames := f.take()
-	if len(st.Letters) != 2 || len(frames) != 2 || opsOf(frames) != "1111" {
-		t.Fatalf("应发两封信、两帧 0x11：letters=%d ops=%s", len(st.Letters), opsOf(frames))
+	if len(st.Letters) != 2 || len(frames) != 4 || opsOf(frames) != "111e111e" {
+		t.Fatalf("应发两封信、每封一行 0x11 加一条 m1 11413：letters=%d ops=%s", len(st.Letters), opsOf(frames))
 	}
 	first := st.Letters[0]
 	if first.Title != "内功小有所成" || first.Content != "百尺竿头" ||
@@ -384,11 +385,12 @@ func TestTriggerFirstLoginGiveAndPrecheck(t *testing.T) {
 	if st.Money != money+500 {
 		t.Fatalf("common add money 应 +500：%d → %d", money, st.Money)
 	}
+	// 信件行 0x11 → 新信提示 m1 11413（mail.go deliverLetterOnline）→ 入包帧 → … → CapitalType1。
 	ops := opsOf(frames)
-	if len(frames) < 4 || frames[0][0] != 0x11 || recordIndexOf(frames[0]) != entergen.RecordRecvLetter {
+	if len(frames) < 5 || frames[0][0] != 0x11 || recordIndexOf(frames[0]) != entergen.RecordRecvLetter {
 		t.Fatalf("首帧应是信件行 0x11 RecvLetter：%s", ops)
 	}
-	if !strings.HasPrefix(ops[2:], "1918") || !strings.HasSuffix(ops, "10") {
+	if !strings.HasPrefix(ops[4:], "1918") || !strings.HasSuffix(ops, "10") {
 		t.Fatalf("随后应是入包帧、末帧是属性帧：%s", ops)
 	}
 	if want := playerPropFrame(t, "CapitalType1", entergen.Int64Value(st.Money)); !bytes.Equal(frames[len(frames)-1], want) {
@@ -606,12 +608,13 @@ func TestTriggerGiveBagFullAndChainBudget(t *testing.T) {
 		t.Fatalf("邮箱兜不住整条链应整条不触发：frames=%d letters=%d ledger=%v", len(frames), len(st.Letters), st.TriggerFired)
 	}
 
-	// 腾出 1 封位（剩 3）：触发——mail 两封（每件一封）+ give 转邮件一封。
+	// 腾出 1 封位（剩 3）：触发——mail 两封（每件一封）+ give 转邮件一封；每封一行 0x11
+	// + 新信提示 m1 11413（mail.go deliverLetterOnline）。
 	st.Letters = st.Letters[:mailBoxCap-3]
 	s.firePlayerEvent(pl, eventOnReady, nil)
 	frames := f.take()
-	if len(st.Letters) != mailBoxCap || len(frames) != 3 || opsOf(frames) != "111111" {
-		t.Fatalf("应发三封信、三帧 0x11：letters=%d ops=%s", len(st.Letters), opsOf(frames))
+	if len(st.Letters) != mailBoxCap || len(frames) != 6 || opsOf(frames) != "111e111e111e" {
+		t.Fatalf("应发三封信、每封一行 0x11 加一条 m1 11413：letters=%d ops=%s", len(st.Letters), opsOf(frames))
 	}
 	last := st.Letters[len(st.Letters)-1]
 	if last.Title != triggerMailItemTag || !strings.Contains(last.Appendix, `Config="book_a"`) || !strings.Contains(last.Appendix, `Amount="2"`) {

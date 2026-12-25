@@ -477,6 +477,12 @@ func (s *Server) timerCheck() {
 	// 场景天气自动轮换（weather.go：到点且有人在线的场景再掷一档）。
 	s.weatherTick(now)
 
+	// 丐帮大雾（weatherwar.go：大雾时段里在丐帮的人各开一场）。
+	s.weatherWarTick(now)
+
+	// 龙门客栈（chahill.go：到点换层 / 超时退出）。
+	s.chahillTick(now)
+
 	// 任务生命周期（tasklife.go：每个在线玩家每分钟一轮的定时扫）。
 	s.taskLifeTick(now)
 }
@@ -751,6 +757,9 @@ func (s *Server) clearSceneBatch() {
 func (s *Server) playerLeave(p *Player) {
 	s.teamDropOnDisconnect(p) // 队伍静默自散（team.go；官服离线行为未拍）；江湖伙伴在队里的话回回程点；运镖那一趟也在这里收（teamRemove / teamDestroy）
 	s.fleeDrop(p)             // 遁入永夜这一趟作废（flee.go；各拍到点空转）
+	p.spy = nil               // 刺探这一趟作废（spy.go；不落档，信物留在包里、下次接任务复用）
+	s.weatherWarLeave(p)      // 大雾这一场收掉：隐卫离场、翻牌窗关（weatherwar.go）
+	p.chahill = nil           // 龙门客栈这一趟作废（chahill.go；成绩与星数奖已落档，实例随断线销毁）
 	s.tiguanDrop(p)           // 踢馆这一局作废（tiguan.go；怪随下面的运行时对象清）
 	s.taskSpawnDrop(p)        // 任务刷怪会话作废（taskspawn.go；怪同下）
 	s.lifeLeaveScene(p)       // 采集 / 钓鱼会话作废（lifegather.go）：到点回调见空会话就空转，不白给采集物

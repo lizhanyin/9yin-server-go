@@ -145,6 +145,9 @@ func (s *Server) roleContext(pl *Player) entergen.Context {
 		Ride: s.rideContextOf(pl),
 		// CurRiderType 的持久值：只有旁观者建档用（entergen/bystander.go），自己的帧不从这取。
 		RiderType: pl.ride.lastRiderType,
+		// 「江湖助力」追踪表（InteractTraceRec）的在途行：刺探接任务后的同场景重进靠它重放追踪行
+		//（spy.go interactTraceRowsOf；官服 683.552 重进后整表重建）。
+		InteractTrace: interactTraceRowsOf(pl),
 	}
 }
 

@@ -352,9 +352,9 @@ func (v *condView) buffValue(id, prop string) (int64, bool) {
 	return 0, prop == ""
 }
 
-// stateBagCount 背包里某件的件数（存档口径；与任务步骤行的拼写大小写不敏感）。
+// stateBagCount 身上某件的件数：背包＋保管箱（存档口径；与任务步骤行的拼写大小写不敏感）。
 func stateBagCount(st *rolestate.RoleState, configID string) int {
-	total := 0
+	total := int(itemPointCount(st, configID))
 	for i := range st.BagItems {
 		if strings.EqualFold(st.BagItems[i].ConfigID, configID) {
 			total += st.BagItems[i].Amount

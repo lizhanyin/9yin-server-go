@@ -397,6 +397,11 @@ func (s *Server) grantItemUnitsFrom(pl *Player, configID string, total int, what
 		s.trace("%s: 物品 %s 无目录条目拒发", what, configID)
 		return false
 	}
+	if s.itemPointType(configID) > 0 { // 点数类物品进保管箱，不占背包（itempoint.go）
+		s.sendFrames(pl, s.itemPointFrames(pl, configID, int(total)))
+		s.taskCollectRecount(pl) // 收集步按「身上有几件」对账，连保管箱算（采集类任务的收集物多半在这）
+		return true
+	}
 	// 预检：现有行还能叠多少、余量要开几个新行。
 	newRows := bagRowsNeeded(st, configID, entry, int(total))
 	if free := st.FreeBagSlots(entry.ViewID); free < newRows {

@@ -2,6 +2,53 @@
 <!-- 人工覆写表：2433 线旧表（go2 Res 的 share/drop/box_contents.json）里描述还原不出的箱，
      2026-12-03 拷入。只收「没有还原」的箱；能从描述重建的箱不进这张表（覆写会盖掉自动还原）。 -->
 <Overrides>
+  <!-- 2026-12-25 新号记录6 / 7 官服实开定版（docs/official/新号记录6与7刺探天气战三盟战果团购龙门客栈抓包定版.md
+       §2.5 / §4.4 / §5.2 / §5.3）：描述还原不出的 3 箱、还原出来与官服实开不一致的 5 箱。都是单次样本，
+       按「固定全发」写；官服给的限时行（ValidTime）这里不标。 -->
+  <Box id="box_lzy_citan_01_010" note="官服实开（刺探奖励包·锦衣卫，1 次；4368.1）">
+    <Fixed>
+      <Item item="pro_ng_jy_003_1" amount="1"/>
+      <Item item="faculty_yanwu_jhdw06" amount="20"/>
+    </Fixed>
+  </Box>
+  <Box id="box_lzy_citan_02_010" note="官服实开（刺探奖励包·丐帮，1 次；4401.3）">
+    <Fixed>
+      <Item item="pro_ng_gb_002_1" amount="1"/>
+      <Item item="faculty_yanwu_jhdw06" amount="20"/>
+    </Fixed>
+  </Box>
+  <Box id="box_lzy_smzb_dzjl_yin_b" note="官服实开（三盟争霸二等奖励包·银，1 次；6442.8）">
+    <Fixed>
+      <Item item="faculty_yanwu_lzyty002" amount="25"/>
+      <Item item="itm_neixiu_02" amount="1"/>
+      <Item item="growitem_3" amount="2"/>
+      <Item item="item_lzy_smzb_dh001" amount="20"/>
+      <Item item="faculty_yanwu_lzysmzb001" amount="5"/>
+      <Item item="box_lzy_smzb_qinggong" amount="1"/>
+      <Item item="box_lzy_smzb_biaoxian" amount="1"/>
+    </Fixed>
+  </Box>
+  <Box id="box_lzy_smzb_qinggong" note="官服实开（三盟额外奖励包，1 次；6447.3）">
+    <Fixed>
+      <Item item="zhenqi_item_001" amount="1"/>
+      <Item item="item_lzy_smzb_dh001" amount="9"/>
+    </Fixed>
+  </Box>
+  <Box id="box_lzy_smzb_biaoxian" note="官服实开（三盟表现包，1 次；6449.9）">
+    <Fixed>
+      <Item item="zhenqi_item_001" amount="1"/>
+      <Item item="item_lzy_smzb_dh001" amount="10"/>
+    </Fixed>
+  </Box>
+  <Box id="box_lzy_smzb_xwgz_ys" note="官服实开（三盟兑换的隐世内功包，1 次；7405.5）">
+    <Fixed><Item item="faculty_yanwu_lzyysmp004" amount="1"/></Fixed>
+  </Box>
+  <Box id="box_20210111tggj_fc_001" note="官服实开（功绩点礼包，1 次；6725.1）">
+    <Fixed><Item item="item_jh_20201013_gongji_tuangou" amount="1"/></Fixed>
+  </Box>
+  <Box id="box_dsdh_dazaotai004" note="官服实开（裁缝二阶打造台礼盒，1 次；7077.1）">
+    <Fixed><Item item="tableitem_CF_02_LY" amount="1"/></Fixed>
+  </Box>
   <!-- 2026-12-23 新号三包官服实开定版（docs/official/新号三包团练商店活动任务礼包风物志官服定版.md §4.4，
        数据 docs/official/新号记录抓包数据/boxcontents.tsv）：按客户端描述还原出来与官服实开不一致的
        8 箱、官服开了而描述还原不出的 9 箱。官服给的是绑定物（绑定由使用链定，这里不标）；样本

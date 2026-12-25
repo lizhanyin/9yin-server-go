@@ -319,15 +319,10 @@ func (s *Server) taskCollectGrant(pl *Player, step taskdata.Step, source string,
 	return true, false
 }
 
-// taskBagCount 背包里某件的件数（与任务步骤行的拼写大小写不敏感）。
+// taskBagCount 身上某件的件数：背包＋保管箱（点数类物品进保管箱，itempoint.go；与任务步骤行的
+// 拼写大小写不敏感）。
 func taskBagCount(pl *Player, configID string) int {
-	total := 0
-	for i := range pl.roleState.BagItems {
-		if strings.EqualFold(pl.roleState.BagItems[i].ConfigID, configID) {
-			total += pl.roleState.BagItems[i].Amount
-		}
-	}
-	return total
+	return stateBagCount(&pl.roleState, configID)
 }
 
 // taskHookReady 钩子的快速闸（不碰任务字段）：在线、有档。

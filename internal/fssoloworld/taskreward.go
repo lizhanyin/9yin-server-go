@@ -75,10 +75,11 @@ func (s *Server) npcTaskGrantItemsList(pl *Player, out *taskFrames, items []task
 
 // npcTaskTakeItems 扣除物品清单：背包里同 configID 的行逐行扣减（清行发
 // 视图删行，减堆发行），随后逐件提示 m1 [1,1,"9697","<物品>",<数量>]。背包
-// 里不够的件数只扣现有的——步骤照常推进。调用方持 taskMu。
+// 里不够的件数只扣现有的——步骤照常推进。点数类物品在保管箱里，先从那里扣
+//（itempoint.go）。调用方持 taskMu。
 func (s *Server) npcTaskTakeItems(pl *Player, out *taskFrames, items []taskdata.PrizeItem) {
 	for _, item := range items {
-		remaining := item.Num
+		remaining := item.Num - int(s.itemPointTake(pl, item.ID, int32(item.Num)))
 		for i := 0; i < len(pl.roleState.BagItems) && remaining > 0; {
 			row := &pl.roleState.BagItems[i]
 			if row.ConfigID != item.ID {

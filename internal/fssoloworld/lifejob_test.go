@@ -243,8 +243,9 @@ func lifeMenu(pl *Player, job string) {
 	npcMenuMu.Unlock()
 }
 
+// lifeBagCount 身上某件的件数：背包＋保管箱（采集到的矿石是点数类物品，进保管箱；itempoint.go）。
 func lifeBagCount(st *rolestate.RoleState, configID string) int {
-	n := 0
+	n := int(itemPointCount(st, configID))
 	for i := range st.BagItems {
 		if strings.EqualFold(st.BagItems[i].ConfigID, configID) {
 			n += st.BagItems[i].Amount

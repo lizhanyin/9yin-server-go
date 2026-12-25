@@ -364,6 +364,36 @@ func TestOfflinePrizeClaim(t *testing.T) {
 	}
 }
 
+// TestOfflinePrizeNotices 领取应答的文案（官服 新号记录6 §5.1）：修为 [10] 在资源批之后补
+// m1 [1,'1012',N]；打坐调息 [9] 不入账、只回 m1 [1,'40069']。
+func TestOfflinePrizeNotices(t *testing.T) {
+	s, pl, sink := newOfflineTestPlayer(t, 275, "born04")
+	off := &rolestate.OfflineState{Prizes: map[int]int64{offlinePrizeFaculty: 100, offlinePrizeSit: 1}}
+	pl.roleState.Offline = off
+	sink.reset()
+	s.handleOfflinePrize(pl, offlineInbound(clientCustomGetOfflinePrize, offlinePrizeFaculty))
+	values := findOfflineCustom(t, sink, 1)
+	if pl.roleState.Faculty != 100 || values == nil || len(values) != 4 || values[2].text != "1012" ||
+		values[3].kind != 2 || values[3].i32 != 100 {
+		t.Fatalf("领修为该入账并回 m1 [1,'1012',100]：faculty=%d m1=%+v", pl.roleState.Faculty, values)
+	}
+	// 提示排在资源批（0x10 Faculty）之后。
+	ops := opOf(sink.framesOf(t))
+	if n := len(ops); n < 2 || ops[n-2] != 0x10 || ops[n-1] != 0x1E {
+		t.Fatalf("修为领取的帧序应为 0x10 资源批 → m1 1012：% x", ops)
+	}
+	sink.reset()
+	hp, mp := pl.roleState.HP, pl.roleState.MP
+	s.handleOfflinePrize(pl, offlineInbound(clientCustomGetOfflinePrize, offlinePrizeSit))
+	values = findOfflineCustom(t, sink, 1)
+	if pl.roleState.HP != hp || pl.roleState.MP != mp || values == nil || len(values) != 3 || values[2].text != "40069" {
+		t.Fatalf("打坐调息不改档、只回 m1 [1,'40069']：%+v", values)
+	}
+	if _, pending := off.Prizes[offlinePrizeSit]; pending {
+		t.Fatal("领取后该从待领集合摘掉")
+	}
+}
+
 func TestOfflineDailyPrizeClaim(t *testing.T) {
 	s, pl, _ := newOfflineTestPlayer(t, 243, "born04")
 	now := time.Now()

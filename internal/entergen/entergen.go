@@ -105,6 +105,10 @@ type Context struct {
 	// 只有旁观者建档用（bystander.go）：官服玩家建档 1,592 帧里 747 帧没有 Mount 却带
 	// CurRiderType（群战包 §9.2）。0＝没有。自己的 0x0D 不从这里取。
 	RiderType int32
+	// InteractTrace 「江湖助力」追踪表（InteractTraceRec）的在途行：登录 / 切图重入整表重放。
+	// 官服刺探接任务后的同场景重进是 0x14 重建 → 行 0 / 行 1（新号记录6 683.552）；行由
+	// fssoloworld 按进行中的活动给（spy.go），nil＝没有在途的追踪、不出帧。
+	InteractTrace []InteractTraceRow
 	// NeiGongWuXing 运行内功五行（wuxuebaseinfo nWuXing：内功 5=太极/
 	// 6=阴柔/7=阳刚；0＝缺目录/未收录——客户端 ≤0 退回缺省文案）。按
 	// CurNeiGong 动态取（旧版写死 5=ng_wd_001 土，换书重登被两仪护心功

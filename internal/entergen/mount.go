@@ -55,6 +55,16 @@ var rowGenerators = map[string]mountRowGenerator{
 	"SecondWearWuJiRec":           secondWearWuJiRows,
 	"TaskTimeLimitRec":            taskTimeLimitRows,
 	"ForceRec":                    forceRecRows,
+	"ActivityCompliteRec":         activityCompliteRows,
+	"InteractTraceRec":            interactTraceRows,
+	"ItemPointRec":                itemPointRows,
+	"sanmeng_exchange_rec":        sanmengRows,
+	"ChaHillHistoryRec":           chaHillRows,
+	"ChaHillHistory1Rec":          chaHillRows,
+	"ChaHillHistory2Rec":          chaHillRows,
+	"ChaHillStarPrizeRec":         chaHillRows,
+	"ChaHillStarPrize1Rec":        chaHillRows,
+	"ChaHillStarPrize2Rec":        chaHillRows,
 }
 
 // cloneChallengeRows 副本战绩 148 整表一张多行帧（官服 nrows=19 同形；

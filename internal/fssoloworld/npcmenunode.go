@@ -66,6 +66,8 @@ var npcShopRoots = map[string][]npcService{
 	// 根行「密宗宝库」官服没开窗，商店号取客户端模板列。
 	"TreasuryNpc": {npcNodeRow(841009830, "TreasuryNpc_menu"), npcShopRow(805000000, "ui_buyTreasuryNpc", "Shop_Treasury_001")},
 	"yqd_npc_002": {npcShopRow(805000000, "ui_buyyqd_npc_002", "Shop_xlg_qd")},
+	// 陆学（巫墟刺探兑换）：官服根菜单「刺探商店」节点 → 「刺探道具」商店（新号记录6 §2.6）。
+	"offline_xunluo_shenjihui": {npcNodeRow(841010817, "spyshop_01")},
 }
 
 // npcMenuNodes 菜单节点（键＝根菜单里那一行的功能号）。官服没开窗的商店行：ShopID
@@ -92,6 +94,8 @@ var npcMenuNodes = map[int32]npcMenuNode{
 		npcShopRow(805000014, "menu_shop_yyddg_jianghuwuxue", "shop_yyddg_jianghuwuxue"),
 		npcShopRow(805000015, "menu_shop_yyddg_jianghujuexue", "shop_yyddg_jianghujuexue"),
 	}},
+	// 巫墟刺探兑换：「刺探道具」→ 刺探商店（凭证兑换；官服 2511–2513 秒）。
+	841010817: {title: "spyshop_shenjihui", back: 2, rows: []npcService{npcShopRow(805000030, "spyshop_item", "Shop_spy_sjh_dh_001")}},
 }
 
 // npcTalkTitles 根菜单标题键的例外（缺省 task_<NPC 配置号>）。

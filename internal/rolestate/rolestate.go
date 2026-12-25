@@ -40,6 +40,53 @@ import (
 //go:embed roledata/StarterSet.xml
 var roledataFS embed.FS
 
+// ActivityCount 一项活动的完成次数（ActivityCompliteRec 的一行）。
+type ActivityCount struct {
+	ID    int32 `json:"id"`
+	Count int32 `json:"count"`
+}
+
+// ChaHillFloor 龙门客栈一种模式里一层的最好成绩（ChaHillHistoryRec 三列 [层, 星, 用时秒]）。
+type ChaHillFloor struct {
+	Level   int32 `json:"level"`
+	Stars   int32 `json:"stars"`
+	Seconds int32 `json:"seconds"`
+}
+
+// ChaHillStar 一档星数奖的门槛与是否已发（ChaHillStarPrizeRec 两列 [门槛星数, 已发]）。
+type ChaHillStar struct {
+	Stars   int32 `json:"stars"`
+	Claimed bool  `json:"claimed,omitempty"`
+}
+
+// ItemPoint 保管箱的一种点数类物品（ItemPointRec 两列 [物品号, 数量]）。
+type ItemPoint struct {
+	ID    string `json:"id"`
+	Count int32  `json:"count"`
+}
+
+// WLShopExchange 武林商店一节的已换份数（Period＝限次周期标识，换了周期从头数；
+// fssoloworld/mall.go）。
+type WLShopExchange struct {
+	Section int32 `json:"section"`
+	Count   int32 `json:"count"`
+	Period  int32 `json:"period"`
+}
+
+// SanmengExchange 三盟兑换记录的一行（sanmeng_exchange_rec 三列 [序号, 已换次数, 类型]）。
+type SanmengExchange struct {
+	No     int32 `json:"no"`
+	Count  int32 `json:"count"`
+	Type   int32 `json:"type"`
+	Period int32 `json:"period,omitempty"` // 限购周期标识（不进记录行）
+}
+
+// GroupBuy 团购本期买过的一件货品（每人每期每商品一次）。
+type GroupBuy struct {
+	Item   string `json:"item"`
+	Period int32  `json:"period"`
+}
+
 // RoleState 建号初始状态（JSON 落 nx_roles.role_state_json）。
 // Phase 4 进场原生生成（entergen）从本状态取值。
 type RoleState struct {
@@ -308,6 +355,29 @@ type RoleState struct {
 	// TreasureClaims 「火浣台兑换宝物」NPC 带冷却兑换行的下次可领时刻（unix 秒；行键
 	// ＝optiontalk 子页 MenuID，如免费领取青铜墨玉璜 24h 一次；fssoloworld/treasureentry.go）。
 	TreasureClaims map[string]int64 `json:"treasureClaims,omitempty"`
+	// ActivityDone 活动完成次数（ActivityCompliteRec 两列 [活动号, 次数]；行号＝首次完成的
+	// 先后；刺探交付 +1，fssoloworld/spy.go）。
+	ActivityDone []ActivityCount `json:"activityDone,omitempty"`
+	// ContributionScore 功绩点、WeekActivityValue / DayActivityValue 周 / 日活跃度（属性同名推；
+	// 刺探交付加，fssoloworld/spy.go）。活跃度的周 / 日重置没做。
+	ContributionScore int32 `json:"contributionScore,omitempty"`
+	WeekActivityValue int32 `json:"weekActivityValue,omitempty"`
+	DayActivityValue  int32 `json:"dayActivityValue,omitempty"`
+	// ChaHillHistory / ChaHillStars 龙门客栈三种模式（下标：0 固定 / 1 周期 / 2 无限）的各层最好
+	// 成绩与星数奖档（行号＝下标；fssoloworld/chahill.go）。ChaHillRunStars 无限模式的累计星
+	// （每过一层加当层实得星，星数奖 432 / 864 按它算）。周期模式的周期清零没做。
+	ChaHillHistory  [][]ChaHillFloor `json:"chaHillHistory,omitempty"`
+	ChaHillStars    [][]ChaHillStar  `json:"chaHillStars,omitempty"`
+	ChaHillRunStars int32            `json:"chaHillRunStars,omitempty"`
+	// ItemPoints 保管箱：带 ConvertType 的点数类物品入包即转存到这里，不占背包（行号＝下标；
+	// fssoloworld/itempoint.go）。兑换的代价是点数类物品时从这里扣。
+	ItemPoints []ItemPoint `json:"itemPoints,omitempty"`
+	// WLShop / Sanmeng / GroupBuys 商城类三件的限次（fssoloworld/mall.go）：武林商店各节的已换份数
+	//（ActiveWLShopExchangeRec 本服不推）、三盟兑换记录（sanmeng_exchange_rec 行号＝下标）、团购本期
+	// 买过的货品。周期标识见 mall.go 的 periodKey。
+	WLShop    []WLShopExchange `json:"wlShop,omitempty"`
+	Sanmeng   []SanmengExchange `json:"sanmeng,omitempty"`
+	GroupBuys []GroupBuy       `json:"groupBuys,omitempty"`
 	// ShowEquipType 人物面板的显示档位（C2S 61 选择）：0 江湖装（真实装备）/ 1 身份装 /
 	// 2 时装。0x0D 与外观 0x10 都发；非 0 时物化帧也带（fssoloworld/attire.go）。
 	ShowEquipType int32 `json:"showEquipType,omitempty"`

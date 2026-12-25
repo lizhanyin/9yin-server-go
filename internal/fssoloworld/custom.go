@@ -77,6 +77,9 @@ const (
 	clientCustomStartEscort     int32 = 401 // 运镖起步 [401, 接镖 NPC, 镖路号, 车型, 0]（REQUEST_START_ESCORT，escort.go）
 	clientCustomEscortMove      int32 = 402 // 运镖车控制 [402, 镖车, 5|2|0|1]（ESCORT_MOVE_CONTROL，escort.go）
 	clientCustomFleeInNight     int32 = 414 // 遁入永夜 [414, 0 报名|1 退出]（FLEE_IN_NIGHT，flee.go）
+	clientCustomInteractSkill   int32 = 302 // 交互技能 [302, 9, d:0, 技能键]（INTERACTIVE_MSG，spy.go）
+	clientCustomPlateAward      int32 = 970 // 翻牌 [970, 子码, 牌位]（on_plate_award 的上行，weatherwar.go）
+	clientCustomChallengeHill   int32 = 553 // 龙门客栈 [553, 0, 模式, 层｜2]（CHALLENGE_HILL，chahill.go）
 )
 
 // 梳妆阁（attire.go / attirecollect.go / attirecopy.go）：保存形象 / 显示档位 / 右键图纸
@@ -360,6 +363,39 @@ func (s *Server) dispatchCustom(pl *Player, message entergen.CustomInbound) {
 		if s.requireRoleState(pl, id) {
 			s.handleFleeInNight(pl, message)
 		}
+	case clientCustomInteractSkill:
+		// msg302 交互技能：刺探的妙手空空 / 背后突袭（spy.go）。
+		if s.requireRoleState(pl, id) {
+			s.handleSpySkill(pl, message)
+		}
+	case clientCustomPlateAward:
+		// msg970 翻牌：翻 / 领取 / 关窗（weatherwar.go）。
+		if s.requireRoleState(pl, id) {
+			s.handlePlateAward(pl, message)
+		}
+	case clientCustomChallengeHill:
+		// msg553 龙门客栈：进虚无之境 / 退出（chahill.go）。
+		if s.requireRoleState(pl, id) {
+			s.handleChallengeHill(pl, message)
+		}
+	case clientCustomGroupPurchase, clientCustomWLShopExchange, clientCustomMatchSanmeng:
+		// 团购 / 武林商店 / 三盟兑换（mall.go；常量在那边）。
+		if s.requireRoleState(pl, id) {
+			switch id {
+			case clientCustomGroupPurchase:
+				s.handleGroupPurchase(pl, message)
+			case clientCustomWLShopExchange:
+				s.handleWLShopExchange(pl, message)
+			default:
+				s.handleMatchSanmeng(pl, message)
+			}
+		}
+	case clientCustomRoyalTreasure:
+		s.handleRoyalTreasure(pl, message) // 皇库空态（mall.go）
+	case clientCustomAttributeMall:
+		s.handleAttributeMall(pl, message) // 属性商城空态（mall.go）
+	case clientCustomMysteriousRealm:
+		s.handleMysteriousRealm(pl, message) // 玄机秘境未开启（mall.go）
 	case clientCustomSetPKMode:
 		// msg291 切攻击模式 [291, 1 和平|2 江湖]：落档 + 本人 0x10 + 旁观者 0x2D、
 		// 克隆人跟着切（pkmode.go）。

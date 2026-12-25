@@ -14,6 +14,8 @@ package fssoloworld
 import (
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -21,6 +23,8 @@ import (
 	"time"
 
 	"github.com/lizhanyin/9yin-server-go/internal/entergen"
+	"github.com/lizhanyin/9yin-server-go/internal/npcfeed"
+	"github.com/lizhanyin/9yin-server-go/internal/postreward"
 	"github.com/lizhanyin/9yin-server-go/internal/rolestate"
 	"github.com/lizhanyin/9yin-server-go/internal/rule"
 )
@@ -86,6 +90,73 @@ func NewGMLetter(title, content, appendix string) rolestate.Letter {
 	}
 }
 
+// ---- 奖励邮件模板（share/life/postrewardpack.ini；设计：跨服场景本服化设计书 §2.1） ----
+
+var (
+	postRewardMu        sync.Mutex
+	postRewardRootTried string
+	postRewardCatalog   *postreward.Catalog
+)
+
+// postRewardCatalogOf 奖励邮件模板目录（exchangeCatalogOf 同款 root 锚定缓存）：env
+// NINEYIN_POSTREWARD_INI 显式档 > 数据根 share/life/postrewardpack.ini。缺表只剩空目录——按
+// 模板号发的那封信发不出，留痕。
+func (s *Server) postRewardCatalogOf() *postreward.Catalog {
+	postRewardMu.Lock()
+	defer postRewardMu.Unlock()
+	root := npcfeed.ResolveRoot()
+	if root == postRewardRootTried {
+		return postRewardCatalog
+	}
+	postRewardRootTried, postRewardCatalog = root, nil
+	if file := strings.TrimSpace(os.Getenv("NINEYIN_POSTREWARD_INI")); file != "" {
+		if catalog, err := postreward.Load(filepath.Clean(file)); err == nil {
+			postRewardCatalog = catalog
+		} else {
+			s.trace("post reward: 奖励邮件表 %s 读不到: %v", file, err)
+		}
+	} else if root != "" {
+		postRewardCatalog = postreward.LoadRoot(root)
+		if postRewardCatalog.Missing {
+			s.trace("post reward: 奖励邮件表缺席（%s），按模板号发不了信", postreward.FilePath())
+		}
+	}
+	if postRewardCatalog == nil {
+		postRewardCatalog = postreward.LoadRoot("")
+	}
+	return postRewardCatalog
+}
+
+// resetPostRewardCatalog 清模板目录缓存（测试缝；换数据根后强制重装载）。
+func resetPostRewardCatalog() {
+	postRewardMu.Lock()
+	postRewardRootTried, postRewardCatalog = "", nil
+	postRewardMu.Unlock()
+}
+
+// postReward 按模板号发系统信（官服新号记录6 §4.3 那两封：类型 101、标题与正文是文案键、
+// 一封信一件附件）。模板里有几件包发几封信。返回这几封是不是都寄到了——模板不在表里、邮箱放不下
+// 都算没寄到，一封都不发（调用方据此别把奖标成已发）。
+// shortcut: 只发给在线的人——龙门客栈星数奖、战场结算发信时人都在场；要发给已下线的人再接 dispatchOfflineMail。
+func (s *Server) postReward(pl *Player, id int32, what string) bool {
+	entry, ok := s.postRewardCatalogOf().Lookup(id)
+	if !ok {
+		s.trace("post reward: %s 模板 %d 不在表里，没发 client=%d", what, id, pl.Conn1)
+		return false
+	}
+	if room := mailBoxCap - len(pl.roleState.Letters); room < len(entry.Pack) {
+		s.trace("post reward: %s 模板 %d 要寄 %d 封，邮箱只剩 %d 位，没发 client=%d", what, id, len(entry.Pack), room, pl.Conn1)
+		return false
+	}
+	for _, pack := range entry.Pack {
+		if err := s.deliverLetterOnline(pl, NewGMLetter(entry.Title, entry.Content, entergen.AppendixXML(pack.Item, int(pack.Count)))); err != nil {
+			s.trace("post reward: %s 模板 %d 投递失败 client=%d: %v", what, id, pl.Conn1, err)
+			return false
+		}
+	}
+	return true
+}
+
 // pushLetterRows 整表重放（登录 ClientReady 尾/切图重入簇/GM 直推后）。
 // 空表零帧。返回下发帧数。
 func (s *Server) pushLetterRows(pl *Player) int {
@@ -104,7 +175,8 @@ func (s *Server) pushLetterRows(pl *Player) int {
 	return len(frames)
 }
 
-// deliverLetterOnline 在线投递：入档 + 单行 0x11 直推 + 存档（邮箱满拒）。
+// deliverLetterOnline 在线投递：入档 + 单行 0x11 直推 + 新信提示 m1 [1,'11413']（官服
+// 新号记录6 §4.3 的收尾；行本身官服是空行 + 逐格，这里是整行）+ 存档（邮箱满拒）。
 func (s *Server) deliverLetterOnline(pl *Player, letter rolestate.Letter) error {
 	if len(pl.roleState.Letters) >= mailBoxCap {
 		return fmt.Errorf("mailbox full (%d)", mailBoxCap)
@@ -116,6 +188,7 @@ func (s *Server) deliverLetterOnline(pl *Player, letter rolestate.Letter) error 
 		s.trace("letter row frame failed client=%d: %v", pl.Conn1, err)
 	} else {
 		s.sendToClient(pl, frame)
+		s.teamTip(pl, 1, "11413")
 	}
 	s.sendRoleSave(pl)
 	return nil
@@ -305,6 +378,9 @@ func (s *Server) grantBagItem(pl *Player, configID string, amount, viewID int) (
 // 有而物品目录缺的列——60501 族 ItemType/EquipType）。满页 errBagPageFull。
 // 服饰卡牌道具入包时跟着把它的头发图纸发进背包（cardhair.go），图纸行帧接在返回的帧后面。
 func (s *Server) grantBagItemTraits(pl *Player, configID string, amount, viewID int, traits rolestate.ItemTraits, fill func(*rolestate.BagItem)) (rolestate.BagItem, [][]byte, error) {
+	if s.itemPointType(configID) > 0 { // 点数类物品进保管箱，不占背包（itempoint.go）；返回的行是空的
+		return rolestate.BagItem{}, s.itemPointFrames(pl, configID, amount), nil
+	}
 	slot := pl.roleState.FreeBagSlot(viewID)
 	if slot == 0 {
 		return rolestate.BagItem{}, nil, errBagPageFull

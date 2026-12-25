@@ -429,6 +429,10 @@ func (e *EchoConsole) gmCommand(nc net.Conn, fields []string) {
 		// gm clone <enter|leave|destroy|info|list> …：副本实例生命周期
 		//（clonescene.go）。
 		s.gmCloneCommand(nc, pl, who, fields)
+	case "chahill":
+		// gm chahill <who> <模式 0|1|2> [层]：不等客户端的选层界面，直接进龙门客栈
+		//（虚无之境，chahillrecord.go）。
+		s.gmChahillCommand(nc, pl, who, fields)
 	case "guide":
 		// gm guide <who> <start|skip>：不等客户端黑幕窗，直接走初出茅庐 /
 		// 再战江湖（guide.go）。

@@ -268,7 +268,8 @@ func (s *Server) cloneLeaveOnDisconnect(pl *Player) {
 // 生效前的旧档 / 手改档）或遁入永夜的战场（掉线时那一趟的状态已摘，flee.go）→
 // 原地改写成出生点（场景 / 资源 / 落位），留痕。不是这两种＝不动。返回是否改写。
 func (s *Server) cloneLoginGuard(state *rolestate.RoleState, clientID uint32) bool {
-	if !s.cloneCatalog().IsCloneScene(state.Scene) && !strings.EqualFold(state.Resource, fleeSceneResource) {
+	if !s.cloneCatalog().IsCloneScene(state.Scene) && !strings.EqualFold(state.Resource, fleeSceneResource) &&
+		!strings.EqualFold(state.Resource, chahillSceneResource) { // 龙门客栈的虚无之境同理（chahill.go）
 		return false
 	}
 	opts := rolestate.BirthSceneOptions()

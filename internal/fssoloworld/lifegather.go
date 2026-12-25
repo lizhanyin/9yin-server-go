@@ -471,12 +471,17 @@ func (s *Server) lifeGainExp(pl *Player, jobIdx int, npcType int32) {
 	}
 }
 
-// grantGatherItem 采集物入包（11710 获得[道具]×N；放不下回 8909 背包已满）。
+// grantGatherItem 采集物入包（11710 获得[道具]×N；放不下回 8909 背包已满）。矿石 / 草药是点数类
+// 物品，进保管箱不占背包（itempoint.go）——那条路不走 sink，11710 在这里补。
 func (s *Server) grantGatherItem(pl *Player, configID string, amount int) {
-	if !s.grantItemUnits(pl, configID, amount, "life gather", func(item rolestate.BagItem, id string) {
+	granted := s.grantItemUnits(pl, configID, amount, "life gather", func(item rolestate.BagItem, id string) {
 		s.pushBagRow(pl, item, id)
 		s.lifeTipPair(pl, jobTipItemGain, id, int64(item.Amount))
-	}) {
+	})
+	if granted && s.itemPointType(configID) > 0 {
+		s.lifeTipPair(pl, jobTipItemGain, configID, int64(amount))
+	}
+	if !granted {
 		s.sendLootBagFull(pl)
 	}
 }

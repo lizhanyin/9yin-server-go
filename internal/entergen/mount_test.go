@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"unicode/utf16"
 
 	"github.com/lizhanyin/9yin-server-go/internal/clientdata"
 	"github.com/lizhanyin/9yin-server-go/internal/rolestate"
@@ -12,12 +13,12 @@ import (
 
 // TestMountPlanShape 钉死挂载计划（golden 0x14 帧提取＋后补的 ActiveQGSkillRec /
 // NewRideRec / blend_collect_suit / 战绩两表 / job_rec / SecondWearWuJiRec /
-// TaskTimeLimitRec）：56 项、4 全局 + 52 玩家域、顺序首尾锚、全部记录名在当前
-// 方言表可解析。clone_rec_save 不挂载（官服进本全量记录不含 147，只在存档点推行
-// ——暮色抓包 §五）。
+// TaskTimeLimitRec / ActivityCompliteRec / ItemPointRec / sanmeng_exchange_rec / 龙门客栈六表）：
+// 65 项、4 全局 + 61 玩家域、顺序首尾锚、全部记录名在当前方言表可解析。clone_rec_save
+// 不挂载（官服进本全量记录不含 147，只在存档点推行——暮色抓包 §五）。
 func TestMountPlanShape(t *testing.T) {
-	if len(MountPlan) != 56 {
-		t.Fatalf("挂载计划 56 项（golden 48 ＋ ActiveQGSkillRec ＋ NewRideRec ＋ blend_collect_suit ＋ 战绩 148/149 ＋ job_rec ＋ SecondWearWuJiRec ＋ TaskTimeLimitRec），得 %d", len(MountPlan))
+	if len(MountPlan) != 65 {
+		t.Fatalf("挂载计划 65 项（golden 48 ＋ ActiveQGSkillRec ＋ NewRideRec ＋ blend_collect_suit ＋ 战绩 148/149 ＋ job_rec ＋ SecondWearWuJiRec ＋ TaskTimeLimitRec ＋ ActivityCompliteRec ＋ ItemPointRec ＋ sanmeng_exchange_rec ＋ 龙门客栈六表），得 %d", len(MountPlan))
 	}
 	global, player := 0, 0
 	for _, spec := range MountPlan {
@@ -31,8 +32,8 @@ func TestMountPlanShape(t *testing.T) {
 		}
 		clientdata.MustRecordIndexByName(spec.Name) // 缺名 panic
 	}
-	if global != 4 || player != 52 {
-		t.Fatalf("sub 分布 4 全局 + 52 玩家，得 %d/%d", global, player)
+	if global != 4 || player != 61 {
+		t.Fatalf("sub 分布 4 全局 + 61 玩家，得 %d/%d", global, player)
 	}
 	anchors := []struct {
 		idx  int
@@ -46,8 +47,12 @@ func TestMountPlanShape(t *testing.T) {
 		{36, "binglu_rank_rec"}, {37, "blend_collect_suit"},
 		{49, "OffLineJob_Log"}, {51, "clone_challenge_success_rec"}, {52, "clone_success_level_rec"}, {53, "job_rec"},
 		{54, "SecondWearWuJiRec"},
-		// 任务时限表按尾项追加（官服登录样本里没有在做限时任务的号，位置无据）。
-		{55, "TaskTimeLimitRec"},
+		// 任务时限表 / 活动完成次数表按尾项追加（官服登录样本里在前者的号没有在做限时任务，
+		// 后者官服在 Task_Completed 之前推、与 golden 的次序对不上，位置无据）。
+		{55, "TaskTimeLimitRec"}, {56, "ActivityCompliteRec"},
+		// 保管箱、三盟兑换记录与龙门客栈六表按尾项追加（官服新号登录样本里没有它们的位）。
+		{57, "ItemPointRec"}, {58, "sanmeng_exchange_rec"}, {59, "ChaHillHistoryRec"}, {60, "ChaHillHistory1Rec"}, {61, "ChaHillHistory2Rec"},
+		{62, "ChaHillStarPrizeRec"}, {63, "ChaHillStarPrize1Rec"}, {64, "ChaHillStarPrize2Rec"},
 	}
 	for _, a := range anchors {
 		if MountPlan[a.idx].Name != a.name {
@@ -141,6 +146,140 @@ func TestMountTaskTimeLimitRows(t *testing.T) {
 	}
 	if fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Fatalf("时限表重放 =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+// TestMountActivityCompliteRows 活动完成次数表的登录重放（挂载计划尾项 ActivityCompliteRec）：
+// 存档里每项一行 [活动号, 次数]，行号＝首次完成的先后（运行期逐格写的就是这个行号）；
+// 没完成过活动不出行。
+func TestMountActivityCompliteRows(t *testing.T) {
+	ctx := testContext(t)
+	frames, err := MountSequenceFrames(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	record := clientdata.MustRecordIndexByName("ActivityCompliteRec")
+	count := func(frames [][]byte) (rows []string) {
+		for _, f := range frames {
+			if f[0] == 0x11 && f[1] == 0 && binary.LittleEndian.Uint16(f[10:]) == record {
+				rows = append(rows, fmt.Sprintf("row=%d [%d %d]", binary.LittleEndian.Uint16(f[12:]),
+					int32(binary.LittleEndian.Uint32(f[16:])), int32(binary.LittleEndian.Uint32(f[20:]))))
+			}
+		}
+		return rows
+	}
+	if rows := count(frames); len(rows) != 0 {
+		t.Fatalf("没完成过活动不该出行：%v", rows)
+	}
+	ctx.State.ActivityDone = []rolestate.ActivityCount{{ID: 3, Count: 1}, {ID: 6, Count: 5}, {ID: 5, Count: 2}}
+	frames, err = MountSequenceFrames(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := fmt.Sprint(count(frames)), "[row=0 [3 1] row=1 [6 5] row=2 [5 2]]"; got != want {
+		t.Fatalf("活动完成次数重放 = %s，应 %s", got, want)
+	}
+}
+
+// TestMountInteractTraceRows 「江湖助力」追踪表（InteractTraceRec）的整表重放：只重放 world 传进来的
+// 在途行（ctx.InteractTrace），按行号整行加；没有在途的追踪不出帧。
+func TestMountInteractTraceRows(t *testing.T) {
+	ctx := testContext(t)
+	count := func(frames [][]byte) (rows []string) {
+		record := clientdata.MustRecordIndexByName("InteractTraceRec")
+		for _, f := range frames {
+			if f[0] != 0x11 || f[1] != 0 || binary.LittleEndian.Uint16(f[10:]) != record {
+				continue
+			}
+			n := int(binary.LittleEndian.Uint32(f[24:])) // c2 宽串：u32 线长含结尾 NUL
+			units := make([]uint16, 0, n/2)
+			for i := 28; i+1 < 28+n; i += 2 {
+				units = append(units, binary.LittleEndian.Uint16(f[i:i+2]))
+			}
+			rows = append(rows, fmt.Sprintf("row=%d [%d %d %q %d]", binary.LittleEndian.Uint16(f[12:]),
+				int32(binary.LittleEndian.Uint32(f[16:])), int32(binary.LittleEndian.Uint32(f[20:])),
+				strings.TrimRight(string(utf16.Decode(units)), "\x00"), int32(binary.LittleEndian.Uint32(f[28+n:]))))
+		}
+		return rows
+	}
+	frames, err := MountSequenceFrames(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rows := count(frames); len(rows) != 0 {
+		t.Fatalf("没有在途的追踪不该出行：%v", rows)
+	}
+	ctx.InteractTrace = []InteractTraceRow{{Row: 1, Text: "6,81022;6,school_jinyiwei;6,3/10;"}}
+	frames, err = MountSequenceFrames(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := fmt.Sprint(count(frames)), `[row=1 [0 0 "6,81022;6,school_jinyiwei;6,3/10;" 0]]`; got != want {
+		t.Fatalf("追踪表重放 = %s，应 %s", got, want)
+	}
+}
+
+// TestMountChaHillAndItemPointRows 保管箱（ItemPointRec [物品号, 数量]）、三盟兑换记录
+// （sanmeng_exchange_rec [序号, 已换次数, 类型]）与龙门客栈六表（成绩
+// [层, 星, 用时秒]、星数奖 [门槛, 已发]）的登录重放：按模式下标落表、行号＝下标；表空不出帧。
+// 格值按官方表列型解（u16 / u8 / i32 / 串）。
+func TestMountChaHillAndItemPointRows(t *testing.T) {
+	ctx := testContext(t)
+	rowsOf := func(frames [][]byte, record uint16) (rows []string) {
+		schema, _ := clientdata.RecordSchemaByIndex(int(record))
+		for _, f := range frames {
+			if f[0] != 0x11 || f[1] != 0 || binary.LittleEndian.Uint16(f[10:]) != record {
+				continue
+			}
+			cells, b := []string{}, f[16:]
+			for _, col := range schema.ColumnTypes {
+				switch clientdata.WireType(col) {
+				case clientdata.WireByte:
+					cells, b = append(cells, fmt.Sprint(b[0])), b[1:]
+				case clientdata.WireWord:
+					cells, b = append(cells, fmt.Sprint(binary.LittleEndian.Uint16(b))), b[2:]
+				case clientdata.WireInt32:
+					cells, b = append(cells, fmt.Sprint(int32(binary.LittleEndian.Uint32(b)))), b[4:]
+				case clientdata.WireString:
+					n := int(binary.LittleEndian.Uint32(b))
+					cells, b = append(cells, strings.TrimRight(string(b[4:4+n]), "\x00")), b[4+n:]
+				default:
+					t.Fatalf("列型 %d 没接", col)
+				}
+			}
+			rows = append(rows, fmt.Sprintf("row=%d %v", binary.LittleEndian.Uint16(f[12:]), cells))
+		}
+		return rows
+	}
+	frames, err := MountSequenceFrames(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, record := range []uint16{RecordItemPoint, RecordSanmengExchange, ChaHillHistoryRecord(0), ChaHillHistoryRecord(1), ChaHillStarPrizeRecord(0), ChaHillStarPrizeRecord(1), ChaHillStarPrizeRecord(2)} {
+		if rows := rowsOf(frames, record); len(rows) != 0 {
+			t.Fatalf("记录 %d 空表不该出行：%v", record, rows)
+		}
+	}
+	ctx.State.ItemPoints = []rolestate.ItemPoint{{ID: "equip_duihuan_002", Count: 72}, {ID: "item_lzy_smzb_dh001", Count: 39}}
+	ctx.State.Sanmeng = []rolestate.SanmengExchange{{No: 319, Count: 1, Type: 2, Period: 2241}, {No: 2, Count: 3, Type: 2, Period: 2241}}
+	ctx.State.ChaHillHistory = [][]rolestate.ChaHillFloor{{{Level: 1, Stars: 3, Seconds: 55}, {Level: 2, Stars: 2, Seconds: 200}}, nil, {{Level: 1, Stars: 1, Seconds: 500}}}
+	ctx.State.ChaHillStars = [][]rolestate.ChaHillStar{{{Stars: 5, Claimed: true}, {Stars: 10}}, nil, {{Stars: 432}}}
+	frames, err = MountSequenceFrames(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for record, want := range map[uint16]string{
+		RecordItemPoint:           `[row=0 [equip_duihuan_002 72] row=1 [item_lzy_smzb_dh001 39]]`,
+		RecordSanmengExchange:     `[row=0 [319 1 2] row=1 [2 3 2]]`,
+		ChaHillHistoryRecord(0):   `[row=0 [1 3 55] row=1 [2 2 200]]`,
+		ChaHillHistoryRecord(1):   `[]`,
+		ChaHillHistoryRecord(2):   `[row=0 [1 1 500]]`,
+		ChaHillStarPrizeRecord(0): `[row=0 [5 1] row=1 [10 0]]`,
+		ChaHillStarPrizeRecord(2): `[row=0 [432 0]]`,
+	} {
+		if got := fmt.Sprint(rowsOf(frames, record)); got != want {
+			t.Fatalf("记录 %d 重放 = %s，应 %s", record, got, want)
+		}
 	}
 }
 

@@ -23,6 +23,7 @@ const (
 	offlinePrizeJobMoney = 1
 	offlinePrizeLive     = 2
 	offlinePrizeSuiYin   = 5
+	offlinePrizeSit      = 9
 	offlinePrizeFaculty  = 10
 	offlinePrizeHold     = 11
 )
@@ -315,6 +316,14 @@ func (s *Server) handleOfflinePrize(pl *Player, message entergen.CustomInbound) 
 	}
 	delete(off.Prizes, prizeID)
 	s.sendFacultyState(pl)
+	// 官服领取应答的文案（新号记录6 §5.1）：[9] 打坐调息不入账、只回 40069；[10] 修为在
+	// 资源批之后补 m1 [1,'1012',N]「获得修为 N 点」。
+	switch prizeID {
+	case offlinePrizeSit:
+		s.teamTip(pl, 1, "40069")
+	case offlinePrizeFaculty:
+		s.teamTip(pl, 1, "1012", entergen.CustomInt(int32(amount)))
+	}
 	s.sendRoleSave(pl)
 	s.trace("offline: %s 领离线奖励 %d ×%d", pl.Name, prizeID, amount)
 }

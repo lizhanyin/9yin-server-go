@@ -4,7 +4,7 @@
      缺包兜底阶梯。键小写；
      箱条目数量照录源表（含 >999 的大额条目），放不放得下由使用链整单容量预检判；
      箱子互含成环的条目剔除 8 条（源表重建缺陷，开了会无限刷）。 -->
-<ItemBoxes boxes="8794" entries="31460" packages="40" packEntries="330" source="box_contents.xml md5=451c82081cba354b463aa11d2c44c813; drops_mvp.json md5=0d55ea8b6ea23822519edf081b17a7cb; ItemBox.xml md5=adf65b59a1114acf6758c0e1f74b2f63">
+<ItemBoxes boxes="8938" entries="31794" packages="40" packEntries="330" source="box_contents.xml md5=c111cafe3944ad83c7540c5ba7fe6f04; drops_mvp.json md5=0d55ea8b6ea23822519edf081b17a7cb; ItemBox.xml md5=820e309469bec33ac13fd7276d54c43a">
   <Box id="12ynewbox_djxx_01">
     <Item id="12ynewbox_djxx_02" amount="1"/>
     <Item id="relive_clone_001" amount="2"/>
@@ -125,6 +125,7 @@
   </Box>
   <Box id="1588_17173new_03">
     <Item id="Game_growitem_5" amount="2"/>
+    <Item id="growitem_1" amount="5"/>
     <Item id="yaopin90029" amount="20"/>
     <Item id="item_clone_damageact2" amount="3"/>
     <Item id="1588_17173new_04" amount="1"/>
@@ -165,6 +166,7 @@
   </Box>
   <Box id="1588_duowannew_03">
     <Item id="Game_growitem_5" amount="2"/>
+    <Item id="growitem_1" amount="5"/>
     <Item id="yaopin90029" amount="20"/>
     <Item id="item_clone_damageact2" amount="3"/>
     <Item id="1588_duowannew_04" amount="1"/>
@@ -214,6 +216,7 @@
   </Box>
   <Box id="1588_guildnew_03">
     <Item id="Game_growitem_5" amount="2"/>
+    <Item id="growitem_1" amount="5"/>
     <Item id="yaopin90029" amount="20"/>
     <Item id="item_clone_damageact2" amount="3"/>
     <Item id="1588_normalnew_04" amount="1"/>
@@ -254,6 +257,7 @@
   </Box>
   <Box id="1588_normalnew_03">
     <Item id="Game_growitem_5" amount="2"/>
+    <Item id="growitem_1" amount="5"/>
     <Item id="yaopin90029" amount="20"/>
     <Item id="item_clone_damageact2" amount="3"/>
     <Item id="1588_normalnew_04" amount="1"/>
@@ -299,11 +303,9 @@
     <Item id="item_kaiguan_duihuan_001" amount="2"/>
   </Box>
   <Box id="201904_syjqjl_001_3nei">
-    <Item id="item_kaiguan_duihuan_002" amount="2"/>
     <Item id="equip_newshop_601" amount="1"/>
   </Box>
   <Box id="201904_syjqjl_001_4nei">
-    <Item id="item_kaiguan_duihuan_003" amount="2"/>
     <Item id="equip_newshop_601" amount="1"/>
   </Box>
   <Box id="201904_syjqjl_001_5nei">
@@ -315,7 +317,6 @@
     <Item id="item_dingzw_smsp_001" amount="2"/>
   </Box>
   <Box id="202004_syjqjl_002">
-    <Item id="item_kaiguan_duihuan_002" amount="2"/>
     <Item id="equip_newshop_601" amount="1"/>
   </Box>
   <Box id="202004_syjqjl_003">
@@ -2056,6 +2057,7 @@
   </Box>
   <Box id="box_20170327_wdwz_fc_003">
     <Item id="Game_growitem_5" amount="2"/>
+    <Item id="growitem_1" amount="2"/>
     <Item id="yaopin90029" amount="20"/>
     <Item id="item_clone_damageact2" amount="3"/>
     <Item id="box_20170327_wdwz_fc_004" amount="1"/>
@@ -2082,6 +2084,7 @@
   </Box>
   <Box id="box_20170328_dwzs_fc_003">
     <Item id="Game_growitem_5" amount="2"/>
+    <Item id="growitem_1" amount="2"/>
     <Item id="yaopin90029" amount="20"/>
     <Item id="item_clone_damageact2" amount="3"/>
     <Item id="box_20170328_dwzs_fc_004" amount="1"/>
@@ -2106,6 +2109,7 @@
   </Box>
   <Box id="box_20170329_djxs_fc_003">
     <Item id="Game_growitem_5" amount="2"/>
+    <Item id="growitem_1" amount="2"/>
     <Item id="yaopin90029" amount="20"/>
     <Item id="item_clone_damageact2" amount="3"/>
     <Item id="box_20170329_djxs_fc_004" amount="1"/>
@@ -2165,6 +2169,7 @@
   </Box>
   <Box id="box_20170402_xskxl_fc_003">
     <Item id="Game_growitem_5" amount="2"/>
+    <Item id="growitem_1" amount="2"/>
     <Item id="yaopin90029" amount="20"/>
     <Item id="item_clone_damageact2" amount="3"/>
     <Item id="box_20170402_xskxl_fc_004" amount="1"/>
@@ -2782,12 +2787,10 @@
     <Item id="box_hd_zdld" amount="2"/>
   </Box>
   <Box id="box_20171010_ryfyb_guj_002">
-    <Item id="item_lzy_cbt_yddy001" amount="2"/>
-    <Item id="box_hd_shcx_04_fc" amount="1"/>
+    <Item id="itm_neixiu_07" amount="2"/>
   </Box>
   <Box id="box_20171010_ryfyb_guj_003">
-    <Item id="zhenqi_match_002" amount="2"/>
-    <Item id="tab_card_001" amount="1"/>
+    <Item id="zhenqi_match_002_1d" amount="2"/>
   </Box>
   <Box id="box_20171012xytszzlb_fc_001">
     <Item id="yp_donghai_02" amount="290"/>
@@ -2796,11 +2799,14 @@
     <Item id="may_lifeitem_3" amount="34"/>
     <Item id="binglu113" amount="110"/>
   </Box>
+  <Box id="box_20171030_drjjb">
+    <Item id="box_hd_wyhd_01" amount="1"/>
+  </Box>
   <Box id="box_20171105xyqsl_jl_002">
     <Item id="faculty_tianti_02" amount="210"/>
   </Box>
   <Box id="box_20171109hy_guj_001">
-    <Item id="faculty_event_cj_02_jhwxjx" amount="3"/>
+    <Item id="faculty_event_fc_02_c" amount="3"/>
   </Box>
   <Box id="box_20171114_gelh_fc_001">
     <Item id="additem_0011" amount="1"/>
@@ -5389,7 +5395,6 @@
   <Box id="box_20200901_smsj_fc_001">
     <Item id="item_20200901_qxl_fc_001" amount="1"/>
     <Item id="item_20200901sxjd_fc_001" amount="1"/>
-    <Item id="item_20200901bjtl_fc_001" amount="1"/>
     <Item id="item_20200901qmfj_fc_001" amount="1"/>
   </Box>
   <Box id="box_202009qdhd_dr001">
@@ -5679,7 +5684,7 @@
     <Item id="home_20_new_02" amount="1"/>
   </Box>
   <Box id="box_20210111tggj_fc_001">
-    <Item id="add_prop_item00012" amount="1"/>
+    <Item id="item_jh_20201013_gongji_tuangou" amount="1"/>
   </Box>
   <Box id="box_20210119_jianglibao_001">
     <Item id="item_dayactivityvalue50_fc" amount="1"/>
@@ -7288,9 +7293,8 @@
     <Item id="item_wgm_fanshenwan" amount="10"/>
     <Item id="item_wgm_huxindan" amount="10"/>
     <Item id="relive_clone_001" amount="10"/>
-    <Item id="home_expand_01" amount="12"/>
     <Item id="newtreasure_grave" amount="50"/>
-    <Item id="item_dwtdh_axy_fc" amount="50"/>
+    <Item id="additem_0011" amount="2"/>
     <Item id="box_20230905_txlh_fc_001" amount="1"/>
     <Item id="qizhen_duihuanquan" amount="20"/>
     <Item id="item_20230905_jrhglp_fc_001" amount="1"/>
@@ -8112,6 +8116,7 @@
   </Box>
   <Box id="box_20250324_tqzl_fc_001">
     <Item id="additem_0011" amount="5"/>
+    <Item id="growitem_1" amount="10"/>
     <Item id="item_wgm_fanshenwan" amount="10"/>
     <Item id="item_wgm_huxindan" amount="10"/>
     <Item id="box_20230905_txlh_fc_001" amount="1"/>
@@ -8188,7 +8193,7 @@
     <Item id="cosh_fb_kq002" amount="550"/>
     <Item id="box_20220705_fc_clb_001" amount="2"/>
     <Item id="item_exchange_xm_mark" amount="300"/>
-    <Item id="box_card_461" amount="2"/>
+    <Item id="box_lzy_20260805hd_2zzfwzpz" amount="2"/>
     <Item id="newtreasure_grave" amount="300"/>
     <Item id="qizhen_duihuanquan" amount="300"/>
   </Box>
@@ -8500,6 +8505,7 @@
   </Box>
   <Box id="box_20260312_tqzl_fc_001">
     <Item id="additem_0011" amount="10"/>
+    <Item id="growitem_1" amount="10"/>
     <Item id="item_wgm_fanshenwan" amount="10"/>
     <Item id="item_wgm_huxindan" amount="10"/>
     <Item id="box_20230905_txlh_fc_001" amount="1"/>
@@ -8509,6 +8515,7 @@
     <Item id="item_wgm_fanshenwan" amount="10"/>
     <Item id="item_wgm_huxindan" amount="10"/>
     <Item id="Game_item_mt_001" amount="500"/>
+    <Item id="box_hwcymrhd_fc_001" amount="1"/>
     <Item id="additem_0010" amount="1"/>
   </Box>
   <Box id="box_20260416_17173_week_001">
@@ -8626,8 +8633,36 @@
     <Item id="may_lifeitem_3" amount="2"/>
     <Item id="zhenqi_match_002" amount="10"/>
   </Box>
+  <Box id="box_20261008_17173_week_001">
+    <Item id="item_exchange_xm_mark" amount="10"/>
+    <Item id="item_wgm_huxindan" amount="20"/>
+    <Item id="item_wgm_fanshenwan" amount="20"/>
+    <Item id="Game_growitem_5" amount="10"/>
+    <Item id="item_lzy_cbt_yddy001" amount="10"/>
+    <Item id="fixitem_002" amount="500"/>
+    <Item id="MOUNT_6_009_hd" amount="1"/>
+    <Item id="may_lifeitem_3" amount="2"/>
+  </Box>
+  <Box id="box_20261008_putong_001">
+    <Item id="Game_item_mt_001" amount="20"/>
+    <Item id="item_exchange_xm_mark" amount="10"/>
+    <Item id="item_wgm_fanshenwan" amount="3"/>
+    <Item id="item_Labour_Day" amount="5"/>
+  </Box>
+  <Box id="box_20261008_zhenxi_001">
+    <Item id="item_Labour_Day" amount="10"/>
+    <Item id="item_exchange_xm_mark" amount="15"/>
+    <Item id="Game_growitem_5" amount="2"/>
+    <Item id="box_card_310" amount="1"/>
+  </Box>
   <Box id="box_20261010_jctqlb_fc_001">
     <Item id="may_lifeitem_3" amount="2"/>
+  </Box>
+  <Box id="box_20261102_qrhl_fc_001">
+    <Item id="Game_item_mt_001" amount="100"/>
+    <Item id="additem_0010" amount="5"/>
+    <Item id="item_wgm_fanshenwan" amount="20"/>
+    <Item id="item_wgm_huxindan" amount="20"/>
   </Box>
   <Box id="box_2026new_01">
     <Item id="caiyao10197" amount="10"/>
@@ -9781,6 +9816,7 @@
     <Item id="box_bpqj_tyswlb_fc_001" amount="1"/>
     <Item id="item_lzy_cbt_yddy001" amount="5"/>
     <Item id="item_Labour_Day" amount="30"/>
+    <Item id="growitem_1" amount="20"/>
     <Item id="treasure_skill_reset" amount="20"/>
   </Box>
   <Box id="box_bpqj_tyswlb_fc_001">
@@ -9852,6 +9888,14 @@
   </Box>
   <Box id="box_buliao_1008">
     <Item id="buliao_1008" amount="1"/>
+  </Box>
+  <Box id="box_busy_tvt_citan">
+    <Item id="growitem_1" amount="2"/>
+    <Item id="faculty_yanwu_jhdw06" amount="2"/>
+  </Box>
+  <Box id="box_busy_tvt_xunluo">
+    <Item id="growitem_1" amount="1"/>
+    <Item id="faculty_yanwu_jhdw06" amount="1"/>
   </Box>
   <Box id="box_bwxzlh_fc_001">
     <Item id="newworld_yueli_003" amount="5"/>
@@ -10451,8 +10495,53 @@
     <Item id="backtown_tool" amount="3"/>
     <Item id="zhenqi_match_002" amount="10"/>
   </Box>
+  <Box id="box_card_1144">
+    <Item id="box_card_1130" amount="1"/>
+  </Box>
+  <Box id="box_card_1145">
+    <Item id="card_item_11749" amount="1"/>
+  </Box>
+  <Box id="box_card_1146">
+    <Item id="card_item_11749" amount="1"/>
+  </Box>
+  <Box id="box_card_1147">
+    <Item id="card_item_11512" amount="1"/>
+  </Box>
+  <Box id="box_card_1148">
+    <Item id="card_item_11512" amount="1"/>
+  </Box>
+  <Box id="box_card_1149">
+    <Item id="card_item_11751" amount="1"/>
+  </Box>
   <Box id="box_card_115">
     <Item id="card_item_10290" amount="1"/>
+  </Box>
+  <Box id="box_card_1150">
+    <Item id="card_item_11751" amount="1"/>
+  </Box>
+  <Box id="box_card_1151">
+    <Item id="card_item_11750" amount="1"/>
+  </Box>
+  <Box id="box_card_1152">
+    <Item id="card_item_11750" amount="1"/>
+  </Box>
+  <Box id="box_card_1153">
+    <Item id="card_item_11734" amount="1"/>
+  </Box>
+  <Box id="box_card_1154">
+    <Item id="card_item_11734" amount="1"/>
+  </Box>
+  <Box id="box_card_1155">
+    <Item id="card_item_11697" amount="1"/>
+  </Box>
+  <Box id="box_card_1156">
+    <Item id="card_item_11697" amount="1"/>
+  </Box>
+  <Box id="box_card_1157">
+    <Item id="card_item_11510" amount="1"/>
+  </Box>
+  <Box id="box_card_1158">
+    <Item id="card_item_11510" amount="1"/>
   </Box>
   <Box id="box_card_116">
     <Item id="card_item_10291" amount="1"/>
@@ -18710,7 +18799,7 @@
     <Item id="caiyao10088" amount="5"/>
   </Box>
   <Box id="box_dsdh_dazaotai004">
-    <Item id="backtown_tool" amount="3"/>
+    <Item id="tableitem_CF_02_LY" amount="1"/>
   </Box>
   <Box id="box_dsdh_dazaotai005">
     <Item id="yaopin90028" amount="2"/>
@@ -21198,6 +21287,9 @@
   <Box id="box_ghkh_ghjj_001">
     <Item id="box_2017_gpjxb_002" amount="1"/>
   </Box>
+  <Box id="box_gift_jh_skill_huodong">
+    <Item id="Faculty_item_001_fc" amount="1"/>
+  </Box>
   <Box id="box_gloves_60201">
     <Item id="gloves_60201" amount="1"/>
   </Box>
@@ -22281,6 +22373,25 @@
     <Item id="additem_0011" amount="2"/>
     <Item id="fixitem_002" amount="500"/>
   </Box>
+  <Box id="box_guj_xlxfgpwj_001">
+    <Item id="item_fxd_fc_001" amount="5"/>
+    <Item id="item_curfillvalue_guildagree_003" amount="10"/>
+    <Item id="recast_ticket_001" amount="2"/>
+  </Box>
+  <Box id="box_guj_xlxfjhwj_001">
+    <Item id="item_fxd_fc_001" amount="5"/>
+    <Item id="item_curfillvalue_guildagree_003" amount="10"/>
+    <Item id="recast_ticket_001" amount="2"/>
+  </Box>
+  <Box id="box_guj_xlxfsjph_001">
+    <Item id="mount_hawk_030" amount="1"/>
+  </Box>
+  <Box id="box_guj_xlxfsjph_002">
+    <Item id="mount_hawk_015" amount="1"/>
+  </Box>
+  <Box id="box_guj_xlxfsjph_003">
+    <Item id="mount_hawk_020" amount="1"/>
+  </Box>
   <Box id="box_guj_xnzf001">
     <Item id="box_guj_xnzf002" amount="1"/>
     <Item id="box_guj_xnzf003" amount="1"/>
@@ -23300,30 +23411,28 @@
     <Item id="item_20240611_cz_fc_001" amount="40"/>
   </Box>
   <Box id="box_gumu_dwjl_guj3_001">
-    <Item id="item_20240611_cz_fc_001" amount="40"/>
+    <Item id="additem_0010" amount="1"/>
+    <Item id="box_hg_mmqf" amount="1"/>
   </Box>
   <Box id="box_gumu_dwjl_guj3_002">
-    <Item id="item_20240611_cz_fc_001" amount="40"/>
+    <Item id="additem_0010" amount="1"/>
+    <Item id="box_hg_mmqf" amount="1"/>
   </Box>
   <Box id="box_gumu_dwjl_guj3_003">
-    <Item id="item_wlzfzwl_guj001" amount="5"/>
-    <Item id="item_20240611_cz_fc_001" amount="40"/>
-    <Item id="item_revise_7name" amount="1"/>
+    <Item id="additem_0010" amount="1"/>
+    <Item id="box_hg_mmqf" amount="1"/>
   </Box>
   <Box id="box_gumu_dwjl_guj3_004">
-    <Item id="item_wlzfzwl_guj001" amount="10"/>
-    <Item id="item_ysng_001" amount="10"/>
-    <Item id="item_20240611_cz_fc_001" amount="40"/>
+    <Item id="additem_0010" amount="1"/>
+    <Item id="box_hg_mmqf" amount="1"/>
   </Box>
   <Box id="box_gumu_dwjl_guj3_005">
-    <Item id="item_wlzfzwl_guj001" amount="15"/>
-    <Item id="item_ysng_001" amount="20"/>
-    <Item id="item_20240611_cz_fc_001" amount="40"/>
+    <Item id="additem_0010" amount="1"/>
+    <Item id="box_hg_mmqf" amount="2"/>
   </Box>
   <Box id="box_gumu_dwjl_guj3_006">
-    <Item id="item_wlzfzwl_guj001" amount="30"/>
-    <Item id="item_ysng_001" amount="40"/>
-    <Item id="item_20240611_cz_fc_001" amount="40"/>
+    <Item id="additem_0010" amount="1"/>
+    <Item id="box_hg_mmqf" amount="2"/>
   </Box>
   <Box id="box_gumu_dwjl_guj_001">
     <Item id="item_20240611_cz_fc_001" amount="40"/>
@@ -23371,6 +23480,171 @@
   <Box id="box_gumu_jbjl_fc_006">
     <Item id="additem_0010" amount="1"/>
     <Item id="box_hg_mmqf" amount="1"/>
+  </Box>
+  <Box id="box_gumu_ryxtjl_guj_001">
+    <Item id="item_20240611_cz_fc_001" amount="6"/>
+    <Item id="gumu_special_001" amount="1"/>
+    <Item id="additem_0010" amount="1"/>
+  </Box>
+  <Box id="box_gumu_ryxtjl_guj_002">
+    <Item id="item_20240611_cz_fc_001" amount="6"/>
+    <Item id="gumu_special_002" amount="1"/>
+    <Item id="additem_0010" amount="1"/>
+  </Box>
+  <Box id="box_gumu_ryxtjl_guj_003">
+    <Item id="item_20240611_cz_fc_001" amount="6"/>
+    <Item id="gumu_special_001" amount="1"/>
+    <Item id="additem_0010" amount="1"/>
+  </Box>
+  <Box id="box_gumu_ryxtjl_guj_004">
+    <Item id="item_20240611_cz_fc_001" amount="6"/>
+    <Item id="gumu_special_002" amount="1"/>
+    <Item id="additem_0010" amount="1"/>
+  </Box>
+  <Box id="box_gumu_ryxtjl_guj_005">
+    <Item id="item_20240611_cz_fc_001" amount="8"/>
+    <Item id="gumu_special_001" amount="1"/>
+    <Item id="additem_0010" amount="1"/>
+  </Box>
+  <Box id="box_gumu_ryxtjl_guj_006">
+    <Item id="item_20240611_cz_fc_001" amount="8"/>
+    <Item id="equip_tihuan_601_suipian" amount="5"/>
+    <Item id="additem_0010" amount="1"/>
+  </Box>
+  <Box id="box_gumu_ryxtjl_guj_007">
+    <Item id="item_20240611_cz_fc_001" amount="6"/>
+    <Item id="gumu_special_001" amount="1"/>
+  </Box>
+  <Box id="box_gumu_ryxtjl_guj_008">
+    <Item id="item_20240611_cz_fc_001" amount="6"/>
+    <Item id="gumu_special_002" amount="1"/>
+    <Item id="additem_0010" amount="1"/>
+  </Box>
+  <Box id="box_gumu_ryxtjl_guj_009">
+    <Item id="item_20240611_cz_fc_001" amount="6"/>
+    <Item id="item_wlzfzwl_guj001" amount="5"/>
+    <Item id="item_mind_guanjian_001" amount="5"/>
+  </Box>
+  <Box id="box_gumu_ryxtjl_guj_010">
+    <Item id="item_20240611_cz_fc_001" amount="6"/>
+    <Item id="equip_tihuan_601_suipian" amount="5"/>
+  </Box>
+  <Box id="box_gumu_ryxtjl_guj_011">
+    <Item id="item_20240611_cz_fc_001" amount="8"/>
+    <Item id="box_daily_skill" amount="1"/>
+    <Item id="additem_0010" amount="1"/>
+  </Box>
+  <Box id="box_gumu_ryxtjl_guj_012">
+    <Item id="item_20240611_cz_fc_001" amount="8"/>
+    <Item id="equip_tihuan_601_suipian" amount="5"/>
+    <Item id="item_wlzfzwl_guj001" amount="5"/>
+  </Box>
+  <Box id="box_gumu_ryxtjl_guj_013">
+    <Item id="item_20240611_cz_fc_001" amount="6"/>
+    <Item id="gumu_special_002" amount="1"/>
+  </Box>
+  <Box id="box_gumu_ryxtjl_guj_014">
+    <Item id="item_20240611_cz_fc_001" amount="6"/>
+    <Item id="item_wlzfzwl_guj001" amount="5"/>
+    <Item id="additem_0010" amount="1"/>
+  </Box>
+  <Box id="box_gumu_ryxtjl_guj_015">
+    <Item id="item_20240611_cz_fc_001" amount="6"/>
+    <Item id="item_revise_7name" amount="1"/>
+    <Item id="box_daily_skill" amount="1"/>
+  </Box>
+  <Box id="box_gumu_ryxtjl_guj_016">
+    <Item id="item_20240611_cz_fc_001" amount="6"/>
+    <Item id="item_wlzfzwl_guj001" amount="5"/>
+  </Box>
+  <Box id="box_gumu_ryxtjl_guj_017">
+    <Item id="item_20240611_cz_fc_001" amount="8"/>
+    <Item id="box_daily_skill" amount="1"/>
+    <Item id="additem_0010" amount="1"/>
+  </Box>
+  <Box id="box_gumu_ryxtjl_guj_018">
+    <Item id="item_20240611_cz_fc_001" amount="8"/>
+    <Item id="equip_tihuan_601_suipian" amount="5"/>
+    <Item id="item_wlzfzwl_guj001" amount="5"/>
+  </Box>
+  <Box id="box_gumu_ryxtjl_guj_019">
+    <Item id="item_20240611_cz_fc_001" amount="6"/>
+    <Item id="box_daily_skill" amount="2"/>
+  </Box>
+  <Box id="box_gumu_ryxtjl_guj_020">
+    <Item id="item_20240611_cz_fc_001" amount="6"/>
+    <Item id="item_wlzfzwl_guj001" amount="5"/>
+    <Item id="additem_0010" amount="2"/>
+  </Box>
+  <Box id="box_gumu_ryxtjl_guj_021">
+    <Item id="item_20240611_cz_fc_001" amount="6"/>
+    <Item id="cjbook_CS_sl_lzs" amount="1"/>
+  </Box>
+  <Box id="box_gumu_ryxtjl_guj_022">
+    <Item id="item_20240611_cz_fc_001" amount="6"/>
+    <Item id="equip_tihuan_601_suipian" amount="5"/>
+    <Item id="item_wlzfzwl_guj001" amount="5"/>
+  </Box>
+  <Box id="box_gumu_ryxtjl_guj_023">
+    <Item id="item_20240611_cz_fc_001" amount="8"/>
+    <Item id="item_wlzfzwl_guj001" amount="5"/>
+    <Item id="newtreasure_grave" amount="30"/>
+  </Box>
+  <Box id="box_gumu_ryxtjl_guj_024">
+    <Item id="item_20240611_cz_fc_001" amount="8"/>
+    <Item id="cjbook_CS_sl_lzs" amount="1"/>
+  </Box>
+  <Box id="box_gumu_ryxtjl_guj_025">
+    <Item id="item_20240611_cz_fc_001" amount="6"/>
+    <Item id="box_daily_skill" amount="2"/>
+  </Box>
+  <Box id="box_gumu_ryxtjl_guj_026">
+    <Item id="item_20240611_cz_fc_001" amount="6"/>
+    <Item id="item_wlzfzwl_guj001" amount="5"/>
+    <Item id="additem_0010" amount="2"/>
+  </Box>
+  <Box id="box_gumu_ryxtjl_guj_027">
+    <Item id="item_20240611_cz_fc_001" amount="6"/>
+    <Item id="cjbook_CS_sl_lzs" amount="1"/>
+  </Box>
+  <Box id="box_gumu_ryxtjl_guj_028">
+    <Item id="item_20240611_cz_fc_001" amount="6"/>
+    <Item id="card_item_11734" amount="1"/>
+  </Box>
+  <Box id="box_gumu_ryxtjl_guj_029">
+    <Item id="item_20240611_cz_fc_001" amount="8"/>
+    <Item id="equip_tihuan_601_suipian" amount="5"/>
+    <Item id="item_wlzfzwl_guj001" amount="5"/>
+  </Box>
+  <Box id="box_gumu_ryxtjl_guj_030">
+    <Item id="item_20240611_cz_fc_001" amount="8"/>
+    <Item id="cjbook_CS_sl_lzs" amount="2"/>
+  </Box>
+  <Box id="box_gumu_ryxtjl_guj_031">
+    <Item id="item_20240611_cz_fc_001" amount="6"/>
+    <Item id="box_daily_skill" amount="3"/>
+  </Box>
+  <Box id="box_gumu_ryxtjl_guj_032">
+    <Item id="item_20240611_cz_fc_001" amount="6"/>
+    <Item id="item_wlzfzwl_guj001" amount="5"/>
+    <Item id="additem_0010" amount="2"/>
+  </Box>
+  <Box id="box_gumu_ryxtjl_guj_033">
+    <Item id="item_20240611_cz_fc_001" amount="6"/>
+    <Item id="equip_tihuan_601_suipian" amount="10"/>
+    <Item id="item_wlzfzwl_guj001" amount="5"/>
+  </Box>
+  <Box id="box_gumu_ryxtjl_guj_034">
+    <Item id="item_20240611_cz_fc_001" amount="6"/>
+    <Item id="card_item_11750" amount="1"/>
+  </Box>
+  <Box id="box_gumu_ryxtjl_guj_035">
+    <Item id="item_20240611_cz_fc_001" amount="8"/>
+    <Item id="cjbook_CS_sl_lzs" amount="2"/>
+  </Box>
+  <Box id="box_gumu_ryxtjl_guj_036">
+    <Item id="item_20240611_cz_fc_001" amount="8"/>
+    <Item id="cjbook_CS_sl_lzs" amount="3"/>
   </Box>
   <Box id="box_gun_60201">
     <Item id="gun_60201" amount="1"/>
@@ -23504,6 +23778,7 @@
     <Item id="additem_0010" amount="1"/>
     <Item id="qizhen_duihuanquan" amount="5"/>
     <Item id="item_gumu_zhouchang_007" amount="2"/>
+    <Item id="growitem_1" amount="2"/>
     <Item id="item_wgm_fanshenwan" amount="2"/>
     <Item id="item_wgm_huxindan" amount="2"/>
     <Item id="item_202512_cll" amount="1"/>
@@ -23648,6 +23923,11 @@
   <Box id="box_hd_xyf_madh">
     <Item id="equip_tihuan_601" amount="10"/>
   </Box>
+  <Box id="box_hd_zdld">
+    <Item id="ydhd_lidan_001" amount="5"/>
+    <Item id="ydhd_lidan_002" amount="5"/>
+    <Item id="ydhd_lidan_003" amount="5"/>
+  </Box>
   <Box id="box_hd_zdsz">
     <Item id="zadan_01" amount="1"/>
   </Box>
@@ -23742,6 +24022,10 @@
   </Box>
   <Box id="box_hgsq_cj_swl_001">
     <Item id="wjcjbook_CS_dgbf_hgsq" amount="1"/>
+  </Box>
+  <Box id="box_hgsq_gp_swl_001">
+    <Item id="book_CS_gb_dgbf06_rm" amount="1"/>
+    <Item id="book_wj_combo_CS_gb_dgbf06_power" amount="1"/>
   </Box>
   <Box id="box_hgym_draw_rank001">
     <Item id="add_prop_item00015" amount="5"/>
@@ -23864,6 +24148,10 @@
     <Item id="box_qgmj_001" amount="1"/>
     <Item id="additem_0011" amount="10"/>
     <Item id="item_lzy_cbt_yddy001" amount="10"/>
+  </Box>
+  <Box id="box_hhzl_swl_001">
+    <Item id="additem_0020" amount="2"/>
+    <Item id="faculty_event_02" amount="2"/>
   </Box>
   <Box id="box_hlyxlb_001">
     <Item id="additem_0011" amount="5"/>
@@ -24327,6 +24615,57 @@
   <Box id="box_huodong_xsyy2">
     <Item id="item_wqlk_01" amount="10"/>
   </Box>
+  <Box id="box_hw_fb_10401ywt">
+    <Item id="hw_fb_10401ywt" amount="100"/>
+  </Box>
+  <Box id="box_hw_fb_10601ywt">
+    <Item id="hw_fb_10601ywt" amount="100"/>
+  </Box>
+  <Box id="box_hw_fb_10801ywt">
+    <Item id="hw_fb_10801ywt" amount="100"/>
+  </Box>
+  <Box id="box_hw_fb_11001ywt">
+    <Item id="hw_fb_11001ywt" amount="100"/>
+  </Box>
+  <Box id="box_hw_fb_20401ywt">
+    <Item id="hw_fb_20401ywt" amount="100"/>
+  </Box>
+  <Box id="box_hw_fb_20501ywt">
+    <Item id="hw_fb_20501ywt" amount="100"/>
+  </Box>
+  <Box id="box_hw_fb_20601ywt">
+    <Item id="hw_fb_20601ywt" amount="100"/>
+  </Box>
+  <Box id="box_hw_fb_20801ywt">
+    <Item id="hw_fb_20801ywt" amount="100"/>
+  </Box>
+  <Box id="box_hw_fb_21001ywt">
+    <Item id="hw_fb_21001ywt" amount="100"/>
+  </Box>
+  <Box id="box_hw_fb_30401ywt">
+    <Item id="hw_fb_30401ywt" amount="100"/>
+  </Box>
+  <Box id="box_hw_fb_30601ywt">
+    <Item id="hw_fb_30601ywt" amount="100"/>
+  </Box>
+  <Box id="box_hw_fb_30801ywt">
+    <Item id="hw_fb_30801ywt" amount="100"/>
+  </Box>
+  <Box id="box_hw_fb_31001ywt">
+    <Item id="hw_fb_31001ywt" amount="100"/>
+  </Box>
+  <Box id="box_hw_fb_40401ywt">
+    <Item id="hw_fb_40401ywt" amount="100"/>
+  </Box>
+  <Box id="box_hw_fb_40601ywt">
+    <Item id="hw_fb_40601ywt" amount="100"/>
+  </Box>
+  <Box id="box_hw_fb_40801ywt">
+    <Item id="hw_fb_40801ywt" amount="100"/>
+  </Box>
+  <Box id="box_hw_fb_41001ywt">
+    <Item id="hw_fb_41001ywt" amount="100"/>
+  </Box>
   <Box id="box_hyyxghrz_fc_001">
     <Item id="item_wgm_fanshenwan" amount="5"/>
     <Item id="item_wgm_huxindan" amount="5"/>
@@ -24374,6 +24713,12 @@
     <Item id="item_jindi_duihuan" amount="5"/>
   </Box>
   <Box id="box_item_smsp_001">
+    <Item id="item_smsp_001" amount="20"/>
+  </Box>
+  <Box id="box_item_smsp_002">
+    <Item id="item_smsp_001" amount="2"/>
+  </Box>
+  <Box id="box_item_smsp_003">
     <Item id="item_smsp_001" amount="20"/>
   </Box>
   <Box id="box_item_xiakedao_haidibaoxiang_1">
@@ -28088,6 +28433,28 @@
   <Box id="box_lxcjlb_fc_003">
     <Item id="additem_0020" amount="20"/>
   </Box>
+  <Box id="box_lyyy_swl_001">
+    <Item id="Tab_g_shoes_031" amount="500"/>
+  </Box>
+  <Box id="box_lyyy_swl_002">
+    <Item id="Tab_g_shoes_031" amount="1000"/>
+  </Box>
+  <Box id="box_lyyy_swl_003">
+    <Item id="Tab_g_shoes_031" amount="1500"/>
+    <Item id="item_cyqz_swl_001" amount="1"/>
+  </Box>
+  <Box id="box_lyyy_swl_004">
+    <Item id="Tab_g_shoes_031" amount="2000"/>
+    <Item id="item_cyqz_swl_001" amount="1"/>
+  </Box>
+  <Box id="box_lyyy_swl_005">
+    <Item id="Tab_g_shoes_031" amount="2500"/>
+    <Item id="item_cyqz_swl_001" amount="2"/>
+  </Box>
+  <Box id="box_lyyy_swl_006">
+    <Item id="Tab_g_shoes_031" amount="3000"/>
+    <Item id="item_cyqz_swl_001" amount="3"/>
+  </Box>
   <Box id="box_lzy_2017_ergjb001">
     <Item id="additem_0010" amount="1"/>
     <Item id="zhenqi_activity_002" amount="5"/>
@@ -28277,6 +28644,9 @@
     <Item id="equip_duihuan_002" amount="1"/>
     <Item id="card_item_11671" amount="1"/>
   </Box>
+  <Box id="box_lzy_20260805hd_2zzfwzpz">
+    <Item id="tab_card_001" amount="2"/>
+  </Box>
   <Box id="box_lzy_2026duanwu_001">
     <Item id="box_power_redeem_fc" amount="1"/>
     <Item id="item_qingming_qld_fc_001" amount="2"/>
@@ -28345,6 +28715,14 @@
   </Box>
   <Box id="box_lzy_cbt_wxdh003">
     <Item id="book_CS_jy_xsd03" amount="3"/>
+  </Box>
+  <Box id="box_lzy_citan_01_010">
+    <Item id="pro_ng_jy_003_1" amount="1"/>
+    <Item id="faculty_yanwu_jhdw06" amount="20"/>
+  </Box>
+  <Box id="box_lzy_citan_02_010">
+    <Item id="pro_ng_gb_002_1" amount="1"/>
+    <Item id="faculty_yanwu_jhdw06" amount="20"/>
   </Box>
   <Box id="box_lzy_duanwu_001">
     <Item id="box_power_redeem_fc" amount="1"/>
@@ -28520,7 +28898,6 @@
     <Item id="item_20260326_rylp_fc_001" amount="1"/>
   </Box>
   <Box id="box_lzy_hyd2021_rc004">
-    <Item id="binglu112" amount="1"/>
     <Item id="item_exchange_xm_mark" amount="3"/>
     <Item id="item_wqlk_01" amount="5"/>
     <Item id="item_exchange_xm_mark_01" amount="8"/>
@@ -28700,7 +29077,7 @@
     <Item id="gujxjmj_CS_wd_qfjf" amount="1"/>
   </Box>
   <Box id="box_lzy_mpydjlb_wd_jn02">
-    <Item id="gujxjmj_CS_wd_tjj" amount="1"/>
+    <Item id="card_item_11763" amount="1"/>
   </Box>
   <Box id="box_lzy_mpydjlb_wxp_jn01">
     <Item id="gujxjmj_CS_jh_yss" amount="1"/>
@@ -28716,6 +29093,10 @@
   </Box>
   <Box id="box_lzy_mpydjlb_xt_jn03">
     <Item id="gujxjmj_CS_xt_xjj" amount="1"/>
+  </Box>
+  <Box id="box_lzy_qdjjhd_qdfl">
+    <Item id="box_20171010_ryfyb_guj_001" amount="1"/>
+    <Item id="box_20171030_drjjb" amount="1"/>
   </Box>
   <Box id="box_lzy_qxqd20230111_dblb">
     <Item id="box_guildwar_kuafuchenjiu_219" amount="100"/>
@@ -28793,7 +29174,7 @@
     <Item id="equip_duihuan_002" amount="10"/>
   </Box>
   <Box id="box_lzy_qxqd_10jzynnxd">
-    <Item id="item_lzy_cbt_yddy001" amount="10"/>
+    <Item id="itm_neixiu_07" amount="10"/>
   </Box>
   <Box id="box_lzy_qxqd_10qhnsd">
     <Item id="Game_growitem_5" amount="10"/>
@@ -29061,7 +29442,8 @@
     <Item id="newtreasure_grave" amount="1"/>
   </Box>
   <Box id="box_lzy_smzb_biaoxian">
-    <Item id="box_dy_201711gp" amount="1"/>
+    <Item id="zhenqi_item_001" amount="1"/>
+    <Item id="item_lzy_smzb_dh001" amount="10"/>
   </Box>
   <Box id="box_lzy_smzb_btbc001">
     <Item id="faculty_bhzc_lzy002" amount="5"/>
@@ -29143,9 +29525,11 @@
     <Item id="box_lzy_smzb_biaoxian" amount="1"/>
   </Box>
   <Box id="box_lzy_smzb_dzjl_yin_b">
+    <Item id="faculty_yanwu_lzyty002" amount="25"/>
     <Item id="itm_neixiu_02" amount="1"/>
-    <Item id="growitem_24" amount="2"/>
+    <Item id="growitem_3" amount="2"/>
     <Item id="item_lzy_smzb_dh001" amount="20"/>
+    <Item id="faculty_yanwu_lzysmzb001" amount="5"/>
     <Item id="box_lzy_smzb_qinggong" amount="1"/>
     <Item id="box_lzy_smzb_biaoxian" amount="1"/>
   </Box>
@@ -29272,6 +29656,9 @@
   </Box>
   <Box id="box_lzy_smzb_qinggong">
     <Item id="item_lzy_smzb_dh001" amount="3"/>
+  </Box>
+  <Box id="box_lzy_smzb_xwgz_ys">
+    <Item id="faculty_yanwu_lzyysmp004" amount="1"/>
   </Box>
   <Box id="box_lzy_tiguan_dual_phb001">
     <Item id="item_title_4137" amount="1"/>
@@ -29870,7 +30257,7 @@
     <Item id="box_power_redeem_fc" amount="6"/>
   </Box>
   <Box id="box_mobilemonthdrawprize_new02">
-    <Item id="box_power_redeem_fc" amount="6"/>
+    <Item id="box_power_redeem_fc" amount="1"/>
   </Box>
   <Box id="box_mobilemonthdrawprize_new03">
     <Item id="box_power_redeem_fc" amount="6"/>
@@ -30722,6 +31109,78 @@
   <Box id="box_ng_zslb6n_fc_001">
     <Item id="item_exchange_xm_mark" amount="10"/>
   </Box>
+  <Box id="box_nh_zls_2n">
+    <Item id="ng_book_nh_00101" amount="24"/>
+  </Box>
+  <Box id="box_nh_zls_3n">
+    <Item id="ng_book_nh_00102" amount="36"/>
+  </Box>
+  <Box id="box_nh_zls_4n">
+    <Item id="ng_book_nh_00103" amount="49"/>
+  </Box>
+  <Box id="box_nh_zls_5n">
+    <Item id="ng_book_nh_00105" amount="59"/>
+  </Box>
+  <Box id="box_nh_zls_6n">
+    <Item id="ng_book_nh_00106" amount="72"/>
+  </Box>
+  <Box id="box_nhgx_hyj_001">
+    <Item id="faculty_event_02" amount="2"/>
+  </Box>
+  <Box id="box_nhgx_hyj_002">
+    <Item id="faculty_event_02" amount="2"/>
+  </Box>
+  <Box id="box_nhgx_hyj_003">
+    <Item id="faculty_event_02" amount="2"/>
+  </Box>
+  <Box id="box_nhgx_hyj_004">
+    <Item id="faculty_event_02" amount="2"/>
+  </Box>
+  <Box id="box_nhgx_hyj_005">
+    <Item id="faculty_event_02" amount="2"/>
+    <Item id="Tab_g_shoes_031" amount="8000"/>
+  </Box>
+  <Box id="box_nhgx_hyj_006">
+    <Item id="faculty_event_02" amount="2"/>
+    <Item id="Tab_g_shoes_031" amount="8000"/>
+  </Box>
+  <Box id="box_nhgx_hyj_007">
+    <Item id="faculty_event_02" amount="2"/>
+    <Item id="Tab_g_shoes_031" amount="8000"/>
+  </Box>
+  <Box id="box_nhgx_hyj_008">
+    <Item id="faculty_event_02" amount="2"/>
+  </Box>
+  <Box id="box_nhgx_hyj_009">
+    <Item id="faculty_event_02" amount="2"/>
+  </Box>
+  <Box id="box_nhgx_hyj_010">
+    <Item id="faculty_event_02" amount="10"/>
+    <Item id="Tab_g_shoes_031" amount="15000"/>
+  </Box>
+  <Box id="box_nhgx_hyj_011">
+    <Item id="faculty_event_02" amount="2"/>
+    <Item id="add_prop_item00023" amount="200"/>
+  </Box>
+  <Box id="box_nhgx_hyj_012">
+    <Item id="faculty_event_02" amount="2"/>
+    <Item id="add_prop_item00023" amount="200"/>
+  </Box>
+  <Box id="box_nhgx_hyj_013">
+    <Item id="faculty_event_02" amount="2"/>
+    <Item id="add_prop_item00023" amount="200"/>
+  </Box>
+  <Box id="box_nhgx_hyj_014">
+    <Item id="faculty_event_02" amount="2"/>
+    <Item id="add_prop_item00023" amount="200"/>
+  </Box>
+  <Box id="box_nhgx_hyj_015">
+    <Item id="faculty_event_02" amount="2"/>
+    <Item id="Tab_g_shoes_031" amount="15000"/>
+  </Box>
+  <Box id="box_nhgxzx_swl_001">
+    <Item id="Tab_g_shoes_031" amount="3000"/>
+  </Box>
   <Box id="box_nlb_bczsdyb_fc_004">
     <Item id="may_lifeitem_3" amount="2"/>
     <Item id="zhenqi_match_002_15d" amount="30"/>
@@ -31180,12 +31639,18 @@
     <Item id="box_redeem_menpaipaizi" amount="2"/>
   </Box>
   <Box id="box_power_redeem_fc">
+    <Item id="additem_0020_4" amount="1"/>
+    <Item id="faculty_event_02_2" amount="10"/>
+    <Item id="zhenqi_activity_001_2" amount="25"/>
+    <Item id="item_honor_school09" amount="5"/>
+  </Box>
+  <Box id="box_power_redeem_fc_1d">
     <Item id="additem_0020_30_swl" amount="1"/>
     <Item id="CurFillValue_item_001_fc" amount="10"/>
     <Item id="yp_donghai_02" amount="25"/>
     <Item id="box_redeem_menpaipaizi" amount="1"/>
   </Box>
-  <Box id="box_power_redeem_fc_1d">
+  <Box id="box_power_redeem_fc_1d_fc">
     <Item id="additem_0020_30_swl" amount="1"/>
     <Item id="CurFillValue_item_001_fc" amount="10"/>
     <Item id="yp_donghai_02" amount="25"/>
@@ -32670,6 +33135,7 @@
   </Box>
   <Box id="box_pzs_menpai_001">
     <Item id="gujxjmj_CS_sl_djgq" amount="1"/>
+    <Item id="gujxjmj_CS_slzp_lzs" amount="1"/>
     <Item id="gujxjmj_CS_sl_chpdg" amount="1"/>
     <Item id="gujxjmj_CS_dm_qys" amount="1"/>
     <Item id="newdataosha_chengdu_028" amount="1"/>
@@ -32695,7 +33161,6 @@
     <Item id="gujxjmj_CS_jh_yss" amount="1"/>
     <Item id="gujxjmj_CS_jh_jymg" amount="1"/>
     <Item id="gujxjmj_CS_jh_jgsj" amount="1"/>
-    <Item id="pz_new_CS_jh_xlj" amount="1"/>
   </Box>
   <Box id="box_pzs_menpai_002">
     <Item id="item_mmus_dy_01" amount="1"/>
@@ -32724,7 +33189,7 @@
     <Item id="gujxjmj_CS_jl_dmssj" amount="1"/>
     <Item id="home_ms_05" amount="8"/>
     <Item id="gujxjmj_CS_wxj_qzwds" amount="1"/>
-    <Item id="pz_new_CS_wxj_gyxhj" amount="1"/>
+    <Item id="newdataosha_chengdu_027" amount="1"/>
   </Box>
   <Box id="box_pzs_menpai_003">
     <Item id="gujxjmj_CS_jh_lydgd" amount="1"/>
@@ -32745,12 +33210,12 @@
     <Item id="gujxjmj_CS_kl_ymchj" amount="1"/>
     <Item id="gujxjmj_CS_kl_syl" amount="1"/>
     <Item id="gujxjmj_CS_wd_qfjf" amount="1"/>
-    <Item id="gujxjmj_CS_wd_tjj" amount="1"/>
+    <Item id="card_item_11763" amount="1"/>
     <Item id="test_CS_lyjf" amount="1"/>
     <Item id="gujxjmj_CS_wdzp_tjq" amount="1"/>
     <Item id="gujxjmj_CS_wd_rzrj" amount="1"/>
     <Item id="gujxjmj_CS_gm_txjj" amount="1"/>
-    <Item id="pz_new_CS_gm_ynsxj" amount="1"/>
+    <Item id="gujxjmj_CS_gm_ynsxj" amount="1"/>
   </Box>
   <Box id="box_pzs_slwyqm_001">
     <Item id="gujxjmj_CS_jh_lhbwq" amount="1"/>
@@ -33070,7 +33535,7 @@
     <Item id="TaskItemClone_001011" amount="1"/>
   </Box>
   <Box id="box_qyjl_jz006">
-    <Item id="item_dfzyb_017" amount="1"/>
+    <Item id="add_prop_item00031" amount="1"/>
   </Box>
   <Box id="box_qyjl_jz007">
     <Item id="item_mrzyb_003" amount="1"/>
@@ -33079,10 +33544,10 @@
     <Item id="taskitem_048cc" amount="1"/>
   </Box>
   <Box id="box_qyjl_jz014">
-    <Item id="item_dfzyb_017" amount="1"/>
+    <Item id="add_prop_item00031" amount="1"/>
   </Box>
   <Box id="box_qyjl_sz004">
-    <Item id="item_dfzyb_017" amount="1"/>
+    <Item id="add_prop_item00031" amount="1"/>
   </Box>
   <Box id="box_qyjl_sz005">
     <Item id="taskitem_048cc" amount="1"/>
@@ -34002,7 +34467,7 @@
     <Item id="xueweitool_2705" amount="1"/>
   </Box>
   <Box id="box_shp_2019_10_10">
-    <Item id="zhenqi_match_002" amount="5"/>
+    <Item id="zhenqi_match_002_1d" amount="5"/>
   </Box>
   <Box id="box_shp_2019_10_14">
     <Item id="item_wgm_huxindan" amount="20"/>
@@ -34046,11 +34511,11 @@
   </Box>
   <Box id="box_shp_2020_task_004">
     <Item id="Item_5nei_duihuan" amount="200"/>
-    <Item id="item_4nei_taowa_005" amount="1"/>
+    <Item id="item_4nei_taowa_004" amount="1"/>
   </Box>
   <Box id="box_shp_2020_task_005">
     <Item id="xueweitool_duihuan_normal_05" amount="1"/>
-    <Item id="item_5nei_taowa_001" amount="1"/>
+    <Item id="item_4nei_taowa_005" amount="1"/>
   </Box>
   <Box id="box_shp_2020_task_006">
     <Item id="equip_tihuan_601" amount="2"/>
@@ -34229,6 +34694,9 @@
     <Item id="item_wgm_huxindan_1d" amount="2"/>
     <Item id="item_trans_shp_2023216_b" amount="2"/>
   </Box>
+  <Box id="box_shp_2023531_a">
+    <Item id="Item_cwqy_taozi" amount="1"/>
+  </Box>
   <Box id="box_shp_2023_task_002">
     <Item id="treasure_skill_reset" amount="50"/>
     <Item id="faculty_event_cj_02_jhwxjx" amount="20"/>
@@ -34386,6 +34854,57 @@
   </Box>
   <Box id="box_shp_2025918_002">
     <Item id="item_exchange_xm_mark" amount="30"/>
+  </Box>
+  <Box id="box_shp_20261015b_013">
+    <Item id="ganenlidai_box_007" amount="1"/>
+  </Box>
+  <Box id="box_shp_20261015d_001">
+    <Item id="equip_tihuan_501" amount="1"/>
+    <Item id="equip_tihuan_601" amount="1"/>
+    <Item id="item_ngw_ngcj_tips" amount="1"/>
+    <Item id="ganenlidai_box_007" amount="1"/>
+  </Box>
+  <Box id="box_shp_20261015d_002">
+    <Item id="equip_tihuan_501" amount="1"/>
+    <Item id="equip_tihuan_601" amount="1"/>
+    <Item id="item_ngw_ngcj_tips" amount="1"/>
+    <Item id="ganenlidai_box_007" amount="1"/>
+  </Box>
+  <Box id="box_shp_20261015d_003">
+    <Item id="equip_tihuan_501" amount="1"/>
+    <Item id="equip_tihuan_601" amount="1"/>
+    <Item id="item_ngw_ngcj_tips" amount="1"/>
+    <Item id="ganenlidai_box_007" amount="1"/>
+  </Box>
+  <Box id="box_shp_20261015d_004">
+    <Item id="equip_tihuan_501" amount="1"/>
+    <Item id="equip_tihuan_601" amount="1"/>
+    <Item id="item_ngw_ngcj_tips" amount="1"/>
+    <Item id="ganenlidai_box_007" amount="1"/>
+  </Box>
+  <Box id="box_shp_20261015e_001">
+    <Item id="faculty_event_02" amount="1"/>
+    <Item id="zhenqi_activity_001_d" amount="1"/>
+    <Item id="box_shp_20261015f_001" amount="1"/>
+    <Item id="box_shp_20261015f_002" amount="1"/>
+  </Box>
+  <Box id="box_shp_20261015e_002">
+    <Item id="faculty_event_02" amount="1"/>
+    <Item id="zhenqi_activity_001_d" amount="1"/>
+    <Item id="box_shp_20261015f_001" amount="1"/>
+    <Item id="box_shp_20261015f_002" amount="1"/>
+  </Box>
+  <Box id="box_shp_20261015e_003">
+    <Item id="faculty_event_02" amount="1"/>
+    <Item id="zhenqi_activity_001_d" amount="1"/>
+    <Item id="box_shp_20261015f_001" amount="1"/>
+    <Item id="box_shp_20261015f_002" amount="1"/>
+  </Box>
+  <Box id="box_shp_20261015e_004">
+    <Item id="faculty_event_02" amount="1"/>
+    <Item id="zhenqi_activity_001_d" amount="1"/>
+    <Item id="box_shp_20261015f_001" amount="1"/>
+    <Item id="box_shp_20261015f_002" amount="1"/>
   </Box>
   <Box id="box_shp_2026129_001">
     <Item id="item_wgm_huxindan" amount="2"/>
@@ -37015,7 +37534,7 @@
     <Item id="item_exchange_xm_mark" amount="20"/>
   </Box>
   <Box id="box_weixin_xkl">
-    <Item id="item_Labour_Day" amount="10"/>
+    <Item id="tiguan_ward_item_01" amount="10"/>
   </Box>
   <Box id="box_wgl_1">
     <Item id="book_CS_by_wgl0101" amount="1"/>
@@ -38050,6 +38569,7 @@
     <Item id="size_02" amount="1"/>
     <Item id="yaopin90028" amount="10"/>
     <Item id="item_wqlk_01" amount="2"/>
+    <Item id="growitem_1" amount="1"/>
     <Item id="box_wwdz_cdjh_ma_03" amount="1"/>
   </Box>
   <Box id="box_wwdz_cdjh_ma_03">
@@ -38075,6 +38595,7 @@
     <Item id="item_exchange_xm_mark" amount="5"/>
   </Box>
   <Box id="box_wwdz_dztx_ma">
+    <Item id="growitem_1" amount="3"/>
     <Item id="newworld_yueli_003" amount="1"/>
     <Item id="item_exchange_xm_mark" amount="5"/>
     <Item id="item_wgm_fanshenwan" amount="3"/>
@@ -38085,6 +38606,7 @@
     <Item id="cs_shejian_1014" amount="5"/>
     <Item id="cs_shejian_1002" amount="5"/>
     <Item id="item_wgm_fanshenwan" amount="5"/>
+    <Item id="growitem_1" amount="5"/>
     <Item id="sd_010" amount="1"/>
     <Item id="may_lifeitem_3" amount="5"/>
     <Item id="yp_donghai_02" amount="5"/>
@@ -38101,6 +38623,7 @@
     <Item id="size_02" amount="1"/>
     <Item id="yaopin90028" amount="10"/>
     <Item id="item_wqlk_01" amount="2"/>
+    <Item id="growitem_1" amount="1"/>
     <Item id="box_wwdz_wlzs_ma_03" amount="1"/>
   </Box>
   <Box id="box_wwdz_wlzs_ma_03">
@@ -38127,6 +38650,7 @@
     <Item id="item_Labour_Day" amount="5"/>
   </Box>
   <Box id="box_wwdz_wwdz_ma">
+    <Item id="growitem_1" amount="3"/>
     <Item id="newworld_yueli_003" amount="1"/>
     <Item id="item_exchange_xm_mark" amount="5"/>
     <Item id="yaopin91003" amount="3"/>
@@ -38144,6 +38668,7 @@
     <Item id="item_exchange_xm_mark" amount="5"/>
   </Box>
   <Box id="box_wwdz_xyfm_ma">
+    <Item id="growitem_1" amount="3"/>
     <Item id="newworld_yueli_003" amount="1"/>
     <Item id="item_exchange_xm_mark" amount="5"/>
     <Item id="tiguan_reset_item_03" amount="3"/>
@@ -38161,6 +38686,7 @@
     <Item id="size_02" amount="1"/>
     <Item id="yaopin90028" amount="10"/>
     <Item id="item_Labour_Day" amount="2"/>
+    <Item id="growitem_1" amount="1"/>
     <Item id="box_wwdz_yttx_ma_03" amount="1"/>
   </Box>
   <Box id="box_wwdz_yttx_ma_03">
@@ -39052,7 +39578,7 @@
     <Item id="item_exchange_xm_mark_01" amount="10"/>
   </Box>
   <Box id="box_xmqy_wyfmp">
-    <Item id="item_exchange_xm_mark" amount="1"/>
+    <Item id="item_exchange_xm_mark" amount="10"/>
   </Box>
   <Box id="box_xrfchl_lzy_001">
     <Item id="additem_0011" amount="40"/>
@@ -39762,6 +40288,9 @@
     <Item id="item_dwtdh_axy_fc" amount="10"/>
     <Item id="binglu113" amount="2"/>
     <Item id="item_clone_damage0" amount="2"/>
+  </Box>
+  <Box id="box_yqd_xlg_ma">
+    <Item id="additem_0009" amount="15"/>
   </Box>
   <Box id="box_ysbp_huigui_001">
     <Item id="additem_0011" amount="20"/>
@@ -40574,6 +41103,12 @@
   <Box id="box_zhanling_13clq400">
     <Item id="newtreasure_grave" amount="400"/>
   </Box>
+  <Box id="box_zhanling_14clq100">
+    <Item id="newtreasure_grave" amount="100"/>
+  </Box>
+  <Box id="box_zhanling_14clq400">
+    <Item id="newtreasure_grave" amount="400"/>
+  </Box>
   <Box id="box_zhanling_3clq100">
     <Item id="newtreasure_grave" amount="100"/>
   </Box>
@@ -40737,6 +41272,26 @@
     <Item id="gumu_special_002" amount="1"/>
   </Box>
   <Box id="box_zhanling_dy_1306">
+    <Item id="faculty_event_02" amount="20"/>
+    <Item id="additem_0010" amount="1"/>
+    <Item id="zhenqi_match_002" amount="2"/>
+    <Item id="qizhen_duihuanquan" amount="10"/>
+    <Item id="box_daily_skill" amount="1"/>
+    <Item id="tab_card_002" amount="1"/>
+    <Item id="gumu_special_002" amount="1"/>
+  </Box>
+  <Box id="box_zhanling_dy_1401">
+    <Item id="additem_0010" amount="1"/>
+    <Item id="box_djlb_kcjn02" amount="1"/>
+  </Box>
+  <Box id="box_zhanling_dy_1402">
+    <Item id="faculty_event_02" amount="20"/>
+    <Item id="additem_0010" amount="1"/>
+    <Item id="zhenqi_match_002" amount="2"/>
+    <Item id="qizhen_duihuanquan" amount="10"/>
+    <Item id="gumu_special_002" amount="1"/>
+  </Box>
+  <Box id="box_zhanling_dy_1406">
     <Item id="faculty_event_02" amount="20"/>
     <Item id="additem_0010" amount="1"/>
     <Item id="zhenqi_match_002" amount="2"/>
@@ -41179,7 +41734,7 @@
     <Item id="qizhen_duihuanquan" amount="30"/>
     <Item id="box_hd_hdlz_01" amount="2"/>
     <Item id="gumu_special_002" amount="3"/>
-    <Item id="item_cwl_swl_001" amount="1"/>
+    <Item id="item_cj_2026_mark" amount="1"/>
   </Box>
   <Box id="box_zhanling_vip_1304">
     <Item id="faculty_event_02" amount="80"/>
@@ -41213,6 +41768,64 @@
     <Item id="gumu_special_002" amount="3"/>
   </Box>
   <Box id="box_zhanling_vip_1307">
+    <Item id="faculty_event_02" amount="80"/>
+    <Item id="additem_0010" amount="3"/>
+    <Item id="zhenqi_match_002" amount="3"/>
+    <Item id="box_20240919_dmfs_fc_001" amount="4"/>
+    <Item id="teamfaculty_event_06" amount="10"/>
+    <Item id="qizhen_duihuanquan" amount="30"/>
+    <Item id="box_daily_skill" amount="3"/>
+    <Item id="gumu_special_002" amount="3"/>
+  </Box>
+  <Box id="box_zhanling_vip_1401">
+    <Item id="additem_0010" amount="2"/>
+  </Box>
+  <Box id="box_zhanling_vip_1402">
+    <Item id="box_20240919_dmfs_fc_001" amount="4"/>
+    <Item id="teamfaculty_event_06" amount="10"/>
+  </Box>
+  <Box id="box_zhanling_vip_1403">
+    <Item id="faculty_event_02" amount="80"/>
+    <Item id="additem_0010" amount="3"/>
+    <Item id="zhenqi_match_002" amount="3"/>
+    <Item id="box_20240919_dmfs_fc_001" amount="4"/>
+    <Item id="teamfaculty_event_06" amount="10"/>
+    <Item id="qizhen_duihuanquan" amount="30"/>
+    <Item id="box_hd_hdlz_01" amount="2"/>
+    <Item id="gumu_special_002" amount="3"/>
+  </Box>
+  <Box id="box_zhanling_vip_1404">
+    <Item id="faculty_event_02" amount="80"/>
+    <Item id="additem_0010" amount="3"/>
+    <Item id="zhenqi_match_002" amount="3"/>
+    <Item id="box_20240919_dmfs_fc_001" amount="4"/>
+    <Item id="teamfaculty_event_06" amount="10"/>
+    <Item id="qizhen_duihuanquan" amount="30"/>
+    <Item id="box_20160419_wy5_fc" amount="3"/>
+    <Item id="gumu_special_002" amount="3"/>
+    <Item id="gumu_special_001" amount="5"/>
+  </Box>
+  <Box id="box_zhanling_vip_1405">
+    <Item id="faculty_event_02" amount="80"/>
+    <Item id="additem_0010" amount="3"/>
+    <Item id="zhenqi_match_002" amount="3"/>
+    <Item id="box_20240919_dmfs_fc_001" amount="4"/>
+    <Item id="teamfaculty_event_06" amount="10"/>
+    <Item id="qizhen_duihuanquan" amount="30"/>
+    <Item id="box_item_zhanling_dy_001" amount="20"/>
+    <Item id="gumu_special_002" amount="3"/>
+  </Box>
+  <Box id="box_zhanling_vip_1406">
+    <Item id="faculty_event_02" amount="80"/>
+    <Item id="additem_0010" amount="3"/>
+    <Item id="zhenqi_match_002" amount="3"/>
+    <Item id="box_20240919_dmfs_fc_001" amount="4"/>
+    <Item id="teamfaculty_event_06" amount="10"/>
+    <Item id="qizhen_duihuanquan" amount="30"/>
+    <Item id="box_daily_skill" amount="1"/>
+    <Item id="gumu_special_002" amount="3"/>
+  </Box>
+  <Box id="box_zhanling_vip_1407">
     <Item id="faculty_event_02" amount="80"/>
     <Item id="additem_0010" amount="3"/>
     <Item id="zhenqi_match_002" amount="3"/>
@@ -45537,6 +46150,7 @@
     <Item id="item_clone_damage0" amount="3"/>
     <Item id="backtown_tool" amount="3"/>
     <Item id="item_exchange_xm_mark" amount="10"/>
+    <Item id="growitem_1" amount="10"/>
     <Item id="binglu113" amount="1"/>
   </Box>
   <Box id="item_9yin_tq1">
@@ -45598,6 +46212,12 @@
   </Box>
   <Box id="item_lzy_20200312hd_qxl">
     <Item id="item_20200901_qxl_fc_001" amount="1"/>
+  </Box>
+  <Box id="item_lzy_zlcl_yzgd_002">
+    <Item id="item_lzy_zlcl_yzgd_003" amount="1"/>
+  </Box>
+  <Box id="item_lzy_zlcl_yzgd_004">
+    <Item id="item_lzy_zlcl_yzgd_002" amount="10"/>
   </Box>
   <Box id="item_nmp_sjjl001">
     <Item id="ng_book_sj_00101" amount="1"/>
@@ -48706,7 +49326,7 @@
     <Item id="item_mrzyb_003" amount="1"/>
   </Box>
   <Box id="tf_jn_sh_ks">
-    <Item id="item_dfzyb_017" amount="1"/>
+    <Item id="add_prop_item00031" amount="1"/>
   </Box>
   <Box id="tf_jn_sh_ml">
     <Item id="taskitem_048cc" amount="1"/>
@@ -48778,6 +49398,7 @@
   </Box>
   <Box id="weixin_duowan_002">
     <Item id="caiyao10197" amount="10"/>
+    <Item id="growitem_1" amount="10"/>
     <Item id="relive_clone_001" amount="10"/>
     <Item id="may_lifeitem_3" amount="5"/>
     <Item id="MOUNT_6_006_h" amount="1"/>
@@ -48787,6 +49408,7 @@
     <Item id="tiguan_reset_item_03" amount="5"/>
     <Item id="lilian_escort_005" amount="5"/>
     <Item id="fixitem_004" amount="10"/>
+    <Item id="growitem_1" amount="10"/>
     <Item id="may_lifeitem_3" amount="5"/>
     <Item id="itm_neixiu_02" amount="5"/>
     <Item id="caiyao10197" amount="10"/>
@@ -49016,7 +49638,7 @@
     <Item id="xindeyao17" amount="10"/>
   </Box>
   <Box id="xm_moneybag_001">
-    <Item id="TaskItemClone_003002" amount="1"/>
+    <Item id="add_money_item00001" amount="50000"/>
   </Box>
   <Box id="yhg_jiangli_xyhn">
     <Item id="yhg_jiangli_gzl" amount="1"/>

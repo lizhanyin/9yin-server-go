@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Spy.xml 由 tools/rulegen 按代码登记生成：改取值直接改、重启生效；只补缺的键、不改已有取值。
+     一行一个参数：Value＝数值，MS＝时长（毫秒）。代码缺省见登记处（internal/rule 的调用点）。 -->
+<Object>
+	<Property ID="Touch" CooldownMS="60000" desc="妙手空空的冷却（官服技能表 60 秒）"/>
+	<Property ID="Touch" SuccessPercent="75" desc="妙手空空的命中率（百分数；官服样本 4 次 2 不中，真值没解）"/>
+	<Property ID="Touch" Intel="1" desc="妙手空空得几份情报（官服 80072「获得1份情报」）"/>
+	<Property ID="Raid" CooldownMS="180000" desc="背后突袭的冷却（官服技能表 180 秒）"/>
+	<Property ID="Raid" Intel="3" desc="背后突袭得几份情报（官服 80074「打晕对方获得3份情报」）"/>
+	<Property ID="Steal" Range="10" desc="离窃取目标多远内能用（官服距离没解）"/>
+	<Property ID="Steal" IntelCap="10" desc="情报上限（官服信物行 InteractCount=10）"/>
+	<Property ID="Steal" FlawAdd="20" desc="失手加多少破绽值（官服 80069「破绽值增加20」）"/>
+	<Property ID="Reward" Coin="50000" desc="交付奖励碎银（官服 m1 1303）"/>
+	<Property ID="Reward" LivePoints="160" desc="交付奖励历练点数（官服 m1 8055；槽满只回 8050）"/>
+	<Property ID="Reward" Contribution="2" desc="交付加几点功绩点（官服 sys_info_common_inc_prop）"/>
+	<Property ID="Reward" ActivityValue="5" desc="交付加几点周 / 日活跃度（官服 270→275、90→95）"/>
+	<Property ID="Reward" ActivityID="5" desc="这项活动在 ActivityCompliteRec 里的活动号（官服行 [5,1]）"/>
+</Object>

@@ -1426,13 +1426,13 @@ func (s *Server) handlePickupDropItem(pl *Player, message entergen.CustomInbound
 	}
 	unstackable := viewID == 2 || !hasEntry || entry.MaxAmount <= 1
 
-	// 容量预检（满包不删槽，原格保留）
-	if unstackable {
+	// 容量预检（满包不删槽，原格保留）。点数类物品进保管箱（itempoint.go），不看背包。
+	if unstackable && s.itemPointType(item.ConfigID) == 0 {
 		if pl.roleState.FreeBagSlot(viewID) == 0 {
 			s.sendLootBagFull(pl)
 			return
 		}
-	} else {
+	} else if !unstackable {
 		newRows := bagRowsFor(entry, item.Amount-bagStackRoom(&pl.roleState, item.ConfigID, entry, item.Amount))
 		if pl.roleState.FreeBagSlots(entry.ViewID) < newRows {
 			s.sendLootBagFull(pl)

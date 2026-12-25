@@ -95,6 +95,9 @@ type npcService struct {
 	// 878000000 族的文案跟 NPC 走，不在 mark 域里；tiguan.go）。
 	funcID int32
 	textID string
+	// textArg 菜单行的第三参（m6 [功能号, 文案键, 参数]；非空才发——官服刺探行
+	// [10000+场景号,'80013','scene_school01']，spy.go）。
+	textArg string
 }
 
 const (
@@ -109,6 +112,9 @@ const (
 	npcMarkTrainer   uint16 = 0x1009
 	npcMarkMenuNode  uint16 = 0x100A // 对话树的下一层菜单（npcmenunode.go）
 	npcMarkEscort    uint16 = 0x100B // 运镖「接镖」行（escort.go）
+	// npcMarkSpy 刺探：内应 / 情报人行（spy.go）。取在火浣台族（0x100A–0x100C）之外——
+	// 火浣台的路由排在刺探前面、按 mark 认行，撞上了每选一次刺探行它都先留一条「对不上」的痕。
+	npcMarkSpy uint16 = 0x100D
 )
 
 // npcServicesOf 模板行业务列服务提取（非空且非 "0" 才算配置，2433
@@ -397,6 +403,8 @@ func (s *Server) npcRootServices(pl *Player, spawn npcfeed.Spawn) []npcService {
 	services = append(services, s.tiguanMenuServices(pl, spawn.ConfigID)...)
 	// 接镖 NPC 追加「接镖」行（escort.go；运镖表读不出来零行）。
 	services = append(services, s.escortMenuServices(spawn.ConfigID)...)
+	// 内应 / 情报人 NPC 追加刺探行（spy.go）。
+	services = append(services, s.spyMenuServices(spawn.ConfigID)...)
 	// 家园出口门追加「离开家园」行（home.go；不在园里零行）。
 	return append(services, s.homeMenuServices(pl, spawn)...)
 }
@@ -507,6 +515,10 @@ func (s *Server) handleNPCMenuSelect(pl *Player, req npcObjectRequest) bool {
 		}
 		// 运镖「接镖」行（功能号 500，escort.go）。
 		if s.escortMenuSelect(pl, menu, req.FuncID) {
+			return true
+		}
+		// 刺探行：接任务 / 情报人预览与交付（spy.go）。
+		if s.spyMenuSelect(pl, menu, req.FuncID) {
 			return true
 		}
 		// 家园出口门：第二级确认窗 / 确认离开（home.go）。
@@ -684,7 +696,11 @@ func npcCinematicTalkMenu(objectID, ownerID uint32, configID string, services []
 		if textID == "" {
 			textID = npcTalkTextID(service.mark)
 		}
-		pkt, err := entergen.CustomMessageFrame(6, entergen.CustomInt(funcID), entergen.CustomString(textID))
+		args := []entergen.CustomValue{entergen.CustomInt(funcID), entergen.CustomString(textID)}
+		if service.textArg != "" { // 带参数的行：m6 [功能号, 文案键, 参数]
+			args = append(args, entergen.CustomString(service.textArg))
+		}
+		pkt, err := entergen.CustomMessageFrame(6, args...)
 		if err != nil {
 			return nil, err
 		}

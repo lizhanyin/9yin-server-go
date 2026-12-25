@@ -120,6 +120,7 @@
   </Box>
   <Box id="1588_17173new_03">
     <Item item="Game_growitem_5" min="2" max="2" />
+    <Item item="growitem_1" min="5" max="5" />
     <Item item="yaopin90029" min="20" max="20" />
     <Item item="item_clone_damageact2" min="3" max="3" />
     <Item item="1588_17173new_04" min="1" max="1" />
@@ -160,6 +161,7 @@
   </Box>
   <Box id="1588_duowannew_03">
     <Item item="Game_growitem_5" min="2" max="2" />
+    <Item item="growitem_1" min="5" max="5" />
     <Item item="yaopin90029" min="20" max="20" />
     <Item item="item_clone_damageact2" min="3" max="3" />
     <Item item="1588_duowannew_04" min="1" max="1" />
@@ -209,6 +211,7 @@
   </Box>
   <Box id="1588_guildnew_03">
     <Item item="Game_growitem_5" min="2" max="2" />
+    <Item item="growitem_1" min="5" max="5" />
     <Item item="yaopin90029" min="20" max="20" />
     <Item item="item_clone_damageact2" min="3" max="3" />
     <Item item="1588_normalnew_04" min="1" max="1" />
@@ -249,6 +252,7 @@
   </Box>
   <Box id="1588_normalnew_03">
     <Item item="Game_growitem_5" min="2" max="2" />
+    <Item item="growitem_1" min="5" max="5" />
     <Item item="yaopin90029" min="20" max="20" />
     <Item item="item_clone_damageact2" min="3" max="3" />
     <Item item="1588_normalnew_04" min="1" max="1" />
@@ -294,11 +298,9 @@
     <Item item="item_kaiguan_duihuan_001" min="2" max="2" />
   </Box>
   <Box id="201904_syjqjl_001_3nei">
-    <Item item="item_kaiguan_duihuan_002" min="2" max="2" />
     <Item item="equip_newshop_601" min="1" max="1" />
   </Box>
   <Box id="201904_syjqjl_001_4nei">
-    <Item item="item_kaiguan_duihuan_003" min="2" max="2" />
     <Item item="equip_newshop_601" min="1" max="1" />
   </Box>
   <Box id="201904_syjqjl_001_5nei">
@@ -310,7 +312,6 @@
     <Item item="item_dingzw_smsp_001" min="2" max="2" />
   </Box>
   <Box id="202004_syjqjl_002">
-    <Item item="item_kaiguan_duihuan_002" min="2" max="2" />
     <Item item="equip_newshop_601" min="1" max="1" />
   </Box>
   <Box id="202004_syjqjl_003">
@@ -2051,6 +2052,7 @@
   </Box>
   <Box id="box_20170327_wdwz_fc_003">
     <Item item="Game_growitem_5" min="2" max="2" />
+    <Item item="growitem_1" min="2" max="2" />
     <Item item="yaopin90029" min="20" max="20" />
     <Item item="item_clone_damageact2" min="3" max="3" />
     <Item item="box_20170327_wdwz_fc_004" min="1" max="1" />
@@ -2077,6 +2079,7 @@
   </Box>
   <Box id="box_20170328_dwzs_fc_003">
     <Item item="Game_growitem_5" min="2" max="2" />
+    <Item item="growitem_1" min="2" max="2" />
     <Item item="yaopin90029" min="20" max="20" />
     <Item item="item_clone_damageact2" min="3" max="3" />
     <Item item="box_20170328_dwzs_fc_004" min="1" max="1" />
@@ -2101,6 +2104,7 @@
   </Box>
   <Box id="box_20170329_djxs_fc_003">
     <Item item="Game_growitem_5" min="2" max="2" />
+    <Item item="growitem_1" min="2" max="2" />
     <Item item="yaopin90029" min="20" max="20" />
     <Item item="item_clone_damageact2" min="3" max="3" />
     <Item item="box_20170329_djxs_fc_004" min="1" max="1" />
@@ -2160,6 +2164,7 @@
   </Box>
   <Box id="box_20170402_xskxl_fc_003">
     <Item item="Game_growitem_5" min="2" max="2" />
+    <Item item="growitem_1" min="2" max="2" />
     <Item item="yaopin90029" min="20" max="20" />
     <Item item="item_clone_damageact2" min="3" max="3" />
     <Item item="box_20170402_xskxl_fc_004" min="1" max="1" />
@@ -2777,12 +2782,10 @@
     <Item item="box_hd_zdld" min="2" max="2" />
   </Box>
   <Box id="box_20171010_ryfyb_guj_002">
-    <Item item="item_lzy_cbt_yddy001" min="2" max="2" />
-    <Item item="box_hd_shcx_04_fc" min="1" max="1" />
+    <Item item="itm_neixiu_07" min="2" max="2" />
   </Box>
   <Box id="box_20171010_ryfyb_guj_003">
-    <Item item="zhenqi_match_002" min="2" max="2" />
-    <Item item="tab_card_001" min="1" max="1" />
+    <Item item="zhenqi_match_002_1d" min="2" max="2" />
   </Box>
   <Box id="box_20171012xytszzlb_fc_001">
     <Item item="yp_donghai_02" min="290" max="290" />
@@ -2791,11 +2794,14 @@
     <Item item="may_lifeitem_3" min="34" max="34" />
     <Item item="binglu113" min="110" max="110" />
   </Box>
+  <Box id="box_20171030_drjjb">
+    <Item item="box_hd_wyhd_01" min="1" max="1" />
+  </Box>
   <Box id="box_20171105xyqsl_jl_002">
     <Item item="faculty_tianti_02" min="210" max="210" />
   </Box>
   <Box id="box_20171109hy_guj_001">
-    <Item item="faculty_event_cj_02_jhwxjx" min="3" max="3" />
+    <Item item="faculty_event_fc_02_c" min="3" max="3" />
   </Box>
   <Box id="box_20171114_gelh_fc_001">
     <Item item="additem_0011" min="1" max="1" />
@@ -5384,7 +5390,6 @@
   <Box id="box_20200901_smsj_fc_001">
     <Item item="item_20200901_qxl_fc_001" min="1" max="1" />
     <Item item="item_20200901sxjd_fc_001" min="1" max="1" />
-    <Item item="item_20200901bjtl_fc_001" min="1" max="1" />
     <Item item="item_20200901qmfj_fc_001" min="1" max="1" />
   </Box>
   <Box id="box_202009qdhd_dr001">
@@ -5674,7 +5679,7 @@
     <Item item="home_20_new_02" min="1" max="1" />
   </Box>
   <Box id="box_20210111tggj_fc_001">
-    <Item item="add_prop_item00012" min="1" max="1" />
+    <Item item="item_jh_20201013_gongji_tuangou" min="1" max="1" />
   </Box>
   <Box id="box_20210119_jianglibao_001">
     <Item item="item_dayactivityvalue50_fc" min="1" max="1" />
@@ -7283,9 +7288,8 @@
     <Item item="item_wgm_fanshenwan" min="10" max="10" />
     <Item item="item_wgm_huxindan" min="10" max="10" />
     <Item item="relive_clone_001" min="10" max="10" />
-    <Item item="home_expand_01" min="12" max="12" />
     <Item item="newtreasure_grave" min="50" max="50" />
-    <Item item="item_dwtdh_axy_fc" min="50" max="50" />
+    <Item item="additem_0011" min="2" max="2" />
     <Item item="box_20230905_txlh_fc_001" min="1" max="1" />
     <Item item="qizhen_duihuanquan" min="20" max="20" />
     <Item item="item_20230905_jrhglp_fc_001" min="1" max="1" />
@@ -8107,6 +8111,7 @@
   </Box>
   <Box id="box_20250324_tqzl_fc_001">
     <Item item="additem_0011" min="5" max="5" />
+    <Item item="growitem_1" min="10" max="10" />
     <Item item="item_wgm_fanshenwan" min="10" max="10" />
     <Item item="item_wgm_huxindan" min="10" max="10" />
     <Item item="box_20230905_txlh_fc_001" min="1" max="1" />
@@ -8183,7 +8188,7 @@
     <Item item="cosh_fb_kq002" min="550" max="550" />
     <Item item="box_20220705_fc_clb_001" min="2" max="2" />
     <Item item="item_exchange_xm_mark" min="300" max="300" />
-    <Item item="box_card_461" min="2" max="2" />
+    <Item item="box_lzy_20260805hd_2zzfwzpz" min="2" max="2" />
     <Item item="newtreasure_grave" min="300" max="300" />
     <Item item="qizhen_duihuanquan" min="300" max="300" />
   </Box>
@@ -8495,6 +8500,7 @@
   </Box>
   <Box id="box_20260312_tqzl_fc_001">
     <Item item="additem_0011" min="10" max="10" />
+    <Item item="growitem_1" min="10" max="10" />
     <Item item="item_wgm_fanshenwan" min="10" max="10" />
     <Item item="item_wgm_huxindan" min="10" max="10" />
     <Item item="box_20230905_txlh_fc_001" min="1" max="1" />
@@ -8504,6 +8510,7 @@
     <Item item="item_wgm_fanshenwan" min="10" max="10" />
     <Item item="item_wgm_huxindan" min="10" max="10" />
     <Item item="Game_item_mt_001" min="500" max="500" />
+    <Item item="box_hwcymrhd_fc_001" min="1" max="1" />
     <Item item="additem_0010" min="1" max="1" />
   </Box>
   <Box id="box_20260416_17173_week_001">
@@ -8621,8 +8628,36 @@
     <Item item="may_lifeitem_3" min="2" max="2" />
     <Item item="zhenqi_match_002" min="10" max="10" />
   </Box>
+  <Box id="box_20261008_17173_week_001">
+    <Item item="item_exchange_xm_mark" min="10" max="10" />
+    <Item item="item_wgm_huxindan" min="20" max="20" />
+    <Item item="item_wgm_fanshenwan" min="20" max="20" />
+    <Item item="Game_growitem_5" min="10" max="10" />
+    <Item item="item_lzy_cbt_yddy001" min="10" max="10" />
+    <Item item="fixitem_002" min="500" max="500" />
+    <Item item="MOUNT_6_009_hd" min="1" max="1" />
+    <Item item="may_lifeitem_3" min="2" max="2" />
+  </Box>
+  <Box id="box_20261008_putong_001">
+    <Item item="Game_item_mt_001" min="20" max="20" />
+    <Item item="item_exchange_xm_mark" min="10" max="10" />
+    <Item item="item_wgm_fanshenwan" min="3" max="3" />
+    <Item item="item_Labour_Day" min="5" max="5" />
+  </Box>
+  <Box id="box_20261008_zhenxi_001">
+    <Item item="item_Labour_Day" min="10" max="10" />
+    <Item item="item_exchange_xm_mark" min="15" max="15" />
+    <Item item="Game_growitem_5" min="2" max="2" />
+    <Item item="box_card_310" min="1" max="1" />
+  </Box>
   <Box id="box_20261010_jctqlb_fc_001">
     <Item item="may_lifeitem_3" min="2" max="2" />
+  </Box>
+  <Box id="box_20261102_qrhl_fc_001">
+    <Item item="Game_item_mt_001" min="100" max="100" />
+    <Item item="additem_0010" min="5" max="5" />
+    <Item item="item_wgm_fanshenwan" min="20" max="20" />
+    <Item item="item_wgm_huxindan" min="20" max="20" />
   </Box>
   <Box id="box_2026new_01">
     <Item item="caiyao10197" min="10" max="10" />
@@ -9776,6 +9811,7 @@
     <Item item="box_bpqj_tyswlb_fc_001" min="1" max="1" />
     <Item item="item_lzy_cbt_yddy001" min="5" max="5" />
     <Item item="item_Labour_Day" min="30" max="30" />
+    <Item item="growitem_1" min="20" max="20" />
     <Item item="treasure_skill_reset" min="20" max="20" />
   </Box>
   <Box id="box_bpqj_tyswlb_fc_001">
@@ -9847,6 +9883,14 @@
   </Box>
   <Box id="box_buliao_1008">
     <Item item="buliao_1008" min="1" max="1" />
+  </Box>
+  <Box id="box_busy_tvt_citan">
+    <Item item="growitem_1" min="2" max="2" />
+    <Item item="faculty_yanwu_jhdw06" min="2" max="2" />
+  </Box>
+  <Box id="box_busy_tvt_xunluo">
+    <Item item="growitem_1" min="1" max="1" />
+    <Item item="faculty_yanwu_jhdw06" min="1" max="1" />
   </Box>
   <Box id="box_bwxzlh_fc_001">
     <Item item="newworld_yueli_003" min="5" max="5" />
@@ -10446,8 +10490,53 @@
     <Item item="backtown_tool" min="3" max="3" />
     <Item item="zhenqi_match_002" min="10" max="10" />
   </Box>
+  <Box id="box_card_1144">
+    <Item item="box_card_1130" min="1" max="1" />
+  </Box>
+  <Box id="box_card_1145">
+    <Item item="card_item_11749" min="1" max="1" />
+  </Box>
+  <Box id="box_card_1146">
+    <Item item="card_item_11749" min="1" max="1" />
+  </Box>
+  <Box id="box_card_1147">
+    <Item item="card_item_11512" min="1" max="1" />
+  </Box>
+  <Box id="box_card_1148">
+    <Item item="card_item_11512" min="1" max="1" />
+  </Box>
+  <Box id="box_card_1149">
+    <Item item="card_item_11751" min="1" max="1" />
+  </Box>
   <Box id="box_card_115">
     <Item item="card_item_10290" min="1" max="1" />
+  </Box>
+  <Box id="box_card_1150">
+    <Item item="card_item_11751" min="1" max="1" />
+  </Box>
+  <Box id="box_card_1151">
+    <Item item="card_item_11750" min="1" max="1" />
+  </Box>
+  <Box id="box_card_1152">
+    <Item item="card_item_11750" min="1" max="1" />
+  </Box>
+  <Box id="box_card_1153">
+    <Item item="card_item_11734" min="1" max="1" />
+  </Box>
+  <Box id="box_card_1154">
+    <Item item="card_item_11734" min="1" max="1" />
+  </Box>
+  <Box id="box_card_1155">
+    <Item item="card_item_11697" min="1" max="1" />
+  </Box>
+  <Box id="box_card_1156">
+    <Item item="card_item_11697" min="1" max="1" />
+  </Box>
+  <Box id="box_card_1157">
+    <Item item="card_item_11510" min="1" max="1" />
+  </Box>
+  <Box id="box_card_1158">
+    <Item item="card_item_11510" min="1" max="1" />
   </Box>
   <Box id="box_card_116">
     <Item item="card_item_10291" min="1" max="1" />
@@ -18705,7 +18794,7 @@
     <Item item="caiyao10088" min="5" max="5" />
   </Box>
   <Box id="box_dsdh_dazaotai004">
-    <Item item="backtown_tool" min="3" max="3" />
+    <Item item="tableitem_CF_02_LY" min="1" max="1" />
   </Box>
   <Box id="box_dsdh_dazaotai005">
     <Item item="yaopin90028" min="2" max="2" />
@@ -21193,6 +21282,9 @@
   <Box id="box_ghkh_ghjj_001">
     <Item item="box_2017_gpjxb_002" min="1" max="1" />
   </Box>
+  <Box id="box_gift_jh_skill_huodong">
+    <Item item="Faculty_item_001_fc" min="1" max="1" />
+  </Box>
   <Box id="box_gloves_60201">
     <Item item="gloves_60201" min="1" max="1" />
   </Box>
@@ -22276,6 +22368,25 @@
     <Item item="additem_0011" min="2" max="2" />
     <Item item="fixitem_002" min="500" max="500" />
   </Box>
+  <Box id="box_guj_xlxfgpwj_001">
+    <Item item="item_fxd_fc_001" min="5" max="5" />
+    <Item item="item_curfillvalue_guildagree_003" min="10" max="10" />
+    <Item item="recast_ticket_001" min="2" max="2" />
+  </Box>
+  <Box id="box_guj_xlxfjhwj_001">
+    <Item item="item_fxd_fc_001" min="5" max="5" />
+    <Item item="item_curfillvalue_guildagree_003" min="10" max="10" />
+    <Item item="recast_ticket_001" min="2" max="2" />
+  </Box>
+  <Box id="box_guj_xlxfsjph_001">
+    <Item item="mount_hawk_030" min="1" max="1" />
+  </Box>
+  <Box id="box_guj_xlxfsjph_002">
+    <Item item="mount_hawk_015" min="1" max="1" />
+  </Box>
+  <Box id="box_guj_xlxfsjph_003">
+    <Item item="mount_hawk_020" min="1" max="1" />
+  </Box>
   <Box id="box_guj_xnzf001">
     <Item item="box_guj_xnzf002" min="1" max="1" />
     <Item item="box_guj_xnzf003" min="1" max="1" />
@@ -23295,30 +23406,28 @@
     <Item item="item_20240611_cz_fc_001" min="40" max="40" />
   </Box>
   <Box id="box_gumu_dwjl_guj3_001">
-    <Item item="item_20240611_cz_fc_001" min="40" max="40" />
+    <Item item="additem_0010" min="1" max="1" />
+    <Item item="box_hg_mmqf" min="1" max="1" />
   </Box>
   <Box id="box_gumu_dwjl_guj3_002">
-    <Item item="item_20240611_cz_fc_001" min="40" max="40" />
+    <Item item="additem_0010" min="1" max="1" />
+    <Item item="box_hg_mmqf" min="1" max="1" />
   </Box>
   <Box id="box_gumu_dwjl_guj3_003">
-    <Item item="item_wlzfzwl_guj001" min="5" max="5" />
-    <Item item="item_20240611_cz_fc_001" min="40" max="40" />
-    <Item item="item_revise_7name" min="1" max="1" />
+    <Item item="additem_0010" min="1" max="1" />
+    <Item item="box_hg_mmqf" min="1" max="1" />
   </Box>
   <Box id="box_gumu_dwjl_guj3_004">
-    <Item item="item_wlzfzwl_guj001" min="10" max="10" />
-    <Item item="item_ysng_001" min="10" max="10" />
-    <Item item="item_20240611_cz_fc_001" min="40" max="40" />
+    <Item item="additem_0010" min="1" max="1" />
+    <Item item="box_hg_mmqf" min="1" max="1" />
   </Box>
   <Box id="box_gumu_dwjl_guj3_005">
-    <Item item="item_wlzfzwl_guj001" min="15" max="15" />
-    <Item item="item_ysng_001" min="20" max="20" />
-    <Item item="item_20240611_cz_fc_001" min="40" max="40" />
+    <Item item="additem_0010" min="1" max="1" />
+    <Item item="box_hg_mmqf" min="2" max="2" />
   </Box>
   <Box id="box_gumu_dwjl_guj3_006">
-    <Item item="item_wlzfzwl_guj001" min="30" max="30" />
-    <Item item="item_ysng_001" min="40" max="40" />
-    <Item item="item_20240611_cz_fc_001" min="40" max="40" />
+    <Item item="additem_0010" min="1" max="1" />
+    <Item item="box_hg_mmqf" min="2" max="2" />
   </Box>
   <Box id="box_gumu_dwjl_guj_001">
     <Item item="item_20240611_cz_fc_001" min="40" max="40" />
@@ -23366,6 +23475,171 @@
   <Box id="box_gumu_jbjl_fc_006">
     <Item item="additem_0010" min="1" max="1" />
     <Item item="box_hg_mmqf" min="1" max="1" />
+  </Box>
+  <Box id="box_gumu_ryxtjl_guj_001">
+    <Item item="item_20240611_cz_fc_001" min="6" max="6" />
+    <Item item="gumu_special_001" min="1" max="1" />
+    <Item item="additem_0010" min="1" max="1" />
+  </Box>
+  <Box id="box_gumu_ryxtjl_guj_002">
+    <Item item="item_20240611_cz_fc_001" min="6" max="6" />
+    <Item item="gumu_special_002" min="1" max="1" />
+    <Item item="additem_0010" min="1" max="1" />
+  </Box>
+  <Box id="box_gumu_ryxtjl_guj_003">
+    <Item item="item_20240611_cz_fc_001" min="6" max="6" />
+    <Item item="gumu_special_001" min="1" max="1" />
+    <Item item="additem_0010" min="1" max="1" />
+  </Box>
+  <Box id="box_gumu_ryxtjl_guj_004">
+    <Item item="item_20240611_cz_fc_001" min="6" max="6" />
+    <Item item="gumu_special_002" min="1" max="1" />
+    <Item item="additem_0010" min="1" max="1" />
+  </Box>
+  <Box id="box_gumu_ryxtjl_guj_005">
+    <Item item="item_20240611_cz_fc_001" min="8" max="8" />
+    <Item item="gumu_special_001" min="1" max="1" />
+    <Item item="additem_0010" min="1" max="1" />
+  </Box>
+  <Box id="box_gumu_ryxtjl_guj_006">
+    <Item item="item_20240611_cz_fc_001" min="8" max="8" />
+    <Item item="equip_tihuan_601_suipian" min="5" max="5" />
+    <Item item="additem_0010" min="1" max="1" />
+  </Box>
+  <Box id="box_gumu_ryxtjl_guj_007">
+    <Item item="item_20240611_cz_fc_001" min="6" max="6" />
+    <Item item="gumu_special_001" min="1" max="1" />
+  </Box>
+  <Box id="box_gumu_ryxtjl_guj_008">
+    <Item item="item_20240611_cz_fc_001" min="6" max="6" />
+    <Item item="gumu_special_002" min="1" max="1" />
+    <Item item="additem_0010" min="1" max="1" />
+  </Box>
+  <Box id="box_gumu_ryxtjl_guj_009">
+    <Item item="item_20240611_cz_fc_001" min="6" max="6" />
+    <Item item="item_wlzfzwl_guj001" min="5" max="5" />
+    <Item item="item_mind_guanjian_001" min="5" max="5" />
+  </Box>
+  <Box id="box_gumu_ryxtjl_guj_010">
+    <Item item="item_20240611_cz_fc_001" min="6" max="6" />
+    <Item item="equip_tihuan_601_suipian" min="5" max="5" />
+  </Box>
+  <Box id="box_gumu_ryxtjl_guj_011">
+    <Item item="item_20240611_cz_fc_001" min="8" max="8" />
+    <Item item="box_daily_skill" min="1" max="1" />
+    <Item item="additem_0010" min="1" max="1" />
+  </Box>
+  <Box id="box_gumu_ryxtjl_guj_012">
+    <Item item="item_20240611_cz_fc_001" min="8" max="8" />
+    <Item item="equip_tihuan_601_suipian" min="5" max="5" />
+    <Item item="item_wlzfzwl_guj001" min="5" max="5" />
+  </Box>
+  <Box id="box_gumu_ryxtjl_guj_013">
+    <Item item="item_20240611_cz_fc_001" min="6" max="6" />
+    <Item item="gumu_special_002" min="1" max="1" />
+  </Box>
+  <Box id="box_gumu_ryxtjl_guj_014">
+    <Item item="item_20240611_cz_fc_001" min="6" max="6" />
+    <Item item="item_wlzfzwl_guj001" min="5" max="5" />
+    <Item item="additem_0010" min="1" max="1" />
+  </Box>
+  <Box id="box_gumu_ryxtjl_guj_015">
+    <Item item="item_20240611_cz_fc_001" min="6" max="6" />
+    <Item item="item_revise_7name" min="1" max="1" />
+    <Item item="box_daily_skill" min="1" max="1" />
+  </Box>
+  <Box id="box_gumu_ryxtjl_guj_016">
+    <Item item="item_20240611_cz_fc_001" min="6" max="6" />
+    <Item item="item_wlzfzwl_guj001" min="5" max="5" />
+  </Box>
+  <Box id="box_gumu_ryxtjl_guj_017">
+    <Item item="item_20240611_cz_fc_001" min="8" max="8" />
+    <Item item="box_daily_skill" min="1" max="1" />
+    <Item item="additem_0010" min="1" max="1" />
+  </Box>
+  <Box id="box_gumu_ryxtjl_guj_018">
+    <Item item="item_20240611_cz_fc_001" min="8" max="8" />
+    <Item item="equip_tihuan_601_suipian" min="5" max="5" />
+    <Item item="item_wlzfzwl_guj001" min="5" max="5" />
+  </Box>
+  <Box id="box_gumu_ryxtjl_guj_019">
+    <Item item="item_20240611_cz_fc_001" min="6" max="6" />
+    <Item item="box_daily_skill" min="2" max="2" />
+  </Box>
+  <Box id="box_gumu_ryxtjl_guj_020">
+    <Item item="item_20240611_cz_fc_001" min="6" max="6" />
+    <Item item="item_wlzfzwl_guj001" min="5" max="5" />
+    <Item item="additem_0010" min="2" max="2" />
+  </Box>
+  <Box id="box_gumu_ryxtjl_guj_021">
+    <Item item="item_20240611_cz_fc_001" min="6" max="6" />
+    <Item item="cjbook_CS_sl_lzs" min="1" max="1" />
+  </Box>
+  <Box id="box_gumu_ryxtjl_guj_022">
+    <Item item="item_20240611_cz_fc_001" min="6" max="6" />
+    <Item item="equip_tihuan_601_suipian" min="5" max="5" />
+    <Item item="item_wlzfzwl_guj001" min="5" max="5" />
+  </Box>
+  <Box id="box_gumu_ryxtjl_guj_023">
+    <Item item="item_20240611_cz_fc_001" min="8" max="8" />
+    <Item item="item_wlzfzwl_guj001" min="5" max="5" />
+    <Item item="newtreasure_grave" min="30" max="30" />
+  </Box>
+  <Box id="box_gumu_ryxtjl_guj_024">
+    <Item item="item_20240611_cz_fc_001" min="8" max="8" />
+    <Item item="cjbook_CS_sl_lzs" min="1" max="1" />
+  </Box>
+  <Box id="box_gumu_ryxtjl_guj_025">
+    <Item item="item_20240611_cz_fc_001" min="6" max="6" />
+    <Item item="box_daily_skill" min="2" max="2" />
+  </Box>
+  <Box id="box_gumu_ryxtjl_guj_026">
+    <Item item="item_20240611_cz_fc_001" min="6" max="6" />
+    <Item item="item_wlzfzwl_guj001" min="5" max="5" />
+    <Item item="additem_0010" min="2" max="2" />
+  </Box>
+  <Box id="box_gumu_ryxtjl_guj_027">
+    <Item item="item_20240611_cz_fc_001" min="6" max="6" />
+    <Item item="cjbook_CS_sl_lzs" min="1" max="1" />
+  </Box>
+  <Box id="box_gumu_ryxtjl_guj_028">
+    <Item item="item_20240611_cz_fc_001" min="6" max="6" />
+    <Item item="card_item_11734" min="1" max="1" />
+  </Box>
+  <Box id="box_gumu_ryxtjl_guj_029">
+    <Item item="item_20240611_cz_fc_001" min="8" max="8" />
+    <Item item="equip_tihuan_601_suipian" min="5" max="5" />
+    <Item item="item_wlzfzwl_guj001" min="5" max="5" />
+  </Box>
+  <Box id="box_gumu_ryxtjl_guj_030">
+    <Item item="item_20240611_cz_fc_001" min="8" max="8" />
+    <Item item="cjbook_CS_sl_lzs" min="2" max="2" />
+  </Box>
+  <Box id="box_gumu_ryxtjl_guj_031">
+    <Item item="item_20240611_cz_fc_001" min="6" max="6" />
+    <Item item="box_daily_skill" min="3" max="3" />
+  </Box>
+  <Box id="box_gumu_ryxtjl_guj_032">
+    <Item item="item_20240611_cz_fc_001" min="6" max="6" />
+    <Item item="item_wlzfzwl_guj001" min="5" max="5" />
+    <Item item="additem_0010" min="2" max="2" />
+  </Box>
+  <Box id="box_gumu_ryxtjl_guj_033">
+    <Item item="item_20240611_cz_fc_001" min="6" max="6" />
+    <Item item="equip_tihuan_601_suipian" min="10" max="10" />
+    <Item item="item_wlzfzwl_guj001" min="5" max="5" />
+  </Box>
+  <Box id="box_gumu_ryxtjl_guj_034">
+    <Item item="item_20240611_cz_fc_001" min="6" max="6" />
+    <Item item="card_item_11750" min="1" max="1" />
+  </Box>
+  <Box id="box_gumu_ryxtjl_guj_035">
+    <Item item="item_20240611_cz_fc_001" min="8" max="8" />
+    <Item item="cjbook_CS_sl_lzs" min="2" max="2" />
+  </Box>
+  <Box id="box_gumu_ryxtjl_guj_036">
+    <Item item="item_20240611_cz_fc_001" min="8" max="8" />
+    <Item item="cjbook_CS_sl_lzs" min="3" max="3" />
   </Box>
   <Box id="box_gun_60201">
     <Item item="gun_60201" min="1" max="1" />
@@ -23499,6 +23773,7 @@
     <Item item="additem_0010" min="1" max="1" />
     <Item item="qizhen_duihuanquan" min="5" max="5" />
     <Item item="item_gumu_zhouchang_007" min="2" max="2" />
+    <Item item="growitem_1" min="2" max="2" />
     <Item item="item_wgm_fanshenwan" min="2" max="2" />
     <Item item="item_wgm_huxindan" min="2" max="2" />
     <Item item="item_202512_cll" min="1" max="1" />
@@ -23643,6 +23918,11 @@
   <Box id="box_hd_xyf_madh">
     <Item item="equip_tihuan_601" min="10" max="10" />
   </Box>
+  <Box id="box_hd_zdld">
+    <Item item="ydhd_lidan_001" min="5" max="5" />
+    <Item item="ydhd_lidan_002" min="5" max="5" />
+    <Item item="ydhd_lidan_003" min="5" max="5" />
+  </Box>
   <Box id="box_hd_zdsz">
     <Item item="zadan_01" min="1" max="1" />
   </Box>
@@ -23737,6 +24017,10 @@
   </Box>
   <Box id="box_hgsq_cj_swl_001">
     <Item item="wjcjbook_CS_dgbf_hgsq" min="1" max="1" />
+  </Box>
+  <Box id="box_hgsq_gp_swl_001">
+    <Item item="book_CS_gb_dgbf06_rm" min="1" max="1" />
+    <Item item="book_wj_combo_CS_gb_dgbf06_power" min="1" max="1" />
   </Box>
   <Box id="box_hgym_draw_rank001">
     <Item item="add_prop_item00015" min="5" max="5" />
@@ -23859,6 +24143,10 @@
     <Item item="box_qgmj_001" min="1" max="1" />
     <Item item="additem_0011" min="10" max="10" />
     <Item item="item_lzy_cbt_yddy001" min="10" max="10" />
+  </Box>
+  <Box id="box_hhzl_swl_001">
+    <Item item="additem_0020" min="2" max="2" />
+    <Item item="faculty_event_02" min="2" max="2" />
   </Box>
   <Box id="box_hlyxlb_001">
     <Item item="additem_0011" min="5" max="5" />
@@ -24322,6 +24610,57 @@
   <Box id="box_huodong_xsyy2">
     <Item item="item_wqlk_01" min="10" max="10" />
   </Box>
+  <Box id="box_hw_fb_10401ywt">
+    <Item item="hw_fb_10401ywt" min="100" max="100" />
+  </Box>
+  <Box id="box_hw_fb_10601ywt">
+    <Item item="hw_fb_10601ywt" min="100" max="100" />
+  </Box>
+  <Box id="box_hw_fb_10801ywt">
+    <Item item="hw_fb_10801ywt" min="100" max="100" />
+  </Box>
+  <Box id="box_hw_fb_11001ywt">
+    <Item item="hw_fb_11001ywt" min="100" max="100" />
+  </Box>
+  <Box id="box_hw_fb_20401ywt">
+    <Item item="hw_fb_20401ywt" min="100" max="100" />
+  </Box>
+  <Box id="box_hw_fb_20501ywt">
+    <Item item="hw_fb_20501ywt" min="100" max="100" />
+  </Box>
+  <Box id="box_hw_fb_20601ywt">
+    <Item item="hw_fb_20601ywt" min="100" max="100" />
+  </Box>
+  <Box id="box_hw_fb_20801ywt">
+    <Item item="hw_fb_20801ywt" min="100" max="100" />
+  </Box>
+  <Box id="box_hw_fb_21001ywt">
+    <Item item="hw_fb_21001ywt" min="100" max="100" />
+  </Box>
+  <Box id="box_hw_fb_30401ywt">
+    <Item item="hw_fb_30401ywt" min="100" max="100" />
+  </Box>
+  <Box id="box_hw_fb_30601ywt">
+    <Item item="hw_fb_30601ywt" min="100" max="100" />
+  </Box>
+  <Box id="box_hw_fb_30801ywt">
+    <Item item="hw_fb_30801ywt" min="100" max="100" />
+  </Box>
+  <Box id="box_hw_fb_31001ywt">
+    <Item item="hw_fb_31001ywt" min="100" max="100" />
+  </Box>
+  <Box id="box_hw_fb_40401ywt">
+    <Item item="hw_fb_40401ywt" min="100" max="100" />
+  </Box>
+  <Box id="box_hw_fb_40601ywt">
+    <Item item="hw_fb_40601ywt" min="100" max="100" />
+  </Box>
+  <Box id="box_hw_fb_40801ywt">
+    <Item item="hw_fb_40801ywt" min="100" max="100" />
+  </Box>
+  <Box id="box_hw_fb_41001ywt">
+    <Item item="hw_fb_41001ywt" min="100" max="100" />
+  </Box>
   <Box id="box_hyyxghrz_fc_001">
     <Item item="item_wgm_fanshenwan" min="5" max="5" />
     <Item item="item_wgm_huxindan" min="5" max="5" />
@@ -24369,6 +24708,12 @@
     <Item item="item_jindi_duihuan" min="5" max="5" />
   </Box>
   <Box id="box_item_smsp_001">
+    <Item item="item_smsp_001" min="20" max="20" />
+  </Box>
+  <Box id="box_item_smsp_002">
+    <Item item="item_smsp_001" min="2" max="2" />
+  </Box>
+  <Box id="box_item_smsp_003">
     <Item item="item_smsp_001" min="20" max="20" />
   </Box>
   <Box id="box_item_xiakedao_haidibaoxiang_1">
@@ -28083,6 +28428,28 @@
   <Box id="box_lxcjlb_fc_003">
     <Item item="additem_0020" min="20" max="20" />
   </Box>
+  <Box id="box_lyyy_swl_001">
+    <Item item="Tab_g_shoes_031" min="500" max="500" />
+  </Box>
+  <Box id="box_lyyy_swl_002">
+    <Item item="Tab_g_shoes_031" min="1000" max="1000" />
+  </Box>
+  <Box id="box_lyyy_swl_003">
+    <Item item="Tab_g_shoes_031" min="1500" max="1500" />
+    <Item item="item_cyqz_swl_001" min="1" max="1" />
+  </Box>
+  <Box id="box_lyyy_swl_004">
+    <Item item="Tab_g_shoes_031" min="2000" max="2000" />
+    <Item item="item_cyqz_swl_001" min="1" max="1" />
+  </Box>
+  <Box id="box_lyyy_swl_005">
+    <Item item="Tab_g_shoes_031" min="2500" max="2500" />
+    <Item item="item_cyqz_swl_001" min="2" max="2" />
+  </Box>
+  <Box id="box_lyyy_swl_006">
+    <Item item="Tab_g_shoes_031" min="3000" max="3000" />
+    <Item item="item_cyqz_swl_001" min="3" max="3" />
+  </Box>
   <Box id="box_lzy_2017_ergjb001">
     <Item item="additem_0010" min="1" max="1" />
     <Item item="zhenqi_activity_002" min="5" max="5" />
@@ -28272,6 +28639,9 @@
     <Item item="equip_duihuan_002" min="1" max="1" />
     <Item item="card_item_11671" min="1" max="1" />
   </Box>
+  <Box id="box_lzy_20260805hd_2zzfwzpz">
+    <Item item="tab_card_001" min="2" max="2" />
+  </Box>
   <Box id="box_lzy_2026duanwu_001">
     <Item item="box_power_redeem_fc" min="1" max="1" />
     <Item item="item_qingming_qld_fc_001" min="2" max="2" />
@@ -28340,6 +28710,14 @@
   </Box>
   <Box id="box_lzy_cbt_wxdh003">
     <Item item="book_CS_jy_xsd03" min="3" max="3" />
+  </Box>
+  <Box id="box_lzy_citan_01_010">
+    <Item item="pro_ng_jy_003_1" min="1" max="1" />
+    <Item item="faculty_yanwu_jhdw06" min="20" max="20" />
+  </Box>
+  <Box id="box_lzy_citan_02_010">
+    <Item item="pro_ng_gb_002_1" min="1" max="1" />
+    <Item item="faculty_yanwu_jhdw06" min="20" max="20" />
   </Box>
   <Box id="box_lzy_duanwu_001">
     <Item item="box_power_redeem_fc" min="1" max="1" />
@@ -28515,7 +28893,6 @@
     <Item item="item_20260326_rylp_fc_001" min="1" max="1" />
   </Box>
   <Box id="box_lzy_hyd2021_rc004">
-    <Item item="binglu112" min="1" max="1" />
     <Item item="item_exchange_xm_mark" min="3" max="3" />
     <Item item="item_wqlk_01" min="5" max="5" />
     <Item item="item_exchange_xm_mark_01" min="8" max="8" />
@@ -28695,7 +29072,7 @@
     <Item item="gujxjmj_CS_wd_qfjf" min="1" max="1" />
   </Box>
   <Box id="box_lzy_mpydjlb_wd_jn02">
-    <Item item="gujxjmj_CS_wd_tjj" min="1" max="1" />
+    <Item item="card_item_11763" min="1" max="1" />
   </Box>
   <Box id="box_lzy_mpydjlb_wxp_jn01">
     <Item item="gujxjmj_CS_jh_yss" min="1" max="1" />
@@ -28711,6 +29088,10 @@
   </Box>
   <Box id="box_lzy_mpydjlb_xt_jn03">
     <Item item="gujxjmj_CS_xt_xjj" min="1" max="1" />
+  </Box>
+  <Box id="box_lzy_qdjjhd_qdfl">
+    <Item item="box_20171010_ryfyb_guj_001" min="1" max="1" />
+    <Item item="box_20171030_drjjb" min="1" max="1" />
   </Box>
   <Box id="box_lzy_qxqd20230111_dblb">
     <Item item="box_guildwar_kuafuchenjiu_219" min="100" max="100" />
@@ -28788,7 +29169,7 @@
     <Item item="equip_duihuan_002" min="10" max="10" />
   </Box>
   <Box id="box_lzy_qxqd_10jzynnxd">
-    <Item item="item_lzy_cbt_yddy001" min="10" max="10" />
+    <Item item="itm_neixiu_07" min="10" max="10" />
   </Box>
   <Box id="box_lzy_qxqd_10qhnsd">
     <Item item="Game_growitem_5" min="10" max="10" />
@@ -29056,7 +29437,8 @@
     <Item item="newtreasure_grave" min="1" max="1" />
   </Box>
   <Box id="box_lzy_smzb_biaoxian">
-    <Item item="box_dy_201711gp" min="1" max="1" />
+    <Item item="zhenqi_item_001" min="1" max="1" />
+    <Item item="item_lzy_smzb_dh001" min="10" max="10" />
   </Box>
   <Box id="box_lzy_smzb_btbc001">
     <Item item="faculty_bhzc_lzy002" min="5" max="5" />
@@ -29138,9 +29520,11 @@
     <Item item="box_lzy_smzb_biaoxian" min="1" max="1" />
   </Box>
   <Box id="box_lzy_smzb_dzjl_yin_b">
+    <Item item="faculty_yanwu_lzyty002" min="25" max="25" />
     <Item item="itm_neixiu_02" min="1" max="1" />
-    <Item item="growitem_24" min="2" max="2" />
+    <Item item="growitem_3" min="2" max="2" />
     <Item item="item_lzy_smzb_dh001" min="20" max="20" />
+    <Item item="faculty_yanwu_lzysmzb001" min="5" max="5" />
     <Item item="box_lzy_smzb_qinggong" min="1" max="1" />
     <Item item="box_lzy_smzb_biaoxian" min="1" max="1" />
   </Box>
@@ -29267,6 +29651,9 @@
   </Box>
   <Box id="box_lzy_smzb_qinggong">
     <Item item="item_lzy_smzb_dh001" min="3" max="3" />
+  </Box>
+  <Box id="box_lzy_smzb_xwgz_ys">
+    <Item item="faculty_yanwu_lzyysmp004" min="1" max="1" />
   </Box>
   <Box id="box_lzy_tiguan_dual_phb001">
     <Item item="item_title_4137" min="1" max="1" />
@@ -29865,7 +30252,7 @@
     <Item item="box_power_redeem_fc" min="6" max="6" />
   </Box>
   <Box id="box_mobilemonthdrawprize_new02">
-    <Item item="box_power_redeem_fc" min="6" max="6" />
+    <Item item="box_power_redeem_fc" min="1" max="1" />
   </Box>
   <Box id="box_mobilemonthdrawprize_new03">
     <Item item="box_power_redeem_fc" min="6" max="6" />
@@ -30717,6 +31104,78 @@
   <Box id="box_ng_zslb6n_fc_001">
     <Item item="item_exchange_xm_mark" min="10" max="10" />
   </Box>
+  <Box id="box_nh_zls_2n">
+    <Item item="ng_book_nh_00101" min="24" max="24" />
+  </Box>
+  <Box id="box_nh_zls_3n">
+    <Item item="ng_book_nh_00102" min="36" max="36" />
+  </Box>
+  <Box id="box_nh_zls_4n">
+    <Item item="ng_book_nh_00103" min="49" max="49" />
+  </Box>
+  <Box id="box_nh_zls_5n">
+    <Item item="ng_book_nh_00105" min="59" max="59" />
+  </Box>
+  <Box id="box_nh_zls_6n">
+    <Item item="ng_book_nh_00106" min="72" max="72" />
+  </Box>
+  <Box id="box_nhgx_hyj_001">
+    <Item item="faculty_event_02" min="2" max="2" />
+  </Box>
+  <Box id="box_nhgx_hyj_002">
+    <Item item="faculty_event_02" min="2" max="2" />
+  </Box>
+  <Box id="box_nhgx_hyj_003">
+    <Item item="faculty_event_02" min="2" max="2" />
+  </Box>
+  <Box id="box_nhgx_hyj_004">
+    <Item item="faculty_event_02" min="2" max="2" />
+  </Box>
+  <Box id="box_nhgx_hyj_005">
+    <Item item="faculty_event_02" min="2" max="2" />
+    <Item item="Tab_g_shoes_031" min="8000" max="8000" />
+  </Box>
+  <Box id="box_nhgx_hyj_006">
+    <Item item="faculty_event_02" min="2" max="2" />
+    <Item item="Tab_g_shoes_031" min="8000" max="8000" />
+  </Box>
+  <Box id="box_nhgx_hyj_007">
+    <Item item="faculty_event_02" min="2" max="2" />
+    <Item item="Tab_g_shoes_031" min="8000" max="8000" />
+  </Box>
+  <Box id="box_nhgx_hyj_008">
+    <Item item="faculty_event_02" min="2" max="2" />
+  </Box>
+  <Box id="box_nhgx_hyj_009">
+    <Item item="faculty_event_02" min="2" max="2" />
+  </Box>
+  <Box id="box_nhgx_hyj_010">
+    <Item item="faculty_event_02" min="10" max="10" />
+    <Item item="Tab_g_shoes_031" min="15000" max="15000" />
+  </Box>
+  <Box id="box_nhgx_hyj_011">
+    <Item item="faculty_event_02" min="2" max="2" />
+    <Item item="add_prop_item00023" min="200" max="200" />
+  </Box>
+  <Box id="box_nhgx_hyj_012">
+    <Item item="faculty_event_02" min="2" max="2" />
+    <Item item="add_prop_item00023" min="200" max="200" />
+  </Box>
+  <Box id="box_nhgx_hyj_013">
+    <Item item="faculty_event_02" min="2" max="2" />
+    <Item item="add_prop_item00023" min="200" max="200" />
+  </Box>
+  <Box id="box_nhgx_hyj_014">
+    <Item item="faculty_event_02" min="2" max="2" />
+    <Item item="add_prop_item00023" min="200" max="200" />
+  </Box>
+  <Box id="box_nhgx_hyj_015">
+    <Item item="faculty_event_02" min="2" max="2" />
+    <Item item="Tab_g_shoes_031" min="15000" max="15000" />
+  </Box>
+  <Box id="box_nhgxzx_swl_001">
+    <Item item="Tab_g_shoes_031" min="3000" max="3000" />
+  </Box>
   <Box id="box_nlb_bczsdyb_fc_004">
     <Item item="may_lifeitem_3" min="2" max="2" />
     <Item item="zhenqi_match_002_15d" min="30" max="30" />
@@ -31175,12 +31634,18 @@
     <Item item="box_redeem_menpaipaizi" min="2" max="2" />
   </Box>
   <Box id="box_power_redeem_fc">
+    <Item item="additem_0020_4" min="1" max="1" />
+    <Item item="faculty_event_02_2" min="10" max="10" />
+    <Item item="zhenqi_activity_001_2" min="25" max="25" />
+    <Item item="item_honor_school09" min="5" max="5" />
+  </Box>
+  <Box id="box_power_redeem_fc_1d">
     <Item item="additem_0020_30_swl" min="1" max="1" />
     <Item item="CurFillValue_item_001_fc" min="10" max="10" />
     <Item item="yp_donghai_02" min="25" max="25" />
     <Item item="box_redeem_menpaipaizi" min="1" max="1" />
   </Box>
-  <Box id="box_power_redeem_fc_1d">
+  <Box id="box_power_redeem_fc_1d_fc">
     <Item item="additem_0020_30_swl" min="1" max="1" />
     <Item item="CurFillValue_item_001_fc" min="10" max="10" />
     <Item item="yp_donghai_02" min="25" max="25" />
@@ -32665,6 +33130,7 @@
   </Box>
   <Box id="box_pzs_menpai_001">
     <Item item="gujxjmj_CS_sl_djgq" min="1" max="1" />
+    <Item item="gujxjmj_CS_slzp_lzs" min="1" max="1" />
     <Item item="gujxjmj_CS_sl_chpdg" min="1" max="1" />
     <Item item="gujxjmj_CS_dm_qys" min="1" max="1" />
     <Item item="newdataosha_chengdu_028" min="1" max="1" />
@@ -32690,7 +33156,6 @@
     <Item item="gujxjmj_CS_jh_yss" min="1" max="1" />
     <Item item="gujxjmj_CS_jh_jymg" min="1" max="1" />
     <Item item="gujxjmj_CS_jh_jgsj" min="1" max="1" />
-    <Item item="pz_new_CS_jh_xlj" min="1" max="1" />
   </Box>
   <Box id="box_pzs_menpai_002">
     <Item item="item_mmus_dy_01" min="1" max="1" />
@@ -32719,7 +33184,7 @@
     <Item item="gujxjmj_CS_jl_dmssj" min="1" max="1" />
     <Item item="home_ms_05" min="8" max="8" />
     <Item item="gujxjmj_CS_wxj_qzwds" min="1" max="1" />
-    <Item item="pz_new_CS_wxj_gyxhj" min="1" max="1" />
+    <Item item="newdataosha_chengdu_027" min="1" max="1" />
   </Box>
   <Box id="box_pzs_menpai_003">
     <Item item="gujxjmj_CS_jh_lydgd" min="1" max="1" />
@@ -32740,12 +33205,12 @@
     <Item item="gujxjmj_CS_kl_ymchj" min="1" max="1" />
     <Item item="gujxjmj_CS_kl_syl" min="1" max="1" />
     <Item item="gujxjmj_CS_wd_qfjf" min="1" max="1" />
-    <Item item="gujxjmj_CS_wd_tjj" min="1" max="1" />
+    <Item item="card_item_11763" min="1" max="1" />
     <Item item="test_CS_lyjf" min="1" max="1" />
     <Item item="gujxjmj_CS_wdzp_tjq" min="1" max="1" />
     <Item item="gujxjmj_CS_wd_rzrj" min="1" max="1" />
     <Item item="gujxjmj_CS_gm_txjj" min="1" max="1" />
-    <Item item="pz_new_CS_gm_ynsxj" min="1" max="1" />
+    <Item item="gujxjmj_CS_gm_ynsxj" min="1" max="1" />
   </Box>
   <Box id="box_pzs_slwyqm_001">
     <Item item="gujxjmj_CS_jh_lhbwq" min="1" max="1" />
@@ -33065,7 +33530,7 @@
     <Item item="TaskItemClone_001011" min="1" max="1" />
   </Box>
   <Box id="box_qyjl_jz006">
-    <Item item="item_dfzyb_017" min="1" max="1" />
+    <Item item="add_prop_item00031" min="1" max="1" />
   </Box>
   <Box id="box_qyjl_jz007">
     <Item item="item_mrzyb_003" min="1" max="1" />
@@ -33074,10 +33539,10 @@
     <Item item="taskitem_048cc" min="1" max="1" />
   </Box>
   <Box id="box_qyjl_jz014">
-    <Item item="item_dfzyb_017" min="1" max="1" />
+    <Item item="add_prop_item00031" min="1" max="1" />
   </Box>
   <Box id="box_qyjl_sz004">
-    <Item item="item_dfzyb_017" min="1" max="1" />
+    <Item item="add_prop_item00031" min="1" max="1" />
   </Box>
   <Box id="box_qyjl_sz005">
     <Item item="taskitem_048cc" min="1" max="1" />
@@ -33997,7 +34462,7 @@
     <Item item="xueweitool_2705" min="1" max="1" />
   </Box>
   <Box id="box_shp_2019_10_10">
-    <Item item="zhenqi_match_002" min="5" max="5" />
+    <Item item="zhenqi_match_002_1d" min="5" max="5" />
   </Box>
   <Box id="box_shp_2019_10_14">
     <Item item="item_wgm_huxindan" min="20" max="20" />
@@ -34041,11 +34506,11 @@
   </Box>
   <Box id="box_shp_2020_task_004">
     <Item item="Item_5nei_duihuan" min="200" max="200" />
-    <Item item="item_4nei_taowa_005" min="1" max="1" />
+    <Item item="item_4nei_taowa_004" min="1" max="1" />
   </Box>
   <Box id="box_shp_2020_task_005">
     <Item item="xueweitool_duihuan_normal_05" min="1" max="1" />
-    <Item item="item_5nei_taowa_001" min="1" max="1" />
+    <Item item="item_4nei_taowa_005" min="1" max="1" />
   </Box>
   <Box id="box_shp_2020_task_006">
     <Item item="equip_tihuan_601" min="2" max="2" />
@@ -34224,6 +34689,9 @@
     <Item item="item_wgm_huxindan_1d" min="2" max="2" />
     <Item item="item_trans_shp_2023216_b" min="2" max="2" />
   </Box>
+  <Box id="box_shp_2023531_a">
+    <Item item="Item_cwqy_taozi" min="1" max="1" />
+  </Box>
   <Box id="box_shp_2023_task_002">
     <Item item="treasure_skill_reset" min="50" max="50" />
     <Item item="faculty_event_cj_02_jhwxjx" min="20" max="20" />
@@ -34381,6 +34849,57 @@
   </Box>
   <Box id="box_shp_2025918_002">
     <Item item="item_exchange_xm_mark" min="30" max="30" />
+  </Box>
+  <Box id="box_shp_20261015b_013">
+    <Item item="ganenlidai_box_007" min="1" max="1" />
+  </Box>
+  <Box id="box_shp_20261015d_001">
+    <Item item="equip_tihuan_501" min="1" max="1" />
+    <Item item="equip_tihuan_601" min="1" max="1" />
+    <Item item="item_ngw_ngcj_tips" min="1" max="1" />
+    <Item item="ganenlidai_box_007" min="1" max="1" />
+  </Box>
+  <Box id="box_shp_20261015d_002">
+    <Item item="equip_tihuan_501" min="1" max="1" />
+    <Item item="equip_tihuan_601" min="1" max="1" />
+    <Item item="item_ngw_ngcj_tips" min="1" max="1" />
+    <Item item="ganenlidai_box_007" min="1" max="1" />
+  </Box>
+  <Box id="box_shp_20261015d_003">
+    <Item item="equip_tihuan_501" min="1" max="1" />
+    <Item item="equip_tihuan_601" min="1" max="1" />
+    <Item item="item_ngw_ngcj_tips" min="1" max="1" />
+    <Item item="ganenlidai_box_007" min="1" max="1" />
+  </Box>
+  <Box id="box_shp_20261015d_004">
+    <Item item="equip_tihuan_501" min="1" max="1" />
+    <Item item="equip_tihuan_601" min="1" max="1" />
+    <Item item="item_ngw_ngcj_tips" min="1" max="1" />
+    <Item item="ganenlidai_box_007" min="1" max="1" />
+  </Box>
+  <Box id="box_shp_20261015e_001">
+    <Item item="faculty_event_02" min="1" max="1" />
+    <Item item="zhenqi_activity_001_d" min="1" max="1" />
+    <Item item="box_shp_20261015f_001" min="1" max="1" />
+    <Item item="box_shp_20261015f_002" min="1" max="1" />
+  </Box>
+  <Box id="box_shp_20261015e_002">
+    <Item item="faculty_event_02" min="1" max="1" />
+    <Item item="zhenqi_activity_001_d" min="1" max="1" />
+    <Item item="box_shp_20261015f_001" min="1" max="1" />
+    <Item item="box_shp_20261015f_002" min="1" max="1" />
+  </Box>
+  <Box id="box_shp_20261015e_003">
+    <Item item="faculty_event_02" min="1" max="1" />
+    <Item item="zhenqi_activity_001_d" min="1" max="1" />
+    <Item item="box_shp_20261015f_001" min="1" max="1" />
+    <Item item="box_shp_20261015f_002" min="1" max="1" />
+  </Box>
+  <Box id="box_shp_20261015e_004">
+    <Item item="faculty_event_02" min="1" max="1" />
+    <Item item="zhenqi_activity_001_d" min="1" max="1" />
+    <Item item="box_shp_20261015f_001" min="1" max="1" />
+    <Item item="box_shp_20261015f_002" min="1" max="1" />
   </Box>
   <Box id="box_shp_2026129_001">
     <Item item="item_wgm_huxindan" min="2" max="2" />
@@ -37012,7 +37531,7 @@
     <Item item="item_exchange_xm_mark" min="20" max="20" />
   </Box>
   <Box id="box_weixin_xkl">
-    <Item item="item_Labour_Day" min="10" max="10" />
+    <Item item="tiguan_ward_item_01" min="10" max="10" />
   </Box>
   <Box id="box_wgl_1">
     <Item item="book_CS_by_wgl0101" min="1" max="1" />
@@ -38047,6 +38566,7 @@
     <Item item="size_02" min="1" max="1" />
     <Item item="yaopin90028" min="10" max="10" />
     <Item item="item_wqlk_01" min="2" max="2" />
+    <Item item="growitem_1" min="1" max="1" />
     <Item item="box_wwdz_cdjh_ma_03" min="1" max="1" />
   </Box>
   <Box id="box_wwdz_cdjh_ma_03">
@@ -38072,6 +38592,7 @@
     <Item item="item_exchange_xm_mark" min="5" max="5" />
   </Box>
   <Box id="box_wwdz_dztx_ma">
+    <Item item="growitem_1" min="3" max="3" />
     <Item item="newworld_yueli_003" min="1" max="1" />
     <Item item="item_exchange_xm_mark" min="5" max="5" />
     <Item item="item_wgm_fanshenwan" min="3" max="3" />
@@ -38082,6 +38603,7 @@
     <Item item="cs_shejian_1014" min="5" max="5" />
     <Item item="cs_shejian_1002" min="5" max="5" />
     <Item item="item_wgm_fanshenwan" min="5" max="5" />
+    <Item item="growitem_1" min="5" max="5" />
     <Item item="sd_010" min="1" max="1" />
     <Item item="may_lifeitem_3" min="5" max="5" />
     <Item item="yp_donghai_02" min="5" max="5" />
@@ -38098,6 +38620,7 @@
     <Item item="size_02" min="1" max="1" />
     <Item item="yaopin90028" min="10" max="10" />
     <Item item="item_wqlk_01" min="2" max="2" />
+    <Item item="growitem_1" min="1" max="1" />
     <Item item="box_wwdz_wlzs_ma_03" min="1" max="1" />
   </Box>
   <Box id="box_wwdz_wlzs_ma_03">
@@ -38124,6 +38647,7 @@
     <Item item="item_Labour_Day" min="5" max="5" />
   </Box>
   <Box id="box_wwdz_wwdz_ma">
+    <Item item="growitem_1" min="3" max="3" />
     <Item item="newworld_yueli_003" min="1" max="1" />
     <Item item="item_exchange_xm_mark" min="5" max="5" />
     <Item item="yaopin91003" min="3" max="3" />
@@ -38141,6 +38665,7 @@
     <Item item="item_exchange_xm_mark" min="5" max="5" />
   </Box>
   <Box id="box_wwdz_xyfm_ma">
+    <Item item="growitem_1" min="3" max="3" />
     <Item item="newworld_yueli_003" min="1" max="1" />
     <Item item="item_exchange_xm_mark" min="5" max="5" />
     <Item item="tiguan_reset_item_03" min="3" max="3" />
@@ -38158,6 +38683,7 @@
     <Item item="size_02" min="1" max="1" />
     <Item item="yaopin90028" min="10" max="10" />
     <Item item="item_Labour_Day" min="2" max="2" />
+    <Item item="growitem_1" min="1" max="1" />
     <Item item="box_wwdz_yttx_ma_03" min="1" max="1" />
   </Box>
   <Box id="box_wwdz_yttx_ma_03">
@@ -39049,7 +39575,7 @@
     <Item item="item_exchange_xm_mark_01" min="10" max="10" />
   </Box>
   <Box id="box_xmqy_wyfmp">
-    <Item item="item_exchange_xm_mark" min="1" max="1" />
+    <Item item="item_exchange_xm_mark" min="10" max="10" />
   </Box>
   <Box id="box_xrfchl_lzy_001">
     <Item item="additem_0011" min="40" max="40" />
@@ -39759,6 +40285,9 @@
     <Item item="item_dwtdh_axy_fc" min="10" max="10" />
     <Item item="binglu113" min="2" max="2" />
     <Item item="item_clone_damage0" min="2" max="2" />
+  </Box>
+  <Box id="box_yqd_xlg_ma">
+    <Item item="additem_0009" min="15" max="15" />
   </Box>
   <Box id="box_ysbp_huigui_001">
     <Item item="additem_0011" min="20" max="20" />
@@ -40571,6 +41100,12 @@
   <Box id="box_zhanling_13clq400">
     <Item item="newtreasure_grave" min="400" max="400" />
   </Box>
+  <Box id="box_zhanling_14clq100">
+    <Item item="newtreasure_grave" min="100" max="100" />
+  </Box>
+  <Box id="box_zhanling_14clq400">
+    <Item item="newtreasure_grave" min="400" max="400" />
+  </Box>
   <Box id="box_zhanling_3clq100">
     <Item item="newtreasure_grave" min="100" max="100" />
   </Box>
@@ -40734,6 +41269,26 @@
     <Item item="gumu_special_002" min="1" max="1" />
   </Box>
   <Box id="box_zhanling_dy_1306">
+    <Item item="faculty_event_02" min="20" max="20" />
+    <Item item="additem_0010" min="1" max="1" />
+    <Item item="zhenqi_match_002" min="2" max="2" />
+    <Item item="qizhen_duihuanquan" min="10" max="10" />
+    <Item item="box_daily_skill" min="1" max="1" />
+    <Item item="tab_card_002" min="1" max="1" />
+    <Item item="gumu_special_002" min="1" max="1" />
+  </Box>
+  <Box id="box_zhanling_dy_1401">
+    <Item item="additem_0010" min="1" max="1" />
+    <Item item="box_djlb_kcjn02" min="1" max="1" />
+  </Box>
+  <Box id="box_zhanling_dy_1402">
+    <Item item="faculty_event_02" min="20" max="20" />
+    <Item item="additem_0010" min="1" max="1" />
+    <Item item="zhenqi_match_002" min="2" max="2" />
+    <Item item="qizhen_duihuanquan" min="10" max="10" />
+    <Item item="gumu_special_002" min="1" max="1" />
+  </Box>
+  <Box id="box_zhanling_dy_1406">
     <Item item="faculty_event_02" min="20" max="20" />
     <Item item="additem_0010" min="1" max="1" />
     <Item item="zhenqi_match_002" min="2" max="2" />
@@ -41176,7 +41731,7 @@
     <Item item="qizhen_duihuanquan" min="30" max="30" />
     <Item item="box_hd_hdlz_01" min="2" max="2" />
     <Item item="gumu_special_002" min="3" max="3" />
-    <Item item="item_cwl_swl_001" min="1" max="1" />
+    <Item item="item_cj_2026_mark" min="1" max="1" />
   </Box>
   <Box id="box_zhanling_vip_1304">
     <Item item="faculty_event_02" min="80" max="80" />
@@ -41210,6 +41765,64 @@
     <Item item="gumu_special_002" min="3" max="3" />
   </Box>
   <Box id="box_zhanling_vip_1307">
+    <Item item="faculty_event_02" min="80" max="80" />
+    <Item item="additem_0010" min="3" max="3" />
+    <Item item="zhenqi_match_002" min="3" max="3" />
+    <Item item="box_20240919_dmfs_fc_001" min="4" max="4" />
+    <Item item="teamfaculty_event_06" min="10" max="10" />
+    <Item item="qizhen_duihuanquan" min="30" max="30" />
+    <Item item="box_daily_skill" min="3" max="3" />
+    <Item item="gumu_special_002" min="3" max="3" />
+  </Box>
+  <Box id="box_zhanling_vip_1401">
+    <Item item="additem_0010" min="2" max="2" />
+  </Box>
+  <Box id="box_zhanling_vip_1402">
+    <Item item="box_20240919_dmfs_fc_001" min="4" max="4" />
+    <Item item="teamfaculty_event_06" min="10" max="10" />
+  </Box>
+  <Box id="box_zhanling_vip_1403">
+    <Item item="faculty_event_02" min="80" max="80" />
+    <Item item="additem_0010" min="3" max="3" />
+    <Item item="zhenqi_match_002" min="3" max="3" />
+    <Item item="box_20240919_dmfs_fc_001" min="4" max="4" />
+    <Item item="teamfaculty_event_06" min="10" max="10" />
+    <Item item="qizhen_duihuanquan" min="30" max="30" />
+    <Item item="box_hd_hdlz_01" min="2" max="2" />
+    <Item item="gumu_special_002" min="3" max="3" />
+  </Box>
+  <Box id="box_zhanling_vip_1404">
+    <Item item="faculty_event_02" min="80" max="80" />
+    <Item item="additem_0010" min="3" max="3" />
+    <Item item="zhenqi_match_002" min="3" max="3" />
+    <Item item="box_20240919_dmfs_fc_001" min="4" max="4" />
+    <Item item="teamfaculty_event_06" min="10" max="10" />
+    <Item item="qizhen_duihuanquan" min="30" max="30" />
+    <Item item="box_20160419_wy5_fc" min="3" max="3" />
+    <Item item="gumu_special_002" min="3" max="3" />
+    <Item item="gumu_special_001" min="5" max="5" />
+  </Box>
+  <Box id="box_zhanling_vip_1405">
+    <Item item="faculty_event_02" min="80" max="80" />
+    <Item item="additem_0010" min="3" max="3" />
+    <Item item="zhenqi_match_002" min="3" max="3" />
+    <Item item="box_20240919_dmfs_fc_001" min="4" max="4" />
+    <Item item="teamfaculty_event_06" min="10" max="10" />
+    <Item item="qizhen_duihuanquan" min="30" max="30" />
+    <Item item="box_item_zhanling_dy_001" min="20" max="20" />
+    <Item item="gumu_special_002" min="3" max="3" />
+  </Box>
+  <Box id="box_zhanling_vip_1406">
+    <Item item="faculty_event_02" min="80" max="80" />
+    <Item item="additem_0010" min="3" max="3" />
+    <Item item="zhenqi_match_002" min="3" max="3" />
+    <Item item="box_20240919_dmfs_fc_001" min="4" max="4" />
+    <Item item="teamfaculty_event_06" min="10" max="10" />
+    <Item item="qizhen_duihuanquan" min="30" max="30" />
+    <Item item="box_daily_skill" min="1" max="1" />
+    <Item item="gumu_special_002" min="3" max="3" />
+  </Box>
+  <Box id="box_zhanling_vip_1407">
     <Item item="faculty_event_02" min="80" max="80" />
     <Item item="additem_0010" min="3" max="3" />
     <Item item="zhenqi_match_002" min="3" max="3" />
@@ -45534,6 +46147,7 @@
     <Item item="item_clone_damage0" min="3" max="3" />
     <Item item="backtown_tool" min="3" max="3" />
     <Item item="item_exchange_xm_mark" min="10" max="10" />
+    <Item item="growitem_1" min="10" max="10" />
     <Item item="binglu113" min="1" max="1" />
   </Box>
   <Box id="item_9yin_tq1">
@@ -45595,6 +46209,12 @@
   </Box>
   <Box id="item_lzy_20200312hd_qxl">
     <Item item="item_20200901_qxl_fc_001" min="1" max="1" />
+  </Box>
+  <Box id="item_lzy_zlcl_yzgd_002">
+    <Item item="item_lzy_zlcl_yzgd_003" min="1" max="1" />
+  </Box>
+  <Box id="item_lzy_zlcl_yzgd_004">
+    <Item item="item_lzy_zlcl_yzgd_002" min="10" max="10" />
   </Box>
   <Box id="item_nmp_sjjl001">
     <Item item="ng_book_sj_00101" min="1" max="1" />
@@ -48721,7 +49341,7 @@
     <Item item="item_mrzyb_003" min="1" max="1" />
   </Box>
   <Box id="tf_jn_sh_ks">
-    <Item item="item_dfzyb_017" min="1" max="1" />
+    <Item item="add_prop_item00031" min="1" max="1" />
   </Box>
   <Box id="tf_jn_sh_ml">
     <Item item="taskitem_048cc" min="1" max="1" />
@@ -48793,6 +49413,7 @@
   </Box>
   <Box id="weixin_duowan_002">
     <Item item="caiyao10197" min="10" max="10" />
+    <Item item="growitem_1" min="10" max="10" />
     <Item item="relive_clone_001" min="10" max="10" />
     <Item item="may_lifeitem_3" min="5" max="5" />
     <Item item="MOUNT_6_006_h" min="1" max="1" />
@@ -48802,6 +49423,7 @@
     <Item item="tiguan_reset_item_03" min="5" max="5" />
     <Item item="lilian_escort_005" min="5" max="5" />
     <Item item="fixitem_004" min="10" max="10" />
+    <Item item="growitem_1" min="10" max="10" />
     <Item item="may_lifeitem_3" min="5" max="5" />
     <Item item="itm_neixiu_02" min="5" max="5" />
     <Item item="caiyao10197" min="10" max="10" />
@@ -49031,7 +49653,7 @@
     <Item item="xindeyao17" min="10" max="10" />
   </Box>
   <Box id="xm_moneybag_001">
-    <Item item="TaskItemClone_003002" min="1" max="1" />
+    <Item item="add_money_item00001" min="50000" max="50000" />
   </Box>
   <Box id="yhg_jiangli_xyhn">
     <Item item="yhg_jiangli_gzl" min="1" max="1" />

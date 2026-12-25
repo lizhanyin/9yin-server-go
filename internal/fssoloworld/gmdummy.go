@@ -379,6 +379,8 @@ func (s *Server) afterNpcDeath(f *npcFighter, killer *Player) {
 	s.cloneOnNpcDeath(f, killer)
 	s.tiguanOnNpcDeath(f, killer) // 踢馆条件进度（tiguan.go；击杀者那一局的条件行对得上才记）
 	s.escortOnNpcDeath(f, killer) // 运镖劫匪 BOSS 倒了：全队提示（escort.go）
+	s.weatherWarOnNpcDeath(f, killer) // 大雾的江湖隐卫倒了：给击杀者开翻牌窗（weatherwar.go）
+	s.chahillOnNpcDeath(f, killer)    // 龙门客栈本层的怪倒了：大将计数、全灭过层（chahill.go）
 	s.markNpcDead(f, true)
 	f.mu.Lock()
 	deathSeq := f.deathSeq

@@ -72,6 +72,18 @@ func sameSceneDestination(pl *Player, dest sceneDestination) bool {
 }
 
 func (s *Server) transferPlayer(pl *Player, dest sceneDestination, source string) error {
+	return s.transferPlayerOpt(pl, dest, source, false)
+}
+
+// reenterScene 同场景重进（官服刺探接任务后的 0x0C → 0x0B 同场景：客户端界面整段重置）：
+// 走完整的切图序列，坐标不变。
+func (s *Server) reenterScene(pl *Player, source string) error {
+	dest := sceneDestination{Config: pl.roleState.Scene, Resource: pl.roleState.Resource, Position: pl.roleState.Position}
+	return s.transferPlayerOpt(pl, dest, source, true)
+}
+
+// transferPlayerOpt force＝目的地与当前场景相同也走完整重入（reenterScene）。
+func (s *Server) transferPlayerOpt(pl *Player, dest sceneDestination, source string, force bool) error {
 	if !pl.haveRoleState {
 		return errors.New("no role state (not entered)")
 	}
@@ -81,7 +93,7 @@ func (s *Server) transferPlayer(pl *Player, dest sceneDestination, source string
 	if dest.Config == "" || dest.Resource == "" {
 		return fmt.Errorf("bad destination (config=%q resource=%q)", dest.Config, dest.Resource)
 	}
-	sameScene := sameSceneDestination(pl, dest)
+	sameScene := sameSceneDestination(pl, dest) && !force
 	if sameScene {
 		s.closeCorpseLootBox(pl, true)
 		// 同场景传送：0x1F 落位 + 存档（gm tp 同款；不动 NPC 视口）。
@@ -147,7 +159,9 @@ func (s *Server) transferPlayer(pl *Player, dest sceneDestination, source string
 		s.sendToClient(pl, frame)
 	}
 	s.escortAbort(pl)                             // 运镖这一趟作废（撤 buff / 关窗 / 删记录要在 0x0C 之前；escort.go）
+	s.weatherWarLeave(pl)                         // 大雾这一场收掉（隐卫离场 / 翻牌窗关掉要在 0x0C 之前；weatherwar.go）
 	s.fleeLeave(pl, dest)                         // 遁入永夜停拍、摘阵营 buff（flee.go；这一趟自己的进场不算）
+	s.chahillLeave(pl, dest)                      // 龙门客栈这一趟作废（chahill.go；换层自己的重进不算）
 	s.tiguanAbort(pl)                             // 踢馆这一局作废（撤限时行、属性复位要在 0x0C 之前；tiguan.go）
 	s.teamFacultyAbort(pl)                        // 团练这一局作废（视图 49 与 CantMove 复位要在 0x0C 之前；teamfaculty.go）
 	s.taskSpawnAbort(pl)                          // 任务刷怪作废：还活着的怪发移除帧清掉（taskspawn.go）
@@ -190,6 +204,8 @@ func (s *Server) transferPlayer(pl *Player, dest sceneDestination, source string
 				name := ctx.SceneName
 				if strings.EqualFold(dest.Resource, fleeSceneResource) {
 					name = fleeSceneName // scenes.ini 没登记的场景解析不出显示名（遁入永夜，flee.go）
+				} else if strings.EqualFold(dest.Resource, chahillSceneResource) {
+					name = chahillSceneName // 同上（龙门客栈的虚无之境，chahill.go）
 				}
 				entry, err = entergen.EntrySceneFrame(ctx.Identity, dest.Config, dest.Resource, name, s.sceneEntryExtras(dest)...)
 			}
@@ -364,6 +380,7 @@ func (s *Server) reentryReady(pl *Player, pending *sceneSwitchState) {
 	//（weather.go；位次同登录进场段）。
 	sent += s.weatherEnterPush(pl)
 	sent += s.bodyEnterPush(pl) // 小体格的号补推体型属性批（bodysize.go）
+	sent += s.spyEnterPush(pl)  // 进行中的刺探：上面的物理流把 InteractStatus 拨回 -1，这里拨回刺探态（spy.go）
 	// 就绪信息簇 m496/m586/m52/m2 + 登录 buff m169（官方切图=第二爆发整段
 	// 重演，wholesale 两相位定案——随 0x0C 清对象丢失，整推重建）。m496 是游戏历
 	// 对齐（切图重入必发，weather.go）；官服切图重入簇不发 m607。
@@ -527,6 +544,7 @@ func (s *Server) reentryReady(pl *Player, pending *sceneSwitchState) {
 	// 就绪簇的 0x13 rec=91 c1=… 即此路）＋属性块六条（随 0x0C 清场丢）。
 	s.teamReentryPush(pl)
 	s.fleeEnterTail(pl) // 遁入永夜就绪簇尾：m368 / 阵营 buff / 倒计时与各拍（flee.go；不在场零帧）
+	sent += s.chahillEnterTail(pl) // 龙门客栈就绪簇尾：开层的计数 / 计时行与怪（chahill.go；不在场零帧）
 	s.sendRoleSave(pl)
 	s.trace("scene switch reentry ready client=%d scene=%s (%s) %d frames",
 		pl.Conn1, pl.roleState.Resource, pending.source, sent)

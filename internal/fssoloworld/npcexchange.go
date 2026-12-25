@@ -283,6 +283,11 @@ func shopBagCount(st *rolestate.RoleState, configID string) int {
 	return total
 }
 
+// shopHave 某件材料现有的件数：背包＋保管箱（点数类物品在保管箱里，itempoint.go）。
+func shopHave(st *rolestate.RoleState, configID string) int {
+	return shopBagCount(st, configID) + int(itemPointCount(st, configID))
+}
+
 // shopSimTake 在背包副本上扣 n 件 configID（调用方保证够）：尾行起扣、扣空的行
 // 移除——发货预检用，真背包走 shopConsume。
 func shopSimTake(items *[]rolestate.BagItem, configID string, n int) {
@@ -306,6 +311,7 @@ func (s *Server) shopConsume(pl *Player, items []exchangedata.Cost, count int32)
 	st := &pl.roleState
 	for _, cost := range items {
 		left := int(cost.Count) * int(count)
+		left -= int(s.itemPointTake(pl, cost.Item, int32(left))) // 点数类物品先从保管箱扣（itempoint.go）；旧档留在背包里的走下面
 		for i := len(st.BagItems) - 1; i >= 0 && left > 0; i-- {
 			row := st.BagItems[i]
 			if row.ConfigID != cost.Item || row.Amount <= 0 {
@@ -356,11 +362,11 @@ func (s *Server) handleShopExchange(pl *Player, message entergen.CustomInbound) 
 		return
 	}
 	st := &pl.roleState
-	// 核料（纯读）：材料 / 货币逐项核，缺哪项记哪项。
+	// 核料（纯读）：材料 / 货币逐项核，缺哪项记哪项。材料按背包＋保管箱核（shopHave）。
 	for _, cost := range entry.Items {
-		if need := int(cost.Count) * int(count); shopBagCount(st, cost.Item) < need {
+		if need := int(cost.Count) * int(count); shopHave(st, cost.Item) < need {
 			s.trace("npc exchange: %s %s ×%d 需 %s ×%d 现有 %d client=%d",
-				shopID, listing.ConfigID, count, cost.Item, need, shopBagCount(st, cost.Item), pl.Conn1)
+				shopID, listing.ConfigID, count, cost.Item, need, shopHave(st, cost.Item), pl.Conn1)
 			return
 		}
 	}
@@ -389,7 +395,8 @@ func (s *Server) handleShopExchange(pl *Player, message entergen.CustomInbound) 
 	for _, cost := range entry.Items {
 		shopSimTake(&sim.BagItems, cost.Item, int(cost.Count)*int(count))
 	}
-	if !bagFitsUnits(&sim, listing.ConfigID, target, int(units)*int(count)) {
+	if s.itemPointType(listing.ConfigID) == 0 && // 兑出物是点数类物品的进保管箱，不看背包
+		!bagFitsUnits(&sim, listing.ConfigID, target, int(units)*int(count)) {
 		s.trace("npc exchange: %s %s ×%d 背包放不下（已计扣料腾位）client=%d",
 			shopID, listing.ConfigID, count, pl.Conn1)
 		return

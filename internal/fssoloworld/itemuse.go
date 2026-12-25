@@ -1170,16 +1170,16 @@ func (s *Server) consumeItemCountFrame(pl *Player, index int, view, slot int32, 
 	return remove
 }
 
-// consumeItemByConfigID 从背包扣 count 个 configID（分类页 / 道具页都算，拼写大小写不敏感）：
-// 从尾行往前扣——删行不影响更小下标。不足时一个都不扣，返回 false（珍宝的火浣台、开光
-// 的材料与减免券共用）。
+// consumeItemByConfigID 从身上扣 count 个 configID（分类页 / 道具页都算，拼写大小写不敏感）：点数类
+// 物品先从保管箱扣（itempoint.go），再从背包尾行往前扣——删行不影响更小下标。背包＋保管箱不足时
+// 一个都不扣，返回 false（珍宝的火浣台、开光的材料与减免券、复活药共用）。
 func (s *Server) consumeItemByConfigID(pl *Player, configID string, count int) bool {
 	if count <= 0 {
 		return true
 	}
 	st := &pl.roleState
 	var rows []int
-	total := 0
+	total := int(itemPointCount(st, configID))
 	for i := range st.BagItems {
 		if strings.EqualFold(st.BagItems[i].ConfigID, configID) {
 			total += st.BagItems[i].Amount
@@ -1189,7 +1189,7 @@ func (s *Server) consumeItemByConfigID(pl *Player, configID string, count int) b
 	if total < count {
 		return false
 	}
-	left := count
+	left := count - int(s.itemPointTake(pl, configID, int32(count)))
 	for i := len(rows) - 1; i >= 0 && left > 0; i-- {
 		index := rows[i]
 		take := min(st.BagItems[index].Amount, left)

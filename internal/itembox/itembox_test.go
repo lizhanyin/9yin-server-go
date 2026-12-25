@@ -29,10 +29,12 @@ func repoTable(t *testing.T) *Table {
 // 条目后 8,793 箱 / 31,456 条；drops_mvp.json 里被箱类行引用到的 40 包 / 330 条；
 // 兜底阶梯 4 条；12-21 单机引导包人工覆写（tools/boxgen/overrides.xml，描述没有清单）
 // ＋1 箱 / 5 条＝ 8,800 箱 / 31,469 条 → 8,794 箱 / 31,461 条；同日三只箱按官服实开定版
-// （大侠成长礼包一 2 → 2、登陆大礼包 10 → 4、【庆典迎新礼包】1 → 6）＝ 8,794 箱 / 31,460 条）。
+// （大侠成长礼包一 2 → 2、登陆大礼包 10 → 4、【庆典迎新礼包】1 → 6）＝ 8,794 箱 / 31,460 条；
+// 12-25 全量重建：数据根新增的箱 ＋ 12-23 / 12-25 两批官服实开覆写（tools/boxgen/overrides.xml）
+// ＝ 8,944 箱 / 31,802 条，剔除互含成环后 8,938 箱 / 31,794 条）。
 func TestRepoTable(t *testing.T) {
 	table := repoTable(t)
-	if got, want := table.Size(), (Size{Boxes: 8794, Rewards: 31460, Specials: 8, Packages: 40, Entries: 330, FallbackLen: 4}); got != want {
+	if got, want := table.Size(), (Size{Boxes: 8938, Rewards: 31794, Specials: 8, Packages: 40, Entries: 330, FallbackLen: 4}); got != want {
 		t.Fatalf("仓内表规模异常: %+v", got)
 	}
 	if src := table.Source(); !strings.HasPrefix(src, "item_boxes:") || !strings.Contains(src, "item_boxes.xml") {

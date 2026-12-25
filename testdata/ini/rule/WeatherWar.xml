@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- WeatherWar.xml 由 tools/rulegen 按代码登记生成：改取值直接改、重启生效；只补缺的键、不改已有取值。
+     一行一个参数：Value＝数值，MS＝时长（毫秒）。代码缺省见登记处（internal/rule 的调用点）。 -->
+<Object>
+	<Property ID="Open" Hour="20" desc="大雾开始的钟点（官服样本 20:00:27；时段表在官服，没解）"/>
+	<Property ID="Open" Minute="0" desc="大雾开始的分钟"/>
+	<Property ID="Open" WeekdayMask="127" desc="哪几天有（位 0＝周日 … 位 6＝周六）"/>
+	<Property ID="Open" Minutes="1800000" desc="大雾持续多久"/>
+	<Property ID="Boss" Count="1" desc="一场刷几个江湖隐卫"/>
+	<Property ID="Boss" Level="0" desc="江湖隐卫的等级（0＝取模板的 160）"/>
+	<Property ID="Plate" Seconds="60000" desc="翻牌窗开多久（官服 m486 第 3 值 60）"/>
+	<Property ID="Plate" Cards="8" desc="几张牌（官服 m486 第 6 值 8）"/>
+	<Property ID="Plate" Flips="1" desc="能翻几张（官服 m486 第 5 值 1）"/>
+</Object>

@@ -28,4 +28,26 @@
 	<Property ID="NameMaxRunes" Value="16" desc="AI 玩家名字的字数上限"/>
 	<Property ID="ReliveDelay" MS="30000" desc="机器人休克后自动起身的延迟（推断：真人起身的上行没有样本）"/>
 	<Property ID="DuelWindow" MS="300000" desc="一场切磋的时限（推断）"/>
+	<Property ID="FarmSpawnPerTick" Value="10" desc="投放器每秒最多上几只常驻机器人"/>
+	<Property ID="FarmStartDelay" MS="30000" desc="启动到投放器开始对账的延迟"/>
+	<Property ID="FarmNearRadius" Value="75" desc="真人在这个距离内常驻机器人才按常规拍频（互见视口 50m 的 1.5 倍）"/>
+	<Property ID="FarmSlowStep" MS="2000" desc="常驻机器人：真人都不在近处时的心跳间隔（与冻结同频：75 米外没人看得见，投放器每秒重判、进视野前就回常规拍）"/>
+	<Property ID="FarmFrozenStep" MS="2000" desc="常驻机器人：本图没有真人时的心跳间隔（空拍）"/>
+	<Property ID="FarmConfigMax" Value="10000" desc="配置里总数 / 每图数量的上限"/>
+	<Property ID="FarmDefaultOnline" Value="500" desc="没有 robot_farm.json 时在线机器人的缺省总数"/>
+	<Property ID="FarmDefaultOffline" Value="1000" desc="没有 robot_farm.json 时离线机器人的缺省总数"/>
+	<Property ID="FarmRandomSpread" Value="50" desc="随机分摊的幅度（%）：每张图的权重在均摊份额的 (100−它)%～(100＋它)% 之间摇"/>
+	<Property ID="FarmSchoolPct" Value="70" desc="常驻机器人有门派的比例（%）"/>
+	<Property ID="FarmNgLevelMin" Value="10" desc="常驻机器人内功层数的下限（上限取数据满层）"/>
+	<Property ID="FarmSpawnBudget" MS="50" desc="投放器一拍最多花这么久生成在线机器人"/>
+	<Property ID="WanderMin" Value="8" desc="游荡：下一个锚点离当前位置至少几米"/>
+	<Property ID="WanderMax" Value="40" desc="游荡：下一个锚点离当前位置至多几米"/>
+	<Property ID="DwellMin" MS="2000" desc="游荡：到站停留多久起"/>
+	<Property ID="DwellMax" MS="10000" desc="游荡：到站停留多久止"/>
+	<Property ID="ActionChance" Value="0.25" desc="游荡：一段停留里做一次演武 / 生活动作的概率"/>
+	<Property ID="ChatMin" MS="60000" desc="游荡：两次聊天的间隔下限"/>
+	<Property ID="ChatMax" MS="300000" desc="游荡：两次聊天的间隔上限"/>
+	<Property ID="LeaderGone" MS="60000" desc="常驻机器人：队长离开本场景多久后离队回游荡"/>
+	<Property ID="RetaliateLeash" Value="30" desc="还手：对手离得比它远就不追（米）"/>
+	<Property ID="FarmAbductDailyMax" Value="3" desc="每个绑票人每天最多卖掉几个离线机器人（合成化身没有真人兜底，防刷钱）"/>
 </Object>

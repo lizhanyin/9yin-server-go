@@ -83,4 +83,19 @@ var MountPlan = []MountSpec{
 	// 限时任务的号，位置无据——按尾项追加（行推次序对客户端无语义；倒计时窗随就绪簇
 	// 的 m52 开）。行在 entergen tasktimelimit.go。
 	{Name: "TaskTimeLimitRec", Sub: 0},
+	// ActivityCompliteRec 活动完成次数（官方 209）同为后补（2026-12-25）：官服登录样本里
+	// 它排在 JHTour_Prize_Rec 附近，新号记录6 的行推次序没解——按尾项追加。行在 entergen activityrec.go。
+	{Name: "ActivityCompliteRec", Sub: 0},
+	// ItemPointRec 保管箱（官方 71）与龙门客栈六表（官方 265–270）同为后补（2026-12-25）：官服
+	// 新号的登录样本里没有它们——保管箱是开三盟奖励包之后才有的行（新号记录6 §4.4），六表是进
+	// 虚无之境时推的（新号记录7 75.374），登录位无据——按尾项追加（表空不出帧）。
+	{Name: "ItemPointRec", Sub: 0},
+	// 三盟兑换记录（官方 211）：行是兑换时推的（新号记录6 7405.156），登录位无据——按尾项追加。
+	{Name: "sanmeng_exchange_rec", Sub: 0},
+	{Name: "ChaHillHistoryRec", Sub: 0},
+	{Name: "ChaHillHistory1Rec", Sub: 0},
+	{Name: "ChaHillHistory2Rec", Sub: 0},
+	{Name: "ChaHillStarPrizeRec", Sub: 0},
+	{Name: "ChaHillStarPrize1Rec", Sub: 0},
+	{Name: "ChaHillStarPrize2Rec", Sub: 0},
 }

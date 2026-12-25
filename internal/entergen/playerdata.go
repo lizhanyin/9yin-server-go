@@ -266,6 +266,16 @@ func playerVitalBatchProps(ctx Context) []IndexedProperty {
 		ap("WuJiPoint", Int32Value(0)),
 		ap("MaxWuJiPoint", Int32Value(0)),
 	)
+	// 功绩点 / 周、日活跃度（刺探等活动奖励，rolestate 存档）：非零才带，新号的 0x0D 不变。
+	// shortcut: 追在表尾；官服 0x0D 里这三位的位序没解，真机上活跃度面板读不到再挪。
+	for _, c := range []struct {
+		name  string
+		value int32
+	}{{"ContributionScore", state.ContributionScore}, {"WeekActivityValue", state.WeekActivityValue}, {"DayActivityValue", state.DayActivityValue}} {
+		if c.value != 0 {
+			props = append(props, ap(c.name, Int32Value(c.value)))
+		}
+	}
 
 	// ---- 经脉 8 件套（修炼位 / 总等级 / 条数 / 真气四值，jingmai.go）＋
 	// 固定加成位之外的经脉加成属性（四系内防 Add 等；五维加成位已在上面按
