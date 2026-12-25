@@ -77,6 +77,7 @@ func main() {
 	tables := flag.String("tables", "", "另一份抓包（取 0x09/0x0A 表）")
 	peek := flag.String("peek", "", "调试：op=0xNN:N 打印该 op 前 N 个压缩信封的明文体 hex 后退出")
 	port := flag.Int("port", 7072, "服务端口")
+	tablesPort := flag.Int("tables-port", 0, "-tables 抓包的服务端口（跨服线没有登录表时借本服线的表；缺省同 -port）")
 	flag.Parse()
 	if *in == "" || *out == "" {
 		fmt.Fprintln(os.Stderr, "need -in and -out")
@@ -87,9 +88,13 @@ func main() {
 		t0 = frames[0].ts
 	}
 	if !grabTables(frames) {
+		tp := *tablesPort
+		if tp == 0 {
+			tp = *port
+		}
 		if *tables == "" {
 			fmt.Fprintln(os.Stderr, "warn: no 0x09/0x0A in capture and no -tables")
-		} else if !grabTables(load(*tables, *port)) {
+		} else if !grabTables(load(*tables, tp)) {
 			fmt.Fprintln(os.Stderr, "warn: -tables capture has no 0x09/0x0A either")
 		}
 	}
@@ -119,6 +124,8 @@ func main() {
 	for _, fr := range frames {
 		emit(w, fr)
 	}
+	// 借别线的表时看这个数：0 全部恰好耗尽说明表的线型与这条线一致
+	fmt.Fprintf(os.Stderr, "0x10 props decoded=%d trailing=%d\n", propDecoded, propTrailing)
 }
 
 // ---------- pcapng → 帧 ----------
@@ -626,6 +633,8 @@ type emitter struct {
 
 var t0 float64 // 首帧绝对秒：输出一律用相对秒
 
+var propDecoded, propTrailing int // 0x10 解出的帧数 / 其中属性串没有恰好耗尽帧体的帧数
+
 func (e *emitter) line(kind string, a ...any) {
 	d := "C2S"
 	if e.fr.dir == 1 {
@@ -691,6 +700,10 @@ func emit(w *bufio.Writer, fr frame) {
 	case 0x10:
 		if fr.dir == 1 && len(b) >= 12 {
 			if ps, wd := props(b, 12, int(binary.LittleEndian.Uint16(b[10:]))); wd > 0 {
+				propDecoded++
+				if 12+wd != len(b) {
+					propTrailing++
+				}
 				e.line("prop", fmt.Sprintf("%08x", binary.LittleEndian.Uint32(b[2:])), fmt.Sprintf("%08x", binary.LittleEndian.Uint32(b[6:])), ps)
 				return
 			}
